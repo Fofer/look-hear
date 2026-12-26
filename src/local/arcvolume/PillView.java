@@ -60,7 +60,8 @@ class PillView extends View {
     private Tint muteTint = Tint.GRAY;
     private float target, shown = -1;
     private Pour pour = Pour.NONE;
-    private Grains pouring;
+    private final Grains pouring;
+    private final Tubes tubes; // instead, for an outline
     private long drainsUntil, landsAt;
     private boolean splashes; // once it lands
     private boolean stirred; // since it was last settled
@@ -88,6 +89,7 @@ class PillView extends View {
         this.slice = slice;
         dp = getResources().getDisplayMetrics().density;
         pouring = new Grains(dp);
+        tubes = new Tubes(dp, WIDTH_DP * dp, HEIGHT_DP * dp, EDGE / 2 * dp);
         paint.setTextAlign(Paint.Align.CENTER);
         paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
     }
@@ -141,6 +143,7 @@ class PillView extends View {
         if (pour == this.pour) return;
         this.pour = pour;
         pouring.stop();
+        tubes.stop();
         drainsUntil = landsAt = 0;
         splashes = false;
         tilt = tilting = waves = heap = rest = 0;
@@ -152,12 +155,17 @@ class PillView extends View {
     void pour(boolean in, long ms) {
         long now = SystemClock.uptimeMillis();
         if (in) {
-            if (!pouring.running()) landsAt = now + Math.round(1000 * pouring.fall(drop()));
-            pouring.run(pour, grains(), ms);
+            boolean split = theme == Theme.OUTLINE;
+            if (!(split ? tubes.running() : pouring.running())) {
+                landsAt = now + Math.round(1000 * (split ? tubes.fall(outlineLevel()) : pouring.fall(drop())));
+            }
+            if (split) tubes.run(pour, grains(), ms);
+            else pouring.run(pour, grains(), ms);
             drainsUntil = 0;
             splashes = true;
         } else {
             pouring.stop();
+        tubes.stop();
             landsAt = 0;
             splashes = false;
             drainsUntil = now + ms;
@@ -166,12 +174,18 @@ class PillView extends View {
         invalidate();
     }
 
+    /** The height where an outline's lit part starts. */
+    private float outlineLevel() { return HEIGHT_DP * dp * (style.fill ? 1 - Math.max(0, shown) : 1); }
+
     /** How far it is from where it pours in down to where it lands. */
     private float drop() {
         float h = HEIGHT_DP * dp, level = Math.max(0, shown);
         if (metered()) return Float.isNaN(meterTop) ? 60 * dp : (meterBottom - meterTop) * (1 - level) * dp;
-        return style.fill && theme != Theme.OUTLINE ? h * (1 - level) : h;
+        return style.fill ? h * (1 - level) : h;
     }
+
+    /** Whether it runs out of the pill's bottom. A meter doesn't reach that far, so its level just drops. */
+    boolean drainsOut() { return theme != Theme.METER; }
 
     /** Where the level was before, for a pill that's only just opening. */
     void startFrom(float level) { shown = level; }
@@ -180,6 +194,7 @@ class PillView extends View {
     void settle() {
         if (pour == Pour.NONE) return;
         pouring.stop();
+        tubes.stop();
         bubbles.clear();
         drainsUntil = landsAt = 0;
         splashes = stirred = false;
@@ -495,6 +510,10 @@ class PillView extends View {
         if (theme == Theme.OUTLINE && !colored()) drawEdge(canvas, w, h);
         else if (!colored() && style.fill && theme != Theme.METER) drawFill(canvas, w, h);
         if (pouring.running() && !metered()) drawPour(canvas, w, h);
+        if (tubes.running()) {
+            tubes.draw(canvas, outlineLevel());
+            postInvalidateOnAnimation();
+        }
         if (circled) {
             paint.setColor(button());
             canvas.drawCircle(w / 2f, ICON_Y * dp, 18 * dp, paint);

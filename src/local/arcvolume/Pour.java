@@ -31,6 +31,7 @@ enum Pour {
     /** The colors of what falls, for a level of this color. */
     int[] grains(int level) {
         if (this == SAND) return SAND_GRAINS;
+        if (this == WATER) return new int[] {level};
         return new int[] {level, level, Tint.mix(level, 0xFFFFFFFF, 0.2f), Tint.mix(level, 0xFF000000, 0.15f)};
     }
 

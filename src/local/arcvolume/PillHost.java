@@ -134,7 +134,7 @@ class PillHost extends FrameLayout {
             // Longer for bigger changes, like muting.
             long ms = this.volume < 0 ? 450 : Math.min(1200, 450 + Math.round(1500 * Math.abs(volume - this.volume)));
             pill.pour(louder, ms);
-            if (louder) drain.stop();
+            if (louder || !pill.drainsOut()) drain.stop();
             else drain.drain(pour, pill.grains(), ms);
         }
         this.volume = volume;
