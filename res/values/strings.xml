@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">ARC Volume Number</string>
+    <string name="description">Shows the soundbar\'s volume inside the TV\'s volume pill. It can also ask a Sonos soundbar on your home network for its sound format and sound settings. It cannot read the screen or see button presses.</string>
+</resources>

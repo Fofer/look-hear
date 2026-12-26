@@ -1,0 +1,8 @@
+# Private: updates must be signed with this key, and nobody else should have it
+*.jks
+*.keystore
+
+build/
+*.apk
+*.idsig
+.DS_Store

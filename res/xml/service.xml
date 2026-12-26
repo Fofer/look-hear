@@ -1,0 +1,8 @@
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:settingsActivity="local.arcvolume.SettingsActivity"
+    android:description="@string/description"
+    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:packageNames="com.android.systemui"
+    android:accessibilityFeedbackType="feedbackVisual"
+    android:canRetrieveWindowContent="false"
+    android:canRequestFilterKeyEvents="false" />
