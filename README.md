@@ -119,6 +119,16 @@ Other brands may have a similar setting, often called "auto-start".
 
 Restart the TV to test it. The app can take about two minutes to start after the TV does.
 
+### With an Apple TV
+
+The pill covers the Apple TV's own volume bar on the Sony above. To keep that bar from showing underneath, hide the on-screen volume display in the Apple TV's **Settings > Remotes and Devices**. Until this app has started after a TV restart, there'll be no volume display at all.
+
+### Sony's own volume bar
+
+Sony's bar at the bottom left appears when the TV itself gets a volume press, such as from the Sony remote or any infrared remote. It's part of the TV's system software, and we found no setting to turn it off.
+
+It stays away when something else changes the soundbar's volume directly, such as the Apple TV remote over HDMI, the Sonos app or Home Assistant. The TV still hears about the change, so only this app's pill shows.
+
 ### 6. Turn debugging off
 
 Turn it off in Developer options when you're done. Some TVs do this by themselves when they restart.
