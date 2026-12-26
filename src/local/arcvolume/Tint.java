@@ -63,30 +63,30 @@ enum Tint {
 
     void saveGlow(Context c) { Style.prefs(c).edit().putString("glow_tint", name()).apply(); }
 
-    /** A row of dots, one per color, with the chosen one bigger. */
+    /** A row of dots, one per color or other choice, with the chosen one bigger. */
     static final class Dots extends View {
         private static final int STEP_DP = 10;
-        private final Tint[] all;
+        private final Enum<?>[] all;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private Tint chosen;
+        private Enum<?> chosen;
 
-        Dots(Context context, Tint[] all) {
+        Dots(Context context, Enum<?>[] all) {
             super(context);
             this.all = all;
         }
 
         int widthDp() { return STEP_DP * all.length; }
 
-        void choose(Tint tint) {
-            chosen = tint;
+        void choose(Enum<?> choice) {
+            chosen = choice;
             invalidate();
         }
 
         @Override protected void onDraw(Canvas canvas) {
             float dp = getResources().getDisplayMetrics().density, y = getHeight() / 2f;
             for (int i = 0; i < all.length; i++) {
-                Tint t = all[i];
-                float x = (i + 0.5f) * STEP_DP * dp, r = (t == chosen ? 5 : 3) * dp;
+                Tint t = all[i] instanceof Tint ? (Tint) all[i] : GRAY;
+                float x = (i + 0.5f) * STEP_DP * dp, r = (all[i] == chosen ? 5 : 3) * dp;
                 if (t == WHITE) { // a rim, to show up on the highlighted row
                     paint.setColor(0xFF80868B);
                     canvas.drawCircle(x, y, r, paint);

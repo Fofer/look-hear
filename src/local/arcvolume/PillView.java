@@ -47,6 +47,7 @@ class PillView extends View {
     private boolean muted;
     private boolean numberGrows;
     private MuteStyle muteStyle = MuteStyle.WORD;
+    private MuteStyle.Crossed crossed = MuteStyle.Crossed.NUMBER;
     private float target, shown = -1;
 
     /** The middle of the slice to show, in dp from the pill's top, or -1 for the whole pill. */
@@ -99,14 +100,35 @@ class PillView extends View {
     }
 
     /** Comes before set(), which decides what to write. */
-    void setMuteStyle(MuteStyle muteStyle) {
+    void setMuteStyle(MuteStyle muteStyle, MuteStyle.Crossed crossed) {
         this.muteStyle = muteStyle;
+        this.crossed = crossed;
         invalidate();
     }
 
     private boolean red() { return muted && muteStyle == MuteStyle.RED; }
 
     private int ink() { return red() ? 0xFFFFFFFF : theme.ink; }
+
+    /** What's behind everything else. */
+    private int background() {
+        if (red()) return RED;
+        if (theme == Theme.FILL && tint == Tint.GRAY) return Theme.TILE;
+        return reversed() ? LIGHT_FILL : theme.pill;
+    }
+
+    /** Whether a crossed-out picture takes the number's place. */
+    private boolean silenced() {
+        return muted && muteStyle == MuteStyle.CROSSED && crossed != MuteStyle.Crossed.NUMBER;
+    }
+
+    /** The icon to show at the bottom: never the same thing as the crossed-out one. */
+    private Icon icon() {
+        if (!silenced()) return icon;
+        boolean same = crossed == MuteStyle.Crossed.LOGO ? icon == Icon.SONOS || icon == Icon.SONOS_TEXT
+                : icon == Icon.ORIGINAL || icon == Icon.WAVES;
+        return same ? Icon.NONE : icon;
+    }
 
     private int button() { return red() ? DARK_RED : theme.button; }
 
@@ -120,7 +142,8 @@ class PillView extends View {
     void set(Style style, int volume, int max, boolean muted) {
         this.style = style;
         this.muted = muted;
-        text = muted && (muteStyle != MuteStyle.SLASH || volume < 0) ? "Mute" : String.valueOf(volume);
+        if (!muted || (muteStyle == MuteStyle.CROSSED && volume >= 0)) text = String.valueOf(volume);
+        else text = muteStyle == MuteStyle.ZERO ? "0" : "Mute";
         target = muted || max <= 0 ? 0 : Math.min(1f, volume / (float) max);
         if (shown < 0) shown = target; // no sweep up from zero when the pill opens
         setContentDescription(muted ? "Mute" : text);
@@ -153,10 +176,9 @@ class PillView extends View {
         } else {
             shown = target;
         }
+        Icon icon = icon();
         boolean circled = icon != Icon.SONOS && icon != Icon.SONOS_TEXT && icon != Icon.NONE;
-        if (red()) paint.setColor(RED);
-        else if (theme == Theme.FILL && tint == Tint.GRAY) paint.setColor(Theme.TILE);
-        else paint.setColor(reversed() ? LIGHT_FILL : theme.pill);
+        paint.setColor(background());
         canvas.drawPath(capsule, paint);
         if (theme == Theme.OUTLINE && !red()) drawEdge(canvas, w, h);
         else if (!red() && style.fill && theme != Theme.METER) drawFill(canvas, w, h);
@@ -198,10 +220,11 @@ class PillView extends View {
             modesSpot = !modes.any() ? Float.NaN : formatted ? MODES_BELOW_FORMAT_Y : MODES_Y;
             return;
         }
+        Icon icon = icon();
         // Share the free space, from the pill's top down to the icon or the pill's end.
         float top = theme == Theme.METER ? 8 : 12;
         float bottom = icon == Icon.NONE ? 164 : icon == Icon.SONOS || icon == Icon.SONOS_TEXT ? 143 : ICON_Y - 18;
-        float number = numbered() ? numberSize() * 0.72f : 0, mode = modes.any() ? MODE_SIZE : 0;
+        float number = silenced() ? crossed == MuteStyle.Crossed.LOGO ? 18 : 26 : numbered() ? numberSize() * 0.72f : 0, mode = modes.any() ? MODE_SIZE : 0;
         float formatTop = formatTop(), tall = formatted ? formatBottom() - formatTop : 0;
         boolean metered = metered();
         int count = (numbered() ? 1 : 0) + (formatted ? 1 : 0) + (modes.any() ? 1 : 0) + (metered ? 1 : 0);
@@ -294,6 +317,10 @@ class PillView extends View {
 
     /** The number, shrunk if it's too wide, like 100 or Mute. */
     private void drawNumber(Canvas canvas, float x) {
+        if (silenced()) {
+            drawSilenced(canvas, x);
+            return;
+        }
         float size = numberSize(), room = (WIDTH_DP - (numberGrows && !muted ? 8 : 10)) * dp;
         paint.setTextSize(size * dp);
         float wide = paint.measureText(text);
@@ -304,22 +331,59 @@ class PillView extends View {
         }
         line(canvas, text, x, numberY, size);
         paint.setTextScaleX(1);
-        if (muted && muteStyle == MuteStyle.SLASH) {
-            float across = Math.min(wide, room) / 2 + 2 * dp, up = size * 0.42f * dp, y = numberY * dp;
-            // A gap in the pill's color keeps the slash clear of the digits.
-            for (int i = 0; i < 2; i++) {
-                paint.setColor(i == 1 ? SLASH : theme == Theme.FILL && tint == Tint.GRAY ? Theme.TILE
-                        : reversed() ? LIGHT_FILL : theme.pill);
-                paint.setStrokeCap(Paint.Cap.ROUND);
-                paint.setStrokeWidth((i == 0 ? 5 : 2.5f) * dp);
-                canvas.drawLine(x - across, y + up, x + across, y - up, paint);
-            }
-            paint.setStrokeCap(Paint.Cap.BUTT);
+        if (muted && muteStyle == MuteStyle.CROSSED && !text.equals("Mute")) {
+            slash(canvas, x, Math.min(wide, room) / 2 + 2 * dp, size * 0.42f * dp);
         }
     }
 
+    private void drawSilenced(Canvas canvas, float x) {
+        float scale = slice >= 0 ? 0.7f : 1;
+        if (crossed == MuteStyle.Crossed.LOGO) {
+            picture(canvas, R.drawable.sonos, x, numberY, 37);
+            slash(canvas, x, 16 * dp, 9 * dp);
+            return;
+        }
+        if (crossed == MuteStyle.Crossed.ORIGINAL) {
+            canvas.save();
+            canvas.translate(x, numberY * dp);
+            canvas.scale(1.25f * scale, 1.25f * scale);
+            canvas.translate(0, -ICON_Y * dp);
+            paint.setColor(ink());
+            drawOriginal(canvas, 0, background());
+            canvas.restore();
+        } else {
+            picture(canvas, R.drawable.speaker, x, numberY, 32 * scale);
+        }
+        slash(canvas, x, 15 * scale * dp, 13 * scale * dp);
+    }
+
+    /** A red line through the number's spot, reaching this far across and up from its middle. */
+    private void slash(Canvas canvas, float x, float across, float up) {
+        float y = numberY * dp;
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        // A gap in the pill's color keeps the slash clear of what it crosses.
+        for (int i = 0; i < 2; i++) {
+            paint.setColor(i == 0 ? background() : SLASH);
+            paint.setStrokeWidth((i == 0 ? 5 : 2.5f) * dp);
+            canvas.drawLine(x - across, y + up, x + across, y - up, paint);
+        }
+        paint.setStrokeCap(Paint.Cap.BUTT);
+    }
+
+    /** A copy of the TV's own speaker icon, with its cones in the color behind it. */
+    private void drawOriginal(Canvas canvas, float x, int behind) {
+        float y = ICON_Y * dp;
+        canvas.drawRoundRect(x - 8 * dp, y - 10 * dp, x + 8 * dp, y + 10 * dp, 2 * dp, 2 * dp, paint);
+        paint.setColor(behind);
+        canvas.drawCircle(x, y - 5.3f * dp, 1.7f * dp, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(1.3f * dp);
+        canvas.drawCircle(x, y + 3 * dp, 3.4f * dp, paint);
+        paint.setStyle(Paint.Style.FILL);
+    }
+
     private void drawIcon(Canvas canvas, float x) {
-        switch (icon) {
+        switch (icon()) {
             case SONOS:
                 picture(canvas, R.drawable.sonos, x, ICON_Y, 37);
                 break;
@@ -336,15 +400,8 @@ class PillView extends View {
                 paint.setColor(button());
                 for (int i = -3; i <= 3; i++) canvas.drawCircle(x + 3 * i * dp, mid, 0.55f * dp, paint);
                 break;
-            case ORIGINAL: // a copy of the TV's own icon
-                float y = ICON_Y * dp;
-                canvas.drawRoundRect(x - 8 * dp, y - 10 * dp, x + 8 * dp, y + 10 * dp, 2 * dp, 2 * dp, paint);
-                paint.setColor(button());
-                canvas.drawCircle(x, y - 5.3f * dp, 1.7f * dp, paint);
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(1.3f * dp);
-                canvas.drawCircle(x, y + 3 * dp, 3.4f * dp, paint);
-                paint.setStyle(Paint.Style.FILL);
+            case ORIGINAL:
+                drawOriginal(canvas, x, button());
                 break;
             default:
         }

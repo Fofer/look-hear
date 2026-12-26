@@ -127,7 +127,7 @@ public class VolumeNumberService extends AccessibilityService {
 
     private void updateLook() {
         Theme theme = Theme.load(this);
-        number.setMuteStyle(MuteStyle.load(this));
+        number.setMuteStyle(MuteStyle.load(this), MuteStyle.Crossed.load(this));
         number.setTheme(theme, Tint.load(this, theme));
         number.setLook(Icon.load(this), FormatStyle.load(this).apply(format, FormatStyle.labelsStereo(this)),
                 modes.and(Modes.allowed(this)));

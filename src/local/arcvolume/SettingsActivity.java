@@ -41,6 +41,9 @@ public class SettingsActivity extends Activity {
     private boolean grow;
     private boolean growNumber;
     private MuteStyle muteStyle;
+    private MuteStyle.Crossed crossed;
+    private PillView crossedPicture;
+    private Tint.Dots crossedDots;
     private boolean previewMuted; // while a mute row is highlighted
     private TextView status;
     private TextView system;
@@ -132,12 +135,21 @@ public class SettingsActivity extends Activity {
         for (final MuteStyle m : MuteStyle.values()) {
             PillView picture = PillView.volumeSlice(this);
             picture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
-            picture.setMuteStyle(m);
+            picture.setMuteStyle(m, crossed);
             picture.set(Style.NUMBER, 28, 100, true);
-            add(left, m.title, picture, new Row() {
+            LinearLayout row = add(left, m.title, picture, new Row() {
                 @Override boolean chosen() { return muteStyle == m; }
                 @Override void choose() { muteStyle = m; previewMuted = true; }
+                @Override void click() {
+                    // If it's already chosen, OK moves on to the next thing to cross out.
+                    if (m == MuteStyle.CROSSED && muteStyle == m) crossed = crossed.next();
+                    choose();
+                }
             });
+            if (m == MuteStyle.CROSSED) {
+                crossedPicture = picture;
+                crossedDots = addDots(row, MuteStyle.Crossed.values());
+            }
         }
         header(middle, "Volume");
         for (final Style s : Style.values()) {
@@ -252,6 +264,7 @@ public class SettingsActivity extends Activity {
         grow = PillHost.growEnabled(this);
         growNumber = PillView.numberGrows(this);
         muteStyle = MuteStyle.load(this);
+        crossed = MuteStyle.Crossed.load(this);
     }
 
     private LinearLayout column() {
@@ -328,6 +341,7 @@ public class SettingsActivity extends Activity {
                 PillHost.saveGrowEnabled(SettingsActivity.this, grow);
                 PillView.saveNumberGrows(SettingsActivity.this, growNumber);
                 muteStyle.save(SettingsActivity.this);
+                crossed.save(SettingsActivity.this);
                 mark();
                 show();
             }
@@ -336,7 +350,7 @@ public class SettingsActivity extends Activity {
         return row;
     }
 
-    private Tint.Dots addDots(LinearLayout row, Tint[] all) {
+    private Tint.Dots addDots(LinearLayout row, Enum<?>[] all) {
         Tint.Dots v = new Tint.Dots(this, all);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(v.widthDp()), dp(16));
         p.rightMargin = dp(5);
@@ -351,6 +365,8 @@ public class SettingsActivity extends Activity {
             dots[t.ordinal()].choose(tints[t.ordinal()]);
             dots[t.ordinal()].setVisibility(t == theme ? View.VISIBLE : View.INVISIBLE);
         }
+        crossedDots.choose(crossed);
+        crossedDots.setVisibility(muteStyle == MuteStyle.CROSSED ? View.VISIBLE : View.INVISIBLE);
         glowDots.choose(glowTint);
         glowDots.setVisibility(glow ? View.VISIBLE : View.INVISIBLE);
     }
@@ -366,7 +382,8 @@ public class SettingsActivity extends Activity {
                 allowed.and(new Modes(live.night || previewModes.night, live.speech || previewModes.speech)));
         int volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
         int max = Math.max(1, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
-        preview.setMuteStyle(muteStyle);
+        preview.setMuteStyle(muteStyle, crossed);
+        crossedPicture.setMuteStyle(MuteStyle.CROSSED, crossed);
         preview.set(style, volume, max, previewMuted);
         glowPicture.setTint(glowTint);
         host.setEffects(glow, glowTint, grow, growNumber);
