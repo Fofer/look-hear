@@ -3,6 +3,7 @@ package local.arcvolume;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Typeface;
 import android.view.Gravity;
 import android.view.View;
 import android.view.animation.DecelerateInterpolator;
@@ -47,7 +48,8 @@ class PillHost extends FrameLayout {
         Style.prefs(c).edit().putBoolean("grow", on).apply();
     }
 
-    void setEffects(boolean glows, Tint light, boolean grows) {
+    void setEffects(boolean glows, Tint light, boolean grows, boolean numberGrows) {
+        pill.setNumberGrows(numberGrows);
         glow.setTint(light);
         this.grows = grows;
         glow.setVisibility(glows ? VISIBLE : INVISIBLE);
@@ -79,7 +81,26 @@ class PillHost extends FrameLayout {
                 });
     }
 
-    /** A picture of the grow effect for the settings list. */
+    /** A picture of the growing number for the settings list. */
+    static View numberThumbnail(Context context) {
+        final float dp = context.getResources().getDisplayMetrics().density;
+        return new View(context) {
+            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+            @Override protected void onDraw(Canvas canvas) {
+                paint.setColor(Theme.FILL.ink);
+                paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+                paint.setTextAlign(Paint.Align.CENTER);
+                float base = getHeight() / 2f + 7 * dp;
+                for (int i = 0; i < 3; i++) {
+                    paint.setTextSize((9 + 5.5f * i) * dp);
+                    canvas.drawText(String.valueOf(i + 1), getWidth() / 2f + (new float[] {-12, -2.5f, 10})[i] * dp, base, paint);
+                }
+            }
+        };
+    }
+
+    /** A picture of the growing pill for the settings list. */
     static View thumbnail(Context context) {
         final float dp = context.getResources().getDisplayMetrics().density;
         return new View(context) {

@@ -39,6 +39,7 @@ public class SettingsActivity extends Activity {
     private PillView preview;
     private PillHost host;
     private boolean grow;
+    private boolean growNumber;
     private TextView status;
     private TextView system;
     private SoundSystem.Finder sounds;
@@ -115,10 +116,15 @@ public class SettingsActivity extends Activity {
             }
         });
         glowDots = addDots(glowRow, Tint.glows());
-        add(left, "Grow", PillHost.thumbnail(this), new Row() {
+        add(left, "Grow the pill", PillHost.thumbnail(this), new Row() {
             @Override boolean chosen() { return grow; }
             @Override void choose() { grow = true; }
             @Override void click() { grow = !grow; }
+        });
+        add(left, "Grow the number", PillHost.numberThumbnail(this), new Row() {
+            @Override boolean chosen() { return growNumber; }
+            @Override void choose() { growNumber = true; }
+            @Override void click() { growNumber = !growNumber; }
         });
         header(middle, "Volume");
         for (final Style s : Style.values()) {
@@ -231,6 +237,7 @@ public class SettingsActivity extends Activity {
         glow = GlowView.enabled(this);
         glowTint = Tint.loadGlow(this);
         grow = PillHost.growEnabled(this);
+        growNumber = PillView.numberGrows(this);
     }
 
     private LinearLayout column() {
@@ -304,6 +311,7 @@ public class SettingsActivity extends Activity {
                 GlowView.saveEnabled(SettingsActivity.this, glow);
                 glowTint.saveGlow(SettingsActivity.this);
                 PillHost.saveGrowEnabled(SettingsActivity.this, grow);
+                PillView.saveNumberGrows(SettingsActivity.this, growNumber);
                 mark();
                 show();
             }
@@ -344,7 +352,7 @@ public class SettingsActivity extends Activity {
         int max = Math.max(1, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
         preview.set(style, volume, max, false);
         glowPicture.setTint(glowTint);
-        host.setEffects(glow, glowTint, grow);
+        host.setEffects(glow, glowTint, grow, growNumber);
         host.react(volume / (float) max, true);
     }
 

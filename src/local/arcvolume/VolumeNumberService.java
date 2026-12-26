@@ -156,7 +156,8 @@ public class VolumeNumberService extends AccessibilityService {
 
     private void addNumber() {
         final PillHost view = new PillHost(this);
-        view.setEffects(GlowView.enabled(this), Tint.loadGlow(this), PillHost.growEnabled(this));
+        view.setEffects(GlowView.enabled(this), Tint.loadGlow(this), PillHost.growEnabled(this),
+                PillView.numberGrows(this));
         final WindowManager.LayoutParams p = new WindowManager.LayoutParams(
                 dp(PillHost.WIDTH_DP), dp(PillHost.HEIGHT_DP),
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,

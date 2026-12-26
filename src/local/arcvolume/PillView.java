@@ -26,6 +26,9 @@ class PillView extends View {
     private static final float NUMBER_WITH_MODES_Y = 72, NUMBER_WITH_BOTH_Y = 61, FORMAT_SHIFT = -6;
     private static final float MODES_Y = 104, MODES_BELOW_FORMAT_Y = 121, MODE_SIZE = 11;
 
+    // The number's size at no volume and at full, when it grows.
+    private static final float SMALLEST = 18, BIGGEST = 32;
+
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path capsule = new Path();
     private final float dp;
@@ -41,6 +44,7 @@ class PillView extends View {
     private float meterTop = Float.NaN, meterBottom = Float.NaN, meterTopSpot, meterBottomSpot;
     private String text = "";
     private boolean muted;
+    private boolean numberGrows;
     private float target, shown = -1;
 
     /** The middle of the slice to show, in dp from the pill's top, or -1 for the whole pill. */
@@ -69,6 +73,22 @@ class PillView extends View {
         this.theme = theme;
         this.tint = tint;
         invalidate();
+    }
+
+    static boolean numberGrows(Context c) { return Style.prefs(c).getBoolean("grow_number", false); }
+
+    static void saveNumberGrows(Context c, boolean on) {
+        Style.prefs(c).edit().putBoolean("grow_number", on).apply();
+    }
+
+    void setNumberGrows(boolean on) {
+        numberGrows = on;
+        invalidate();
+    }
+
+    private float numberSize() {
+        if (slice >= 0) return 16;
+        return numberGrows ? SMALLEST + (BIGGEST - SMALLEST) * shown : theme.numberSize;
     }
 
     void set(Style style, int volume, int max, boolean muted) {
@@ -154,7 +174,7 @@ class PillView extends View {
         // Share the free space, from the pill's top down to the icon or the pill's end.
         float top = theme == Theme.METER ? 8 : 12;
         float bottom = icon == Icon.NONE ? 164 : icon == Icon.SONOS || icon == Icon.SONOS_TEXT ? 143 : ICON_Y - 18;
-        float number = style.number ? theme.numberSize * 0.72f : 0, mode = modes.any() ? MODE_SIZE : 0;
+        float number = style.number ? numberSize() * 0.72f : 0, mode = modes.any() ? MODE_SIZE : 0;
         float formatTop = formatTop(), tall = formatted ? formatBottom() - formatTop : 0;
         boolean metered = theme == Theme.METER && style.fill;
         int count = (style.number ? 1 : 0) + (formatted ? 1 : 0) + (modes.any() ? 1 : 0) + (metered ? 1 : 0);
@@ -247,11 +267,16 @@ class PillView extends View {
 
     /** The number, shrunk if it's too wide, like 100 or Mute. */
     private void drawNumber(Canvas canvas, float x) {
-        float size = slice >= 0 ? 16 : theme.numberSize, room = (WIDTH_DP - 10) * dp;
+        float size = numberSize(), room = (WIDTH_DP - (numberGrows ? 8 : 10)) * dp;
         paint.setTextSize(size * dp);
         float wide = paint.measureText(text);
-        if (wide > room) size *= room / wide;
+        if (wide > room) {
+            // A growing number gets narrower instead, so that 100 isn't smaller than 98.
+            if (numberGrows) paint.setTextScaleX(room / wide);
+            else size *= room / wide;
+        }
         line(canvas, text, x, numberY, size);
+        paint.setTextScaleX(1);
     }
 
     private void drawIcon(Canvas canvas, float x) {
