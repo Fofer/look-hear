@@ -28,7 +28,10 @@ class PillView extends View {
 
     // A growing number's size at some volumes. It changes most where people usually listen.
     private static final float[] GROW_AT = {0, 20, 50, 100}, GROW_TO = {7, 15, 32, 38};
-    private static final int RED = 0xFFC62F3B, DARK_RED = 0xFF9A1F2A, SLASH = 0xFFFF4D57;
+    // The red pill and its button; brighter for the Light theme, whose text is dark.
+    private static final int RED = 0xFFC62F3B, RED_BUTTON = 0xFF9A1F2A;
+    private static final int BRIGHT_RED = 0xFFFF6B70, BRIGHT_RED_BUTTON = 0xFFFF9EA1;
+    private static final int SLASH = 0xFFFF4D57;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path capsule = new Path();
@@ -108,11 +111,9 @@ class PillView extends View {
 
     private boolean red() { return muted && muteStyle == MuteStyle.RED; }
 
-    private int ink() { return red() ? 0xFFFFFFFF : theme.ink; }
-
     /** What's behind everything else. */
     private int background() {
-        if (red()) return RED;
+        if (red()) return theme == Theme.LIGHT ? BRIGHT_RED : RED;
         if (theme == Theme.FILL && tint == Tint.GRAY) return Theme.TILE;
         return reversed() ? LIGHT_FILL : theme.pill;
     }
@@ -130,7 +131,10 @@ class PillView extends View {
         return same ? Icon.NONE : icon;
     }
 
-    private int button() { return red() ? DARK_RED : theme.button; }
+    private int button() {
+        if (red()) return theme == Theme.LIGHT ? BRIGHT_RED_BUTTON : RED_BUTTON;
+        return theme.button;
+    }
 
     /** Being muted is always written out, even if the volume isn't. */
     private boolean numbered() { return style.number || muted; }
@@ -186,7 +190,7 @@ class PillView extends View {
             paint.setColor(button());
             canvas.drawCircle(w / 2f, ICON_Y * dp, 18 * dp, paint);
         }
-        paint.setColor(ink());
+        paint.setColor(theme.ink);
         drawIcon(canvas, w / 2f);
         arrange();
         numberY = slide(numberY, numberSpot);
@@ -348,7 +352,7 @@ class PillView extends View {
             canvas.translate(x, numberY * dp);
             canvas.scale(1.25f * scale, 1.25f * scale);
             canvas.translate(0, -ICON_Y * dp);
-            paint.setColor(ink());
+            paint.setColor(theme.ink);
             drawOriginal(canvas, 0, background());
             canvas.restore();
         } else {
@@ -434,14 +438,14 @@ class PillView extends View {
     }
 
     private void line(Canvas canvas, String s, float x, float y, float size) {
-        paint.setColor(ink());
+        paint.setColor(theme.ink);
         paint.setTextSize(size * dp);
         canvas.drawText(s, x, y * dp - (paint.ascent() + paint.descent()) / 2f, paint);
     }
 
     private void picture(Canvas canvas, int id, float x, float y, float size) {
         Drawable d = getContext().getDrawable(id).mutate();
-        d.setTint(ink());
+        d.setTint(theme.ink);
         int half = Math.round(size * dp / 2), cx = Math.round(x), cy = Math.round(y * dp);
         int tall = half * d.getIntrinsicHeight() / d.getIntrinsicWidth();
         d.setBounds(cx - half, cy - tall, cx + half, cy + tall);
