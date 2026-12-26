@@ -41,7 +41,7 @@ Built for and tested on two setups:
 
 The app isn't in the Play Store, so you install the APK file yourself. It takes about ten minutes, and you only need a computer the first time and for updates.
 
-**Before you start:** check **Settings > System > About** on the TV. You need Android 13 or newer, or the install will fail. Menu names vary a little between brands.
+**Before you start:** check **Settings > System > About** on the TV. You need Android 9 or newer, or the install will fail. Menu names vary a little between brands.
 
 ### 1. Get the app and adb
 
@@ -70,6 +70,14 @@ The TV and computer need to be on the same network.
 1. On the TV, go to **Settings > System > About** and press OK on **Android TV OS build** seven times. It will say you're a developer.
 2. Go to **Settings > System > Developer options** and turn on **Wireless debugging**.
 3. Open **Wireless debugging** and choose **Pair device with pairing code**. Leave that screen open.
+
+**On Android 10 or older**, there's no wireless debugging. Turn on **USB debugging** instead, which Sony calls **ADB debugging**. Find the TV's IP address under **About > Status**, then run this with your TV's address. Choose **Allow** when the TV asks, and skip any pairing step:
+
+```bash
+adb connect 192.168.1.50:5555
+```
+
+If the TV never asks, go to its own home screen, turn debugging off and on again, and retry. This worked on the Sony above; other TVs may not allow it over the network.
 
 ### 3. Pair and install
 
@@ -111,7 +119,7 @@ Other brands may have a similar setting, often called "auto-start".
 
 Restart the TV to test it. The app can take about two minutes to start after the TV does.
 
-### 6. Turn wireless debugging off
+### 6. Turn debugging off
 
 Turn it off in Developer options when you're done. Some TVs do this by themselves when they restart.
 
@@ -133,7 +141,7 @@ To update, install the new APK the same way. Your settings are kept. To remove t
 
 | Problem | Try this |
 | --- | --- |
-| `INSTALL_FAILED_OLDER_SDK` | The TV has Android 12 or older, which the app doesn't support. |
+| `INSTALL_FAILED_OLDER_SDK` | The TV has Android 8 or older, which the app doesn't support. |
 | `failed to connect` | Check the port on the Wireless debugging screen. It changes each time you turn it on. |
 | No number appears | Check that the app is on in Accessibility settings and that the sound goes through HDMI ARC or eARC. |
 | It stops after a restart | Wait two minutes, then check step 5. |
