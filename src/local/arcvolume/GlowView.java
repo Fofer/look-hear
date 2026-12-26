@@ -31,7 +31,7 @@ class GlowView extends View {
         dp = getResources().getDisplayMetrics().density;
     }
 
-    static boolean enabled(Context c) { return Style.prefs(c).getBoolean("glow", true); }
+    static boolean enabled(Context c) { return Style.prefs(c).getBoolean("glow", false); }
 
     static void saveEnabled(Context c, boolean on) {
         Style.prefs(c).edit().putBoolean("glow", on).apply();

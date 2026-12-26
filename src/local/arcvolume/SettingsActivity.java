@@ -59,6 +59,7 @@ public class SettingsActivity extends Activity {
         abstract boolean chosen();
         abstract void choose();
         void click() { choose(); }
+        void left() { }
     }
 
     @Override protected void onCreate(Bundle state) {
@@ -83,6 +84,7 @@ public class SettingsActivity extends Activity {
         for (LinearLayout list : new LinearLayout[] {left, middle, right}) {
             LinearLayout.LayoutParams third = new LinearLayout.LayoutParams(0, -2, 1);
             if (list != left) third.leftMargin = dp(12);
+            if (list == right) third.height = LinearLayout.LayoutParams.MATCH_PARENT;
             columns.addView(list, third);
         }
         main.addView(columns);
@@ -210,6 +212,9 @@ public class SettingsActivity extends Activity {
             });
         }
 
+        right.addView(new View(this), new LinearLayout.LayoutParams(0, 0, 1)); // keeps this at the bottom
+        addReset(right);
+
         host = new PillHost(this);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
                 dp(PillHost.WIDTH_DP), dp(PillHost.HEIGHT_DP));
@@ -327,7 +332,10 @@ public class SettingsActivity extends Activity {
             @Override public void onFocusChange(View v, boolean focused) {
                 title.setTextColor(focused ? DARK : TEXT);
                 mark.setTextColor(focused ? DARK : TEXT);
-                if (!focused) return;
+                if (!focused) {
+                    choice.left();
+                    return;
+                }
                 previewStereo = false;
                 previewMuted = false;
                 previewModes = Modes.NONE;
@@ -359,6 +367,40 @@ public class SettingsActivity extends Activity {
         });
         list.addView(row);
         return row;
+    }
+
+    /** Highlighting it previews the original look; OK twice brings that back. */
+    private void addReset(LinearLayout list) {
+        final String text = "Reset to defaults";
+        TextView arrow = label("\u21BA", 17, TEXT);
+        arrow.setGravity(Gravity.CENTER);
+        final TextView[] title = new TextView[1];
+        final boolean[] sure = new boolean[1];
+        LinearLayout row = add(list, text, arrow, new Row() {
+            @Override boolean chosen() { return false; }
+            @Override void choose() {
+                Style.withDefaults(new Runnable() {
+                    @Override public void run() { load(); }
+                });
+            }
+            @Override void left() {
+                sure[0] = false;
+                title[0].setText(text);
+            }
+        });
+        title[0] = (TextView) row.getChildAt(1);
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (sure[0]) {
+                    Style.reset(SettingsActivity.this);
+                    load();
+                    mark();
+                    show();
+                }
+                title[0].setText(sure[0] ? "Done" : "Press OK again to reset");
+                sure[0] = !sure[0];
+            }
+        });
     }
 
     private Tint.Dots addDots(LinearLayout row, Enum<?>[] all) {

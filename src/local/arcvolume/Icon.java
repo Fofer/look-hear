@@ -17,9 +17,9 @@ enum Icon {
 
     static Icon load(Context c) {
         try {
-            return valueOf(Style.prefs(c).getString("icon", SONOS.name()));
+            return valueOf(Style.prefs(c).getString("icon", ORIGINAL.name()));
         } catch (IllegalArgumentException e) {
-            return SONOS;
+            return ORIGINAL;
         }
     }
 
