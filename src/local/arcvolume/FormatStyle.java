@@ -2,7 +2,7 @@ package local.arcvolume;
 
 import android.content.Context;
 
-/** How the soundbar's sound format is written in the pill. */
+/** How surround sound is written in the pill. Plain stereo and mono are labelled or hidden separately. */
 enum FormatStyle {
     LOGO("Dolby symbol"),
     FULL("Full Dolby logo"),
@@ -35,6 +35,7 @@ enum FormatStyle {
     }
 
     Format apply(Format f, boolean labelStereo) {
-        return this == HIDE || (f.ordinary() && !labelStereo) ? Format.NONE : this == TEXT ? f.plain() : this == FULL ? f.full() : f;
+        if (f.ordinary() ? !labelStereo : this == HIDE) return Format.NONE;
+        return this == TEXT ? f.plain() : this == FULL ? f.full() : f;
     }
 }

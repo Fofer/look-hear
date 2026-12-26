@@ -152,7 +152,8 @@ public class VolumeNumberService extends AccessibilityService {
     private void checkFormat() {
         long now = SystemClock.uptimeMillis();
         Modes wanted = Modes.allowed(this);
-        if (now < nextFormatCheck || (FormatStyle.load(this) == FormatStyle.HIDE && !wanted.any())) return;
+        boolean formats = FormatStyle.load(this) != FormatStyle.HIDE || FormatStyle.labelsStereo(this);
+        if (now < nextFormatCheck || (!formats && !wanted.any())) return;
         nextFormatCheck = now + FORMAT_POLL_MS;
         sounds.read(wanted, new SoundSystem.Callback() {
             @Override public void onSound(final SoundSystem.Sound sound) {

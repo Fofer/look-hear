@@ -211,13 +211,22 @@ public class SettingsActivity extends Activity {
                 crossedDots = addDots(row, MuteStyle.Crossed.values());
             }
         }
-        header(right, "Sound format");
+        header(right, "Surround sound");
         for (final FormatStyle f : FormatStyle.values()) {
             PillView picture = PillView.formatSlice(this);
             picture.setLook(Icon.NONE, f.apply(sample, true), Modes.NONE);
             add(right, f.title, picture, new Row() {
                 @Override boolean chosen() { return format == f; }
                 @Override void choose() { format = f; }
+            });
+        }
+        header(right, "Plain stereo or mono");
+        for (final boolean on : new boolean[] {true, false}) {
+            PillView picture = PillView.formatSlice(this);
+            picture.setLook(Icon.NONE, on ? Format.STEREO : Format.NONE, Modes.NONE);
+            add(right, on ? "Label it" : "Hide", picture, new Row() {
+                @Override boolean chosen() { return stereo == on; }
+                @Override void choose() { stereo = on; previewStereo = true; }
             });
         }
         header(right, "Show an icon when it's on");
@@ -243,16 +252,6 @@ public class SettingsActivity extends Activity {
             add(left, i.title, picture, new Row() {
                 @Override boolean chosen() { return icon == i; }
                 @Override void choose() { icon = i; }
-            });
-        }
-
-        header(right, "Plain stereo or mono");
-        for (final boolean on : new boolean[] {true, false}) {
-            PillView picture = PillView.formatSlice(this);
-            picture.setLook(Icon.NONE, on ? Format.STEREO : Format.NONE, Modes.NONE);
-            add(right, on ? "Label it" : "Hide", picture, new Row() {
-                @Override boolean chosen() { return stereo == on; }
-                @Override void choose() { stereo = on; previewStereo = true; }
             });
         }
 
