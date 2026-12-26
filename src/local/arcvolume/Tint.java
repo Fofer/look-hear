@@ -83,7 +83,7 @@ enum Tint {
 
     /** A row of dots, one per color or other choice, with the chosen one bigger. */
     static final class Dots extends View {
-        private static final int STEP_DP = 10;
+        private static final int STEP_DP = 9;
         private final Enum<?>[] all;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private Enum<?> chosen;

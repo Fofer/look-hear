@@ -4,7 +4,7 @@ import android.content.Context;
 
 /** How the pill shows that the sound is muted. */
 enum MuteStyle {
-    WORD("Mute"), // the word, in a pill of any color
+    WORD("The word"), // Mute, in a pill of any color
     ZERO("Zero"),
     CROSSED("Crossed out");
 
