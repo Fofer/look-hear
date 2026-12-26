@@ -8,13 +8,13 @@ Some TVs show a volume number for their own speakers but not for a soundbar on H
 
 ## What it does
 
-- Shows the volume as a number, a fill, or both.
+- Shows the volume as a number, a level, or both.
 - Shows the sound format a Sonos soundbar is receiving, such as Dolby Atmos or DTS 5.1. Labels for plain stereo are optional.
 - Shows an icon when Night Sound or Speech Enhancement is on.
 - Spaces everything to suit what you've chosen to show.
 - Lets you choose the icon at the bottom of the pill.
-- Has five themes: Classic, Color, Meter, Outline and Light. Color comes in nine colors: press OK on it again for the next one.
-- Can glow or grow when the volume changes.
+- Has four themes: Fill, Meter, Outline and Light. Fill, Meter and Outline come in ten colors, and Light can be reversed: press OK again for the next one.
+- Can glow, in ten colors, or grow when the volume changes.
 
 ![The settings screen](docs/settings.png)
 

@@ -4,9 +4,12 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.view.View;
+import java.util.Arrays;
 
-/** The Color theme's fill, from its top to its bottom. */
+/** The color of a theme's fill, meter or outline, or of the glow. Each remembers its own. */
 enum Tint {
+    GRAY(0xFF7C7D80, 0xFF77787A),
+    WHITE(0xFFFFFFFF, 0xFFFFFFFF),
     RED(0xFFFF7082, 0xFFD13A52),
     ORANGE(0xFFFF9A3D, 0xFFD9661A),
     GOLD(0xFFE0B020, 0xFFB38600),
@@ -24,27 +27,55 @@ enum Tint {
         this.bottom = bottom;
     }
 
-    Tint next() { return values()[(ordinal() + 1) % values().length]; }
+    /** The colors a theme comes in. The first is its plain one. */
+    static Tint[] choices(Theme theme) {
+        if (theme == Theme.LIGHT) return new Tint[] {WHITE, GRAY}; // white over gray, or the reverse
+        Tint[] colors = Arrays.copyOfRange(values(), 1, values().length);
+        colors[0] = theme == Theme.FILL ? GRAY : WHITE; // white would hide the text on a fill
+        return colors;
+    }
 
-    static Tint load(Context c) {
+    /** The glow's colors. White is its plain one. */
+    static Tint[] glows() { return Arrays.copyOfRange(values(), 1, values().length); }
+
+    /** The one after this, going back to the first after the last. */
+    Tint next(Tint[] all) {
+        return all[(Arrays.asList(all).indexOf(this) + 1) % all.length];
+    }
+
+    private static String key(Theme theme) { return theme == Theme.FILL ? "tint" : "tint_" + theme.name(); }
+
+    static Tint load(Context c, Theme theme) { return load(c, key(theme), choices(theme)[0]); }
+
+    static Tint loadGlow(Context c) { return load(c, "glow_tint", WHITE); }
+
+    private static Tint load(Context c, String key, Tint usual) {
         try {
-            return valueOf(Style.prefs(c).getString("tint", BLUE.name()));
+            return valueOf(Style.prefs(c).getString(key, usual.name()));
         } catch (IllegalArgumentException e) {
-            return BLUE;
+            return usual;
         }
     }
 
-    void save(Context c) {
-        Style.prefs(c).edit().putString("tint", name()).apply();
+    void save(Context c, Theme theme) {
+        Style.prefs(c).edit().putString(key(theme), name()).apply();
     }
+
+    void saveGlow(Context c) { Style.prefs(c).edit().putString("glow_tint", name()).apply(); }
 
     /** A row of dots, one per color, with the chosen one bigger. */
     static final class Dots extends View {
-        static final int WIDTH_DP = 104;
+        private static final int STEP_DP = 10;
+        private final Tint[] all;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private Tint chosen = BLUE;
+        private Tint chosen;
 
-        Dots(Context context) { super(context); }
+        Dots(Context context, Tint[] all) {
+            super(context);
+            this.all = all;
+        }
+
+        int widthDp() { return STEP_DP * all.length; }
 
         void choose(Tint tint) {
             chosen = tint;
@@ -52,10 +83,17 @@ enum Tint {
         }
 
         @Override protected void onDraw(Canvas canvas) {
-            float dp = getResources().getDisplayMetrics().density, step = getWidth() / (float) values().length;
-            for (Tint t : values()) {
+            float dp = getResources().getDisplayMetrics().density, y = getHeight() / 2f;
+            for (int i = 0; i < all.length; i++) {
+                Tint t = all[i];
+                float x = (i + 0.5f) * STEP_DP * dp, r = (t == chosen ? 5 : 3) * dp;
+                if (t == WHITE) { // a rim, to show up on the highlighted row
+                    paint.setColor(0xFF80868B);
+                    canvas.drawCircle(x, y, r, paint);
+                    r -= dp;
+                }
                 paint.setColor(t.bottom);
-                canvas.drawCircle(step * (t.ordinal() + 0.5f), getHeight() / 2f, (t == chosen ? 5.5f : 3.5f) * dp, paint);
+                canvas.drawCircle(x, y, r, paint);
             }
         }
     }

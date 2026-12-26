@@ -4,11 +4,12 @@ import android.content.Context;
 
 /** The pill's overall look. */
 enum Theme {
-    CLASSIC("Classic", 0xFF303134, 0xFFF8F9FA, 0xFF424347, 16), // matches the TV's own pill
-    COLOR("Color", 0xFF1E1F22, 0xFFF8F9FA, 0xFF424347, 24),
+    FILL("Fill", 0xFF1E1F22, 0xFFF8F9FA, 0xFF424347, 24),
     METER("Meter", 0xFF1E1F22, 0xFFF8F9FA, 0xFF424347, 20),
     OUTLINE("Outline", 0xFF1E1F22, 0xFFF8F9FA, 0xFF424347, 26),
-    LIGHT("Light", 0xFFF1F3F6, 0xFF1E1F22, 0xFFD9DDE3, 24);
+    LIGHT("Light", 0xFFC3C8D1, 0xFF1E1F22, 0xFFD9DDE3, 24);
+
+    static final int TILE = 0xFF303134; // behind the thumbnails, and the pill when its fill is gray
 
     final String title;
     final int pill, ink, button; // colors
@@ -24,9 +25,9 @@ enum Theme {
 
     static Theme load(Context c) {
         try {
-            return valueOf(Style.prefs(c).getString("theme", CLASSIC.name()));
+            return valueOf(Style.prefs(c).getString("theme", FILL.name()));
         } catch (IllegalArgumentException e) {
-            return CLASSIC;
+            return FILL; // also what used to be Classic and Color
         }
     }
 

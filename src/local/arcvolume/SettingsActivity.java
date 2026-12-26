@@ -1,14 +1,13 @@
 package local.arcvolume;
 
-import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.Activity;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.media.AudioManager;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
-import android.view.accessibility.AccessibilityManager;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.util.ArrayList;
@@ -19,9 +18,10 @@ public class SettingsActivity extends Activity {
     private static final int TEXT = 0xFFE8EAED, DIM = 0xFF9AA0A6, DARK = 0xFF202124;
 
     private Theme theme;
-    private Tint tint;
-    private PillView tintPicture;
-    private Tint.Dots dots;
+    // One for each theme.
+    private final Tint[] tints = new Tint[Theme.values().length];
+    private final PillView[] themePictures = new PillView[tints.length];
+    private final Tint.Dots[] dots = new Tint.Dots[tints.length];
     private Style style;
     private Icon icon;
     private FormatStyle format;
@@ -33,6 +33,9 @@ public class SettingsActivity extends Activity {
     private Format sample = Format.decode(59); // Atmos, unless the soundbar says otherwise
     private final List<Row> rows = new ArrayList<>();
     private boolean glow;
+    private Tint glowTint;
+    private GlowView glowPicture;
+    private Tint.Dots glowDots;
     private PillView preview;
     private PillHost host;
     private boolean grow;
@@ -79,33 +82,39 @@ public class SettingsActivity extends Activity {
         header(left, "Theme");
         for (final Theme t : Theme.values()) {
             PillView picture = PillView.volumeSlice(this);
-            picture.setTheme(t, tint);
+            picture.setTheme(t, tints[t.ordinal()]);
+            themePictures[t.ordinal()] = picture;
             picture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
             picture.set(Style.FILL_NUMBER, 50, 100, false);
             LinearLayout v = add(left, t.title, picture, new Row() {
                 @Override boolean chosen() { return theme == t; }
                 @Override void choose() { theme = t; }
                 @Override void click() {
-                    // With Color already chosen, OK moves on to the next color.
-                    if (t == Theme.COLOR && theme == t) tint = tint.next();
+                    // If it's already chosen, OK moves on to the next color.
+                    int i = t.ordinal();
+                    if (theme == t) tints[i] = tints[i].next(Tint.choices(t));
                     theme = t;
                 }
             });
             if (t == theme) focus = v;
-            if (t == Theme.COLOR) {
-                tintPicture = picture;
-                dots = new Tint.Dots(this);
-                LinearLayout.LayoutParams d = new LinearLayout.LayoutParams(dp(Tint.Dots.WIDTH_DP), dp(16));
-                d.rightMargin = dp(8);
-                v.addView(dots, 2, d);
-            }
+            dots[t.ordinal()] = addDots(v, Tint.choices(t));
         }
         header(left, "When the volume changes");
-        add(left, "Glow", new GlowView(this, true), new Row() {
+        glowPicture = new GlowView(this, true);
+        LinearLayout glowRow = add(left, "Glow", glowPicture, new Row() {
             @Override boolean chosen() { return glow; }
             @Override void choose() { glow = true; }
-            @Override void click() { glow = !glow; }
+            @Override void click() {
+                // OK turns it on, then goes through the colors, then turns it off.
+                if (glow) {
+                    glowTint = glowTint.next(Tint.glows());
+                    glow = glowTint != Tint.WHITE;
+                } else {
+                    glow = true;
+                }
+            }
         });
+        glowDots = addDots(glowRow, Tint.glows());
         add(left, "Grow", PillHost.thumbnail(this), new Row() {
             @Override boolean chosen() { return grow; }
             @Override void choose() { grow = true; }
@@ -166,7 +175,7 @@ public class SettingsActivity extends Activity {
             });
         }
 
-        host = new PillHost(this, true);
+        host = new PillHost(this);
         preview = host.pill;
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
                 dp(PillHost.WIDTH_DP), dp(PillHost.HEIGHT_DP));
@@ -181,11 +190,10 @@ public class SettingsActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        boolean on = false;
-        for (AccessibilityServiceInfo i : getSystemService(AccessibilityManager.class)
-                .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)) {
-            on |= getPackageName().equals(i.getResolveInfo().serviceInfo.packageName);
-        }
+        // The setting itself, as AccessibilityManager only lists services that have finished starting.
+        String enabled = Settings.Secure.getString(getContentResolver(),
+                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+        boolean on = enabled != null && enabled.contains(getPackageName() + "/");
         status.setVisibility(on ? View.GONE : View.VISIBLE);
         boolean ask = format != FormatStyle.HIDE || allowed.any(); // turned off means no network use
         system.setVisibility(ask ? View.VISIBLE : View.GONE);
@@ -214,13 +222,14 @@ public class SettingsActivity extends Activity {
 
     private void load() {
         theme = Theme.load(this);
-        tint = Tint.load(this);
+        for (Theme t : Theme.values()) tints[t.ordinal()] = Tint.load(this, t);
         style = Style.load(this);
         icon = Icon.load(this);
         format = FormatStyle.load(this);
         stereo = FormatStyle.labelsStereo(this);
         allowed = Modes.allowed(this);
         glow = GlowView.enabled(this);
+        glowTint = Tint.loadGlow(this);
         grow = PillHost.growEnabled(this);
     }
 
@@ -251,12 +260,12 @@ public class SettingsActivity extends Activity {
         row.setDefaultFocusHighlightEnabled(false);
 
         GradientDrawable corners = new GradientDrawable();
-        corners.setColor(Theme.CLASSIC.pill);
+        corners.setColor(Theme.TILE);
         corners.setCornerRadius(dp(6));
         picture.setBackground(corners);
         picture.setClipToOutline(true);
         GradientDrawable rim = new GradientDrawable(); // so dark themes stand out from the background
-        rim.setStroke(dp(1), Theme.CLASSIC.button);
+        rim.setStroke(dp(1), Theme.FILL.button);
         rim.setCornerRadius(dp(6));
         picture.setForeground(rim);
         row.addView(picture, new LinearLayout.LayoutParams(dp(PillView.WIDTH_DP), dp(32)));
@@ -286,13 +295,14 @@ public class SettingsActivity extends Activity {
             @Override public void onClick(View v) {
                 choice.click();
                 theme.save(SettingsActivity.this);
-                tint.save(SettingsActivity.this);
+                for (Theme t : Theme.values()) tints[t.ordinal()].save(SettingsActivity.this, t);
                 style.save(SettingsActivity.this);
                 icon.save(SettingsActivity.this);
                 format.save(SettingsActivity.this);
                 FormatStyle.saveLabelsStereo(SettingsActivity.this, stereo);
                 allowed.saveAllowed(SettingsActivity.this);
                 GlowView.saveEnabled(SettingsActivity.this, glow);
+                glowTint.saveGlow(SettingsActivity.this);
                 PillHost.saveGrowEnabled(SettingsActivity.this, grow);
                 mark();
                 show();
@@ -302,22 +312,39 @@ public class SettingsActivity extends Activity {
         return row;
     }
 
+    private Tint.Dots addDots(LinearLayout row, Tint[] all) {
+        Tint.Dots v = new Tint.Dots(this, all);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(v.widthDp()), dp(16));
+        p.rightMargin = dp(5);
+        row.addView(v, 2, p);
+        return v;
+    }
+
     private void mark() {
         for (Row r : rows) r.mark.setVisibility(r.chosen() ? View.VISIBLE : View.INVISIBLE);
+        // Only what's chosen shows its colors.
+        for (Theme t : Theme.values()) {
+            dots[t.ordinal()].choose(tints[t.ordinal()]);
+            dots[t.ordinal()].setVisibility(t == theme ? View.VISIBLE : View.INVISIBLE);
+        }
+        glowDots.choose(glowTint);
+        glowDots.setVisibility(glow ? View.VISIBLE : View.INVISIBLE);
     }
 
     private void show() {
         if (preview == null) return;
         AudioManager audio = getSystemService(AudioManager.class);
-        preview.setTheme(theme, tint);
-        tintPicture.setTheme(Theme.COLOR, tint);
-        dots.choose(tint);
+        preview.setTheme(theme, tints[theme.ordinal()]);
+        for (Theme t : Theme.values()) {
+            themePictures[t.ordinal()].setTheme(t, tints[t.ordinal()]);
+        }
         preview.setLook(icon, format.apply(previewStereo ? Format.STEREO : sample, stereo),
                 allowed.and(new Modes(live.night || previewModes.night, live.speech || previewModes.speech)));
         int volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
         int max = Math.max(1, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
         preview.set(style, volume, max, false);
-        host.setEffects(glow, grow);
+        glowPicture.setTint(glowTint);
+        host.setEffects(glow, glowTint, grow);
         host.react(volume / (float) max, true);
     }
 

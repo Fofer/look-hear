@@ -22,6 +22,7 @@ class GlowView extends View {
     private final boolean thumbnail;
     private Bitmap light;
     private float level = 1;
+    private Tint tint = Tint.WHITE;
 
     /** A thumbnail also draws a small pill for the light to surround. */
     GlowView(Context context, boolean thumbnail) {
@@ -42,21 +43,30 @@ class GlowView extends View {
         invalidate();
     }
 
-    /** Blurring is slow, so it's done once. */
-    @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
+    void setTint(Tint tint) {
+        if (tint == this.tint) return;
+        this.tint = tint;
+        makeLight(getWidth(), getHeight());
+        invalidate();
+    }
+
+    @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) { makeLight(w, h); }
+
+    /** Blurring is slow, so it's only done when the size or color changes. */
+    private void makeLight(int w, int h) {
         if (w <= 0 || h <= 0) return;
         light = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(light);
         float pad = (thumbnail ? 10 : PAD_DP) * dp, grow = (thumbnail ? 1 : 2) * dp;
         float round = Math.min(w, h) / 2f;
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setColor(LIGHT);
+        p.setColor(tint == Tint.WHITE ? LIGHT : tint.top);
         p.setMaskFilter(new BlurMaskFilter((thumbnail ? 5 : 12) * dp, BlurMaskFilter.Blur.NORMAL));
         canvas.drawRoundRect(pad - grow, pad - grow, w - pad + grow, h - pad + grow, round, round, p);
         p.setMaskFilter(null);
         // Nothing behind the pill itself, less a hair so no gap shows at its edge.
         float hair = thumbnail ? 0 : 0.5f * dp;
-        if (thumbnail) p.setColor(Theme.CLASSIC.pill);
+        if (thumbnail) p.setColor(Theme.TILE);
         else p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
         canvas.drawRoundRect(pad + hair, pad + hair, w - pad - hair, h - pad - hair, round, round, p);
     }

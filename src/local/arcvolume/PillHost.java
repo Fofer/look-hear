@@ -22,25 +22,22 @@ class PillHost extends FrameLayout {
     final PillView pill;
     private final FrameLayout moving;
     private final GlowView glow;
-    private final float still; // size when not growing
     private boolean grows;
 
-    /** whole draws a complete pill, rather than only adding to the TV's. */
-    PillHost(Context context, boolean whole) {
+    PillHost(Context context) {
         super(context);
-        still = whole ? COVER : 1;
         float dp = getResources().getDisplayMetrics().density;
         moving = new FrameLayout(context);
         moving.setClipChildren(false);
         setClipChildren(false);
         glow = new GlowView(context, false);
-        pill = new PillView(context, whole);
+        pill = new PillView(context);
         moving.addView(glow, new LayoutParams(Math.round(WIDTH_DP * dp),
                 Math.round((PillView.HEIGHT_DP + 2 * GlowView.PAD_DP) * dp), Gravity.CENTER));
         moving.addView(pill, new LayoutParams(Math.round(PillView.WIDTH_DP * dp),
                 Math.round(PillView.HEIGHT_DP * dp), Gravity.CENTER));
-        moving.setScaleX(still);
-        moving.setScaleY(still);
+        moving.setScaleX(COVER);
+        moving.setScaleY(COVER);
         addView(moving);
     }
 
@@ -50,13 +47,14 @@ class PillHost extends FrameLayout {
         Style.prefs(c).edit().putBoolean("grow", on).apply();
     }
 
-    void setEffects(boolean glows, boolean grows) {
+    void setEffects(boolean glows, Tint light, boolean grows) {
+        glow.setTint(light);
         this.grows = grows;
         glow.setVisibility(glows ? VISIBLE : INVISIBLE);
         if (!grows) {
             moving.animate().cancel();
-            moving.setScaleX(still);
-            moving.setScaleY(still);
+            moving.setScaleX(COVER);
+            moving.setScaleY(COVER);
         }
     }
 
@@ -89,7 +87,7 @@ class PillHost extends FrameLayout {
 
             @Override protected void onDraw(Canvas canvas) {
                 float x = getWidth() / 2f, y = getHeight() / 2f;
-                paint.setColor(Theme.CLASSIC.ink);
+                paint.setColor(Theme.FILL.ink);
                 canvas.drawRoundRect(x - 10 * dp, y - 5 * dp, x + 10 * dp, y + 5 * dp, 5 * dp, 5 * dp, paint);
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(1.2f * dp);

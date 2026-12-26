@@ -18,7 +18,7 @@ import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 
 /**
- * Draws the ARC/eARC volume in the empty middle of the Google TV volume pill.
+ * Draws the ARC/eARC volume over the Google TV volume pill.
  *
  * An accessibility service is used only because its overlay windows are the one
  * kind an ordinary app can place above the system volume dialog.
@@ -35,7 +35,7 @@ public class VolumeNumberService extends AccessibilityService {
 
     // From TvSystemUI: dialog timeout, pill width and right margin.
     private static final long PILL_TIMEOUT_MS = 3000;
-    // Extra time to stay up when covering the TV's icon, so it can't show through as the pill fades.
+    // Extra time to stay up, so the TV's pill can't show through as ours fades.
     private static final long COVER_MS = 600;
     private static final long POLL_MS = 50;
     private static final long FORMAT_POLL_MS = 1000;
@@ -119,19 +119,14 @@ public class VolumeNumberService extends AccessibilityService {
         lastVolume = volume;
         shown = text;
         handler.removeCallbacks(hide);
-        handler.postDelayed(hide, PILL_TIMEOUT_MS + (covers() ? COVER_MS : 0));
+        handler.postDelayed(hide, PILL_TIMEOUT_MS + COVER_MS);
         if (opening) handler.postDelayed(poll, POLL_MS);
         Log.i(TAG, "show " + text);
     }
 
-    /** Whether the TV's own pill is being replaced rather than added to. */
-    private boolean covers() {
-        return Icon.load(this) != Icon.ORIGINAL || Theme.load(this) != Theme.CLASSIC
-                || PillHost.growEnabled(this);
-    }
-
     private void updateLook() {
-        number.setTheme(Theme.load(this), Tint.load(this));
+        Theme theme = Theme.load(this);
+        number.setTheme(theme, Tint.load(this, theme));
         number.setLook(Icon.load(this), FormatStyle.load(this).apply(format, FormatStyle.labelsStereo(this)),
                 modes.and(Modes.allowed(this)));
     }
@@ -160,8 +155,8 @@ public class VolumeNumberService extends AccessibilityService {
     }
 
     private void addNumber() {
-        final PillHost view = new PillHost(this, covers());
-        view.setEffects(GlowView.enabled(this), PillHost.growEnabled(this));
+        final PillHost view = new PillHost(this);
+        view.setEffects(GlowView.enabled(this), Tint.loadGlow(this), PillHost.growEnabled(this));
         final WindowManager.LayoutParams p = new WindowManager.LayoutParams(
                 dp(PillHost.WIDTH_DP), dp(PillHost.HEIGHT_DP),
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -171,13 +166,11 @@ public class VolumeNumberService extends AccessibilityService {
                 PixelFormat.TRANSLUCENT);
         p.gravity = Gravity.RIGHT | Gravity.CENTER_VERTICAL;
         p.x = dp(PILL_RIGHT_DP - GlowView.PAD_DP);
-        // A short fade, except when opening over the TV's pill: that has to be covered at once.
-        p.windowAnimations = covers() ? 0 : android.R.style.Animation_Toast;
+        p.windowAnimations = 0; // the TV's pill has to be covered at once
         p.setTitle("ArcVolumeNumber");
         windows.addView(view, p);
         host = view;
         number = view.pill;
-        if (!covers()) return;
         view.fadeGlowIn();
         handler.postDelayed(new Runnable() {
             @Override public void run() {

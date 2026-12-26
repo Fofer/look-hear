@@ -5,9 +5,9 @@ import android.content.SharedPreferences;
 
 /** How the volume is drawn inside the pill, and where that choice is saved. */
 enum Style {
-    NUMBER("Number", "Shows the volume, like 34", true, false),
-    FILL("Fill", "The pill fills up as the volume rises", false, true),
-    FILL_NUMBER("Fill and number", "Both together", true, true);
+    NUMBER("Number only", "Shows the volume, like 34", true, false),
+    FILL("Level only", "The pill shows how high the volume is", false, true),
+    FILL_NUMBER("Number and level", "Both together", true, true);
 
     final String title, summary;
     final boolean number, fill;
