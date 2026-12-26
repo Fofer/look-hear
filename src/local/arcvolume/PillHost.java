@@ -23,7 +23,12 @@ class PillHost extends FrameLayout {
     final PillView pill;
     private final FrameLayout moving;
     private final GlowView glow;
+    private static final float LARGER = 1.25f;
+    /** The real pill's window, with room for the larger size. */
+    static final int WINDOW_WIDTH_DP = Math.round(WIDTH_DP * LARGER), WINDOW_HEIGHT_DP = Math.round(HEIGHT_DP * LARGER);
+
     private boolean grows;
+    private float size = 1;
 
     PillHost(Context context) {
         super(context);
@@ -48,6 +53,15 @@ class PillHost extends FrameLayout {
         Style.prefs(c).edit().putBoolean("grow", on).apply();
     }
 
+    static boolean larger(Context c) { return Style.prefs(c).getBoolean("larger", false); }
+
+    static void saveLarger(Context c, boolean on) {
+        Style.prefs(c).edit().putBoolean("larger", on).apply();
+    }
+
+    /** Comes before setEffects(), which applies it. */
+    void setLarger(boolean on) { size = on ? LARGER : 1; }
+
     void setEffects(boolean glows, Tint light, boolean grows, boolean numberGrows) {
         pill.setNumberGrows(numberGrows);
         glow.setTint(light);
@@ -55,8 +69,8 @@ class PillHost extends FrameLayout {
         glow.setVisibility(glows ? VISIBLE : INVISIBLE);
         if (!grows) {
             moving.animate().cancel();
-            moving.setScaleX(COVER);
-            moving.setScaleY(COVER);
+            moving.setScaleX(COVER * size);
+            moving.setScaleY(COVER * size);
         }
     }
 
@@ -70,8 +84,8 @@ class PillHost extends FrameLayout {
     void react(float volume, boolean louder) {
         glow.flare();
         if (!grows) return;
-        final float rest = QUIET + (LOUD - QUIET) * volume;
-        float peak = louder ? rest + BOUNCE : Math.max(COVER, rest - BOUNCE);
+        final float rest = (QUIET + (LOUD - QUIET) * volume) * size;
+        float peak = louder ? rest + BOUNCE * size : Math.max(COVER * size, rest - BOUNCE * size);
         moving.animate().scaleX(peak).scaleY(peak).setDuration(110)
                 .setInterpolator(new DecelerateInterpolator())
                 .withEndAction(new Runnable() {
@@ -79,6 +93,48 @@ class PillHost extends FrameLayout {
                         moving.animate().scaleX(rest).scaleY(rest).setDuration(260);
                     }
                 });
+    }
+
+    /** A picture of the larger size for the settings list. */
+    static View largerThumbnail(Context context) {
+        final float dp = context.getResources().getDisplayMetrics().density;
+        return new View(context) {
+            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+            @Override protected void onDraw(Canvas canvas) {
+                float x = getWidth() / 2f, y = getHeight() / 2f;
+                paint.setColor(Tint.GRAY.top);
+                canvas.drawRoundRect(x - 11 * dp, y - 7 * dp, x - 5 * dp, y + 7 * dp, 3 * dp, 3 * dp, paint);
+                paint.setColor(Theme.FILL.ink);
+                canvas.drawRoundRect(x + 1 * dp, y - 11 * dp, x + 11 * dp, y + 11 * dp, 5 * dp, 5 * dp, paint);
+            }
+        };
+    }
+
+    /** A picture of day and night for the settings list. */
+    static View dayThumbnail(Context context) {
+        final float dp = context.getResources().getDisplayMetrics().density;
+        return new View(context) {
+            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+            @Override protected void onDraw(Canvas canvas) {
+                float w = getWidth(), y = getHeight() / 2f, x = w / 4;
+                paint.setColor(0xFFF5F7FA);
+                canvas.drawRect(0, 0, w / 2, getHeight(), paint);
+                paint.setColor(Theme.LIGHT.ink);
+                canvas.drawCircle(x, y, 3.2f * dp, paint);
+                paint.setStrokeWidth(1.3f * dp);
+                for (int i = 0; i < 8; i++) {
+                    float cos = (float) Math.cos(i * Math.PI / 4) * dp, sin = (float) Math.sin(i * Math.PI / 4) * dp;
+                    canvas.drawLine(x + 5 * cos, y + 5 * sin, x + 7 * cos, y + 7 * sin, paint);
+                }
+                android.graphics.drawable.Drawable moon = getContext().getDrawable(R.drawable.night).mutate();
+                moon.setTint(Theme.FILL.ink);
+                int half = Math.round(6 * dp), cx = Math.round(w * 3 / 4), cy = Math.round(y);
+                moon.setBounds(cx - half, cy - half, cx + half, cy + half);
+                moon.draw(canvas);
+            }
+        };
     }
 
     /** A picture of the growing number for the settings list. */

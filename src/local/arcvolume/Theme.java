@@ -1,6 +1,7 @@
 package local.arcvolume;
 
 import android.content.Context;
+import java.util.Calendar;
 
 /** The pill's overall look. */
 enum Theme {
@@ -29,6 +30,20 @@ enum Theme {
         } catch (IllegalArgumentException e) {
             return FILL; // also what used to be Classic and Color
         }
+    }
+
+    static boolean lightByDay(Context c) { return Style.prefs(c).getBoolean("light_by_day", false); }
+
+    static void saveLightByDay(Context c, boolean on) {
+        Style.prefs(c).edit().putBoolean("light_by_day", on).apply();
+    }
+
+    /** The theme to use right now: with lightByDay, Light from 7 to 7 and a dark one at night. */
+    static Theme now(Theme chosen, boolean lightByDay) {
+        if (!lightByDay) return chosen;
+        int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+        if (hour >= 7 && hour < 19) return LIGHT;
+        return chosen == LIGHT ? FILL : chosen;
     }
 
     void save(Context c) {

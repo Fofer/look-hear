@@ -126,9 +126,11 @@ public class VolumeNumberService extends AccessibilityService {
     }
 
     private void updateLook() {
+        host.setLarger(PillHost.larger(this));
         host.setEffects(GlowView.enabled(this), Tint.loadGlow(this), PillHost.growEnabled(this),
                 PillView.numberGrows(this));
-        Theme theme = Theme.load(this);
+        Theme theme = Theme.now(Theme.load(this), Theme.lightByDay(this));
+        number.setWarnAt(LoudWarning.enabled(this) ? LoudWarning.load(this).volume : 0);
         number.setMuteStyle(MuteStyle.load(this), MuteStyle.Crossed.load(this));
         number.setTheme(theme, Tint.load(this, theme));
         number.setLook(Icon.load(this), FormatStyle.load(this).apply(format, FormatStyle.labelsStereo(this)),
@@ -161,14 +163,15 @@ public class VolumeNumberService extends AccessibilityService {
     private void addNumber() {
         final PillHost view = new PillHost(this);
         final WindowManager.LayoutParams p = new WindowManager.LayoutParams(
-                dp(PillHost.WIDTH_DP), dp(PillHost.HEIGHT_DP),
+                dp(PillHost.WINDOW_WIDTH_DP), dp(PillHost.WINDOW_HEIGHT_DP),
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, // its spare room can go off the edge
                 PixelFormat.TRANSLUCENT);
         p.gravity = Gravity.RIGHT | Gravity.CENTER_VERTICAL;
-        p.x = dp(PILL_RIGHT_DP - GlowView.PAD_DP);
+        p.x = dp(PILL_RIGHT_DP + PillView.WIDTH_DP / 2 - PillHost.WINDOW_WIDTH_DP / 2);
         p.windowAnimations = 0; // the TV's pill has to be covered at once
         p.setTitle("ArcVolumeNumber");
         windows.addView(view, p);

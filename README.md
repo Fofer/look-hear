@@ -14,6 +14,9 @@ Some TVs show a volume number for their own speakers but not for a soundbar on H
 - Spaces everything to suit what you've chosen to show.
 - Lets you choose the icon at the bottom of the pill.
 - Has four themes: Fill, Meter, Outline and Light. Fill, Meter and Outline come in ten colors, and Light can be reversed: press OK again for the next one.
+- Can switch to Light by day (7 am to 7 pm) and a dark theme at night.
+- Comes in two sizes.
+- Can turn orange when it's loud, from a volume you choose.
 - Can glow, in ten colors, or grow when the volume changes. The number can grow on its own too.
 - Goes back to a plain look with **Reset to defaults**.
 - Shows mute as a word, a red pill, a zero, or a crossed-out number, speaker or logo.

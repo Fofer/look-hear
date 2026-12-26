@@ -8,6 +8,7 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.util.ArrayList;
@@ -48,6 +49,14 @@ public class SettingsActivity extends Activity {
     private MuteStyle.Crossed crossed;
     private PillView crossedPicture;
     private Tint.Dots crossedDots;
+    private boolean lightByDay;
+    private boolean larger;
+    private boolean warns;
+    private LoudWarning warning;
+    private PillView warningPicture;
+    private Tint.Dots warningDots;
+    private boolean previewTheme; // while a theme's row is highlighted, whatever the time
+    private boolean previewLoud; // while the warning's row is highlighted
     private boolean previewMuted; // while a mute row is highlighted
     private TextView status;
     private TextView system;
@@ -100,20 +109,40 @@ public class SettingsActivity extends Activity {
             picture.set(Style.FILL_NUMBER, 50, 100, false);
             LinearLayout v = add(left, t.title, picture, new Row() {
                 @Override boolean chosen() { return theme == t; }
-                @Override void choose() { theme = t; }
+                @Override void choose() { theme = t; previewTheme = true; }
                 @Override void click() {
                     // If it's already chosen, OK moves on to the next color.
                     int i = t.ordinal();
                     if (theme == t) tints[i] = tints[i].next(Tint.choices(t));
-                    theme = t;
+                    choose();
                 }
             });
             if (t == theme) focus = v;
             dots[t.ordinal()] = addDots(v, Tint.choices(t));
         }
-        header(left, "When the volume changes");
+        add(left, "Light by day", PillHost.dayThumbnail(this), new Row() {
+            @Override boolean chosen() { return lightByDay; }
+            @Override void choose() { lightByDay = true; }
+            @Override void click() { lightByDay = !lightByDay; }
+        });
+        add(left, "Larger pill", PillHost.largerThumbnail(this), new Row() {
+            @Override boolean chosen() { return larger; }
+            @Override void choose() { larger = true; }
+            @Override void click() { larger = !larger; }
+        });
+        header(middle, "Volume");
+        for (final Style s : Style.values()) {
+            PillView picture = PillView.volumeSlice(this);
+            picture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
+            picture.set(s, 50, 100, false);
+            add(middle, s.title, picture, new Row() {
+                @Override boolean chosen() { return style == s; }
+                @Override void choose() { style = s; }
+            });
+        }
+        header(middle, "When the volume changes");
         glowPicture = new GlowView(this, true);
-        LinearLayout glowRow = add(left, "Glow", glowPicture, new Row() {
+        LinearLayout glowRow = add(middle, "Glow", glowPicture, new Row() {
             @Override boolean chosen() { return glow; }
             @Override void choose() { glow = true; }
             @Override void click() {
@@ -127,23 +156,40 @@ public class SettingsActivity extends Activity {
             }
         });
         glowDots = addDots(glowRow, Tint.glows());
-        add(left, "Grow the pill", PillHost.thumbnail(this), new Row() {
+        add(middle, "Grow the pill", PillHost.thumbnail(this), new Row() {
             @Override boolean chosen() { return grow; }
             @Override void choose() { grow = true; }
             @Override void click() { grow = !grow; }
         });
-        add(left, "Grow the number", PillHost.numberThumbnail(this), new Row() {
+        add(middle, "Grow the number", PillHost.numberThumbnail(this), new Row() {
             @Override boolean chosen() { return growNumber; }
             @Override void choose() { growNumber = true; }
             @Override void click() { growNumber = !growNumber; }
         });
-        header(left, "When it's muted");
+        warningPicture = PillView.volumeSlice(this);
+        warningPicture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
+        LinearLayout warningRow = add(middle, "Warn when loud", warningPicture, new Row() {
+            @Override boolean chosen() { return warns; }
+            @Override void choose() { warns = previewLoud = true; }
+            @Override void click() {
+                // OK turns it on, then goes through the volumes, then turns it off.
+                if (warns) {
+                    warning = warning.next();
+                    warns = warning != LoudWarning.AT_50;
+                } else {
+                    warns = true;
+                }
+                previewLoud = warns;
+            }
+        });
+        warningDots = addDots(warningRow, LoudWarning.values());
+        header(middle, "When it's muted");
         for (final MuteStyle m : MuteStyle.values()) {
             PillView picture = PillView.volumeSlice(this);
             picture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
             picture.setMuteStyle(m, crossed);
             picture.set(Style.NUMBER, 28, 100, true);
-            LinearLayout row = add(left, m.title, picture, new Row() {
+            LinearLayout row = add(middle, m.title, picture, new Row() {
                 @Override boolean chosen() { return muteStyle == m; }
                 @Override void choose() { muteStyle = m; previewMuted = true; }
                 @Override void click() {
@@ -156,16 +202,6 @@ public class SettingsActivity extends Activity {
                 crossedPicture = picture;
                 crossedDots = addDots(row, MuteStyle.Crossed.values());
             }
-        }
-        header(middle, "Volume");
-        for (final Style s : Style.values()) {
-            PillView picture = PillView.volumeSlice(this);
-            picture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
-            picture.set(s, 50, 100, false);
-            add(middle, s.title, picture, new Row() {
-                @Override boolean chosen() { return style == s; }
-                @Override void choose() { style = s; }
-            });
         }
         header(right, "Sound format");
         for (final FormatStyle f : FormatStyle.values()) {
@@ -192,11 +228,11 @@ public class SettingsActivity extends Activity {
                 }
             });
         }
-        header(middle, "Icon");
+        header(left, "Icon");
         for (final Icon i : Icon.values()) {
             PillView picture = PillView.iconSlice(this);
             picture.setLook(i, Format.NONE, Modes.NONE);
-            add(middle, i.title, picture, new Row() {
+            add(left, i.title, picture, new Row() {
                 @Override boolean chosen() { return icon == i; }
                 @Override void choose() { icon = i; }
             });
@@ -221,6 +257,7 @@ public class SettingsActivity extends Activity {
         // Exactly where the real pill opens: against the edge, which the root's padding keeps things off.
         p.setMargins(dp(46), 0, dp(-48), 0);
         root.setClipToPadding(false);
+        root.setClipChildren(false); // the larger pill is bigger than its place
         root.addView(host, p);
         setContentView(root);
         mark();
@@ -269,6 +306,10 @@ public class SettingsActivity extends Activity {
 
     private void load() {
         theme = Theme.load(this);
+        lightByDay = Theme.lightByDay(this);
+        larger = PillHost.larger(this);
+        warns = LoudWarning.enabled(this);
+        warning = LoudWarning.load(this);
         for (Theme t : Theme.values()) tints[t.ordinal()] = Tint.load(this, t);
         style = Style.load(this);
         icon = Icon.load(this);
@@ -318,7 +359,7 @@ public class SettingsActivity extends Activity {
         rim.setStroke(dp(1), Theme.FILL.button);
         rim.setCornerRadius(dp(6));
         picture.setForeground(rim);
-        row.addView(picture, new LinearLayout.LayoutParams(dp(PillView.WIDTH_DP), dp(30)));
+        row.addView(picture, new LinearLayout.LayoutParams(dp(PillView.WIDTH_DP), dp(29)));
 
         final TextView title = label(text, 14, TEXT);
         title.setPadding(dp(10), 0, 0, 0);
@@ -338,6 +379,8 @@ public class SettingsActivity extends Activity {
                 }
                 previewStereo = false;
                 previewMuted = false;
+                previewTheme = false;
+                previewLoud = false;
                 previewModes = Modes.NONE;
                 load(); // drop whatever the last highlighted row was previewing
                 choice.choose();
@@ -349,6 +392,9 @@ public class SettingsActivity extends Activity {
             @Override public void onClick(View v) {
                 choice.click();
                 theme.save(SettingsActivity.this);
+                Theme.saveLightByDay(SettingsActivity.this, lightByDay);
+                PillHost.saveLarger(SettingsActivity.this, larger);
+                warning.save(SettingsActivity.this, warns);
                 for (Theme t : Theme.values()) tints[t.ordinal()].save(SettingsActivity.this, t);
                 style.save(SettingsActivity.this);
                 icon.save(SettingsActivity.this);
@@ -372,8 +418,9 @@ public class SettingsActivity extends Activity {
     /** Highlighting it previews the original look; OK twice brings that back. */
     private void addReset(LinearLayout list) {
         final String text = "Reset to defaults";
-        TextView arrow = label("\u21BA", 17, TEXT);
-        arrow.setGravity(Gravity.CENTER);
+        ImageView arrow = new ImageView(this);
+        arrow.setImageResource(R.drawable.reset);
+        arrow.setScaleType(ImageView.ScaleType.CENTER);
         final TextView[] title = new TextView[1];
         final boolean[] sure = new boolean[1];
         LinearLayout row = add(list, text, arrow, new Row() {
@@ -420,6 +467,8 @@ public class SettingsActivity extends Activity {
         }
         crossedDots.choose(crossed);
         crossedDots.setVisibility(muteStyle == MuteStyle.CROSSED ? View.VISIBLE : View.INVISIBLE);
+        warningDots.choose(warning);
+        warningDots.setVisibility(warns ? View.VISIBLE : View.INVISIBLE);
         glowDots.choose(glowTint);
         glowDots.setVisibility(glow ? View.VISIBLE : View.INVISIBLE);
     }
@@ -430,13 +479,18 @@ public class SettingsActivity extends Activity {
         for (Theme t : Theme.values()) themePictures[t.ordinal()].setTheme(t, tints[t.ordinal()]);
         crossedPicture.setMuteStyle(MuteStyle.CROSSED, crossed);
         glowPicture.setTint(glowTint);
+        warningPicture.setWarnAt(warning.volume);
+        warningPicture.set(Style.FILL_NUMBER, warning.volume, 100, false);
         shownStyle = style;
         draw(host);
         if (VolumeNumberService.host != null) draw(VolumeNumberService.host);
     }
 
     private void draw(PillHost to) {
-        to.pill.setTheme(theme, tints[theme.ordinal()]);
+        Theme now = previewTheme ? theme : Theme.now(theme, lightByDay);
+        to.pill.setTheme(now, tints[now.ordinal()]);
+        to.pill.setWarnAt(warns ? warning.volume : 0);
+        to.setLarger(larger);
         to.pill.setLook(icon, format.apply(previewStereo ? Format.STEREO : sample, stereo),
                 allowed.and(new Modes(live.night || previewModes.night, live.speech || previewModes.speech)));
         to.pill.setMuteStyle(muteStyle, crossed);
@@ -450,6 +504,7 @@ public class SettingsActivity extends Activity {
         boolean muted = audio.isStreamMute(AudioManager.STREAM_MUSIC);
         int volume = muted ? VolumeNumberService.lastVolume : audio.getStreamVolume(AudioManager.STREAM_MUSIC);
         int max = Math.max(1, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+        if (previewLoud && to == host) volume = Math.max(volume, warning.volume * max / 100);
         to.pill.set(shownStyle, volume, max, muted || previewMuted);
         return Math.max(0, volume) / (float) max;
     }
