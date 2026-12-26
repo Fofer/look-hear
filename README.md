@@ -28,6 +28,113 @@ Built for and tested on one setup: a **Hisense U7 (100U75QG) with Android 14** a
 - The volume number doesn't depend on Sonos, but the TV has to know the soundbar's volume.
 - The sound format, Night Sound and Speech Enhancement need a Sonos soundbar on the same network.
 
+## Install
+
+The app isn't in the Play Store, so you install the APK file yourself. It takes about ten minutes, and you only need a computer the first time and for updates.
+
+**Before you start:** check **Settings > System > About** on the TV. You need Android 13 or newer, or the install will fail. Menu names vary a little between brands.
+
+### 1. Get the app and adb
+
+Download `arc-volume-number.apk` from this project's [Releases](../../releases/latest) page.
+
+Then install `adb`, Google's tool for sending apps to a TV.
+
+On a Mac with [Homebrew](https://brew.sh):
+
+```bash
+brew install --cask android-platform-tools
+```
+
+On Windows:
+
+```bash
+winget install Google.PlatformTools
+```
+
+Or download it from [Google](https://developer.android.com/tools/releases/platform-tools).
+
+### 2. Turn on wireless debugging
+
+The TV and computer need to be on the same network.
+
+1. On the TV, go to **Settings > System > About** and press OK on **Android TV OS build** seven times. It will say you're a developer.
+2. Go to **Settings > System > Developer options** and turn on **Wireless debugging**.
+3. Open **Wireless debugging** and choose **Pair device with pairing code**. Leave that screen open.
+
+### 3. Pair and install
+
+Use the address, port and code from the pairing screen:
+
+```bash
+adb pair 192.168.1.50:37123
+```
+
+Go back one screen on the TV. The main Wireless debugging screen shows a **different port**, and that's the one to connect to:
+
+```bash
+adb connect 192.168.1.50:41234
+```
+
+From the folder with the download, install the app:
+
+```bash
+adb install -r arc-volume-number.apk
+```
+
+It should say `Success`. If it says there's more than one device, add the TV's address: `adb -s 192.168.1.50:41234 install -r arc-volume-number.apk`.
+
+### 4. Switch it on
+
+In the TV's **Accessibility** settings, choose **ARC Volume Number** and turn it on. Change the volume, and the number should appear.
+
+To change how it looks, open **ARC Volume Number** from the TV's apps.
+
+### 5. Let it start after a restart
+
+**On a Hisense, don't skip this.** The TV stops added apps from starting by themselves until you allow it:
+
+1. Open the **Device Assistant** app on the TV.
+2. Go to **App Manager > Self-launched applications**.
+3. Allow **ARC Volume Number**.
+
+Other brands may have a similar setting, often called "auto-start".
+
+Restart the TV to test it. The app can take about two minutes to start after the TV does.
+
+### 6. Turn wireless debugging off
+
+Turn it off in Developer options when you're done. Some TVs do this by themselves when they restart.
+
+### Installing with the Downloader app
+
+This should work without a computer, but it hasn't been tested. Enter the APK's web address in Downloader, allow it to install unknown apps, then carry on from step 4.
+
+Android may refuse to turn on accessibility for apps installed this way, calling it a "restricted setting". If it does, install with `adb` instead, or connect with `adb` and run:
+
+```bash
+adb shell appops set local.arcvolume ACCESS_RESTRICTED_SETTINGS allow
+```
+
+### Updating and removing
+
+To update, install the new APK the same way. Your settings are kept. To remove the app, uninstall it from the TV's **Apps** settings.
+
+### If something's wrong
+
+| Problem | Try this |
+| --- | --- |
+| `INSTALL_FAILED_OLDER_SDK` | The TV has Android 12 or older, which the app doesn't support. |
+| `failed to connect` | Check the port on the Wireless debugging screen. It changes each time you turn it on. |
+| No number appears | Check that the app is on in Accessibility settings and that the sound goes through HDMI ARC or eARC. |
+| It stops after a restart | Wait two minutes, then check step 5. |
+| Two volume displays | Your TV draws its own somewhere else. See [What it works with](#what-it-works-with). |
+
+## Privacy
+
+- The app uses an accessibility service because that's the only way an ordinary app can draw above the volume pill. It reacts when the volume pill opens.
+- It talks only to Sonos players on your home network, and only reads from them. Nothing is sent to the internet.
+
 ## Adding another sound system
 
 Only Sonos is supported so far. Each brand is one class that extends [`SoundSystem`](src/local/arcvolume/SoundSystem.java) and reports a name, a sound format and any sound modes. [`Sonos`](src/local/arcvolume/Sonos.java) is the example to follow. The volume, layout and settings don't need to change.
@@ -41,24 +148,6 @@ You need a JDK and the Android command-line tools, with `build-tools;34.0.0` and
 ```
 
 The first build makes a signing key, `signing.jks`. Keep it safe and private: Android only accepts updates signed with the same key.
-
-## Install
-
-1. On the TV, turn on Developer options and wireless debugging, then pair with `adb`.
-2. Install the app:
-
-   ```bash
-   adb install -r arc-volume-number.apk
-   ```
-
-3. In the TV's Accessibility settings, turn on **ARC Volume Number**.
-4. On a Hisense, also allow it under **Device Assistant > App Manager > Self-launched applications**. Otherwise it won't start after the TV restarts.
-5. Turn wireless debugging off again.
-
-## Privacy
-
-- The app uses an accessibility service because that's the only way an ordinary app can draw above the volume pill. It reacts when the volume pill opens.
-- It talks only to Sonos players on your home network, and only reads from them. Nothing is sent to the internet.
 
 ## Good to know
 
