@@ -19,6 +19,9 @@ public class SettingsActivity extends Activity {
     private static final int TEXT = 0xFFE8EAED, DIM = 0xFF9AA0A6, DARK = 0xFF202124;
 
     private Theme theme;
+    private Tint tint;
+    private PillView tintPicture;
+    private Tint.Dots dots;
     private Style style;
     private Icon icon;
     private FormatStyle format;
@@ -76,14 +79,26 @@ public class SettingsActivity extends Activity {
         header(left, "Theme");
         for (final Theme t : Theme.values()) {
             PillView picture = PillView.volumeSlice(this);
-            picture.setTheme(t);
+            picture.setTheme(t, tint);
             picture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
             picture.set(Style.FILL_NUMBER, 50, 100, false);
-            View v = add(left, t.title, picture, new Row() {
+            LinearLayout v = add(left, t.title, picture, new Row() {
                 @Override boolean chosen() { return theme == t; }
                 @Override void choose() { theme = t; }
+                @Override void click() {
+                    // With Color already chosen, OK moves on to the next color.
+                    if (t == Theme.COLOR && theme == t) tint = tint.next();
+                    theme = t;
+                }
             });
             if (t == theme) focus = v;
+            if (t == Theme.COLOR) {
+                tintPicture = picture;
+                dots = new Tint.Dots(this);
+                LinearLayout.LayoutParams d = new LinearLayout.LayoutParams(dp(Tint.Dots.WIDTH_DP), dp(16));
+                d.rightMargin = dp(8);
+                v.addView(dots, 2, d);
+            }
         }
         header(left, "When the volume changes");
         add(left, "Glow", new GlowView(this, true), new Row() {
@@ -199,6 +214,7 @@ public class SettingsActivity extends Activity {
 
     private void load() {
         theme = Theme.load(this);
+        tint = Tint.load(this);
         style = Style.load(this);
         icon = Icon.load(this);
         format = FormatStyle.load(this);
@@ -220,7 +236,7 @@ public class SettingsActivity extends Activity {
         list.addView(v);
     }
 
-    private View add(LinearLayout list, String text, View picture, final Row choice) {
+    private LinearLayout add(LinearLayout list, String text, View picture, final Row choice) {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(8), dp(2), dp(10), dp(2));
@@ -270,6 +286,7 @@ public class SettingsActivity extends Activity {
             @Override public void onClick(View v) {
                 choice.click();
                 theme.save(SettingsActivity.this);
+                tint.save(SettingsActivity.this);
                 style.save(SettingsActivity.this);
                 icon.save(SettingsActivity.this);
                 format.save(SettingsActivity.this);
@@ -292,7 +309,9 @@ public class SettingsActivity extends Activity {
     private void show() {
         if (preview == null) return;
         AudioManager audio = getSystemService(AudioManager.class);
-        preview.setTheme(theme);
+        preview.setTheme(theme, tint);
+        tintPicture.setTheme(Theme.COLOR, tint);
+        dots.choose(tint);
         preview.setLook(icon, format.apply(previewStereo ? Format.STEREO : sample, stereo),
                 allowed.and(new Modes(live.night || previewModes.night, live.speech || previewModes.speech)));
         int volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC);

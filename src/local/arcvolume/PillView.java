@@ -21,7 +21,6 @@ class PillView extends View {
 
     // Translucent, because the fill can be drawn on top of the pill's own icons.
     private static final int FILL = 0x59FFFFFF, LIGHT_FILL = 0xFFC3C8D1, TRACK = 0xFF55575C;
-    private static final int BLUE = 0xFF8FB4FF, DEEP_BLUE = 0xFF3D63D8;
     private static final float EDGE = 3, METER_WIDTH = 6, METER_GAP = 9;
     // Positions inside the pill, in dp from its top.
     private static final float PLUS_Y = 25, NUMBER_Y = 87, ICON_Y = 149;
@@ -35,6 +34,7 @@ class PillView extends View {
     private final Path capsule = new Path();
     private final float dp;
     private Theme theme = Theme.CLASSIC;
+    private Tint tint = Tint.BLUE;
     private final boolean whole; // draw everything, rather than only adding to the TV's pill
     private Style style = Style.NUMBER;
     private Icon icon = Icon.ORIGINAL;
@@ -68,8 +68,10 @@ class PillView extends View {
     static PillView modeSlice(Context c) { return new PillView(c, true, MODES_Y); }
     static PillView iconSlice(Context c) { return new PillView(c, true, ICON_Y); }
 
-    void setTheme(Theme theme) {
+    /** tint only matters to the Color theme. */
+    void setTheme(Theme theme, Tint tint) {
         this.theme = theme;
+        this.tint = tint;
         invalidate();
     }
 
@@ -225,7 +227,7 @@ class PillView extends View {
         canvas.clipRect(0, top, w, h);
         paint.setColor(theme == Theme.LIGHT ? LIGHT_FILL : theme == Theme.COLOR ? 0xFFFFFFFF : FILL);
         if (theme == Theme.COLOR) {
-            paint.setShader(new LinearGradient(0, top, 0, h, BLUE, DEEP_BLUE, Shader.TileMode.CLAMP));
+            paint.setShader(new LinearGradient(0, top, 0, h, tint.top, tint.bottom, Shader.TileMode.CLAMP));
         }
         canvas.drawPath(capsule, paint);
         paint.setShader(null);

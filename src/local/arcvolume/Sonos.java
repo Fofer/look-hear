@@ -27,7 +27,6 @@ final class Sonos extends SoundSystem {
 
     private final Context context;
     private long nextSearch;
-    private String name, named; // the model, and the address it belongs to
 
     Sonos(Context context) { this.context = context; }
 
@@ -35,11 +34,12 @@ final class Sonos extends SoundSystem {
         int code = current();
         String bar = Style.prefs(context).getString("soundbar", null);
         if (code == 0 || bar == null) return null;
-        if (!bar.equals(named)) {
-            name = model(bar);
-            named = bar;
-        }
-        return new Sound(name, Format.decode(code), wanted.any() ? modes(bar, wanted) : Modes.NONE);
+        // The model's name is saved with the address it belongs to, and asked for again until it's known.
+        String saved = Style.prefs(context).getString("model", ""), name = null;
+        if (saved.startsWith(bar + " ")) name = saved.substring(bar.length() + 1);
+        if (name == null) name = model(bar);
+        if (name != null) Style.prefs(context).edit().putString("model", bar + " " + name).apply();
+        return new Sound(name != null ? name : "Sonos", Format.decode(code), wanted.any() ? modes(bar, wanted) : Modes.NONE);
     }
 
     /** The soundbar's input code, or 0 if there is none. */
@@ -122,9 +122,10 @@ final class Sonos extends SoundSystem {
         }
     }
 
+    /** The model's name, or null if it doesn't answer. */
     static String model(String address) {
         Matcher m = MODEL.matcher(fetch(address, "/xml/device_description.xml", null, null));
-        return m.find() ? m.group(1) : "Sonos";
+        return m.find() ? m.group(1) : null;
     }
 
     /** Gets a page from a player, or posts body to it if there is one. Empty if that fails. */
