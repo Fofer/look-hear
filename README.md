@@ -18,6 +18,7 @@ Some TVs show a volume number for their own speakers but not for a soundbar on H
 - Comes in two sizes.
 - Can warn you when it's loud, from a volume you choose, going from gold to red as it gets louder.
 - Can glow, in ten colors, and grow or shrink when the volume changes. The number can grow on its own too.
+- Can pour like sand: more runs in when it gets louder, and it drains to the bottom of the screen when it gets quieter.
 - Can rise off the screen and cast a faint light below it when the volume changes, or sink in like a pressed button.
 - Goes back to a plain look with **Reset to defaults**.
 - Shows mute as a word in any of ten colors, a zero, or a crossed-out number, speaker or logo.

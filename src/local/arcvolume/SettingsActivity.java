@@ -51,6 +51,7 @@ public class SettingsActivity extends Activity {
     private PillHost.SizeThumbnail sizePicture;
     private Tint.Dots sizeDots;
     private boolean growNumber;
+    private boolean sandy;
     private MuteStyle muteStyle;
     private MuteStyle.Crossed crossed;
     private Tint muteTint;
@@ -186,6 +187,11 @@ public class SettingsActivity extends Activity {
             @Override boolean chosen() { return growNumber; }
             @Override void choose() { growNumber = true; }
             @Override void click() { growNumber = !growNumber; }
+        });
+        add(middle, "Pour like sand", SandView.thumbnail(this), new Row() {
+            @Override boolean chosen() { return sandy; }
+            @Override void choose() { sandy = true; }
+            @Override void click() { sandy = !sandy; }
         });
         warningPicture = PillView.volumeSlice(this);
         warningPicture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
@@ -347,6 +353,7 @@ public class SettingsActivity extends Activity {
         move = Move.load(this);
         resize = Resize.load(this);
         growNumber = PillView.numberGrows(this);
+        sandy = SandView.enabled(this);
         muteStyle = MuteStyle.load(this);
         crossed = MuteStyle.Crossed.load(this);
         muteTint = Tint.loadMute(this);
@@ -434,6 +441,7 @@ public class SettingsActivity extends Activity {
                 move.save(SettingsActivity.this);
                 resize.save(SettingsActivity.this);
                 PillView.saveNumberGrows(SettingsActivity.this, growNumber);
+                SandView.saveEnabled(SettingsActivity.this, sandy);
                 muteStyle.save(SettingsActivity.this);
                 crossed.save(SettingsActivity.this);
                 muteTint.saveMute(SettingsActivity.this);
@@ -534,7 +542,7 @@ public class SettingsActivity extends Activity {
         to.pill.setLook(icon, format.apply(previewStereo ? Format.STEREO : sample, stereo),
                 allowed.and(new Modes(live.night || previewModes.night, live.speech || previewModes.speech)));
         to.pill.setMuteStyle(muteStyle, crossed, muteTint);
-        to.setEffects(glow, glowTint, move, resize, growNumber);
+        to.setEffects(glow, glowTint, move, resize, growNumber, sandy);
         to.react(setVolume(to), true);
     }
 

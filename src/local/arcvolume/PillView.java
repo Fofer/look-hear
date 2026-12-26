@@ -9,6 +9,7 @@ import android.graphics.Path;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
+import android.os.SystemClock;
 import android.view.View;
 
 /** Draws the whole pill, over the TV's own one or in the settings preview. */
@@ -52,6 +53,11 @@ class PillView extends View {
     private MuteStyle.Crossed crossed = MuteStyle.Crossed.NUMBER;
     private Tint muteTint = Tint.GRAY;
     private float target, shown = -1;
+    private boolean sandy;
+    private Grains pouring;
+    private long drainsUntil;
+    private float heap; // how far the sand's middle is above its sides, in dp
+    private final Path sand = new Path();
 
     /** The middle of the slice to show, in dp from the pill's top, or -1 for the whole pill. */
     private final float slice;
@@ -62,6 +68,7 @@ class PillView extends View {
         super(context);
         this.slice = slice;
         dp = getResources().getDisplayMetrics().density;
+        pouring = new Grains(dp);
         paint.setTextAlign(Paint.Align.CENTER);
         paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
     }
@@ -108,6 +115,44 @@ class PillView extends View {
         this.muteStyle = muteStyle;
         this.crossed = crossed;
         invalidate();
+    }
+
+    /** Whether the level moves like sand. */
+    void setSandy(boolean on) {
+        if (sandy == on) return;
+        sandy = on;
+        pouring.stop();
+        drainsUntil = 0;
+        invalidate();
+    }
+
+    void pour(boolean in, long ms) {
+        if (in) {
+            pouring.run(ms);
+            drainsUntil = 0;
+        } else {
+            pouring.stop();
+            drainsUntil = SystemClock.uptimeMillis() + ms;
+        }
+        invalidate();
+    }
+
+    /** The color of the level, whichever way the theme shows it. */
+    int levelColor() {
+        return theme == Theme.LIGHT && !loud() ? reversed() ? theme.pill : LIGHT_FILL : levelTop();
+    }
+
+    private void drawPour(Canvas canvas, int w, int h) {
+        paint.setColor(levelColor());
+        if (metered()) {
+            float half = METER_WIDTH / 2 * dp;
+            pouring.draw(canvas, paint, w / 2f, meterTop * dp,
+                    (meterBottom - (meterBottom - meterTop) * shown) * dp, half * 0.7f);
+        } else {
+            boolean filled = style.fill && (theme == Theme.FILL || theme == Theme.LIGHT);
+            pouring.draw(canvas, paint, w / 2f, 0, filled ? h * (1 - shown) : h, 2.5f * dp);
+        }
+        postInvalidateOnAnimation();
     }
 
     /** Warns from this volume in percent, or never if it's 0. */
@@ -200,7 +245,7 @@ class PillView extends View {
         }
         float left = target - shown;
         if (Math.abs(left) * h > 0.5f) {
-            shown += left * 0.25f;
+            shown += left * (sandy ? 0.09f : 0.25f);
             postInvalidateOnAnimation();
         } else {
             shown = target;
@@ -211,6 +256,7 @@ class PillView extends View {
         canvas.drawPath(capsule, paint);
         if (theme == Theme.OUTLINE && !colored()) drawEdge(canvas, w, h);
         else if (!colored() && style.fill && theme != Theme.METER) drawFill(canvas, w, h);
+        if (pouring.running() && !metered()) drawPour(canvas, w, h);
         if (circled) {
             paint.setColor(button());
             canvas.drawCircle(w / 2f, ICON_Y * dp, 18 * dp, paint);
@@ -226,6 +272,7 @@ class PillView extends View {
         boolean metered = metered();
         boolean beside = metered && slice >= 0; // a thumbnail is too short to stack them
         if (metered) drawMeter(canvas, beside ? w * 0.78f : w / 2f);
+        if (metered && pouring.running()) drawPour(canvas, w, h);
         if (numbered()) drawNumber(canvas, beside ? w * 0.4f : w / 2f);
         if (!format.text.isEmpty()) {
             canvas.save();
@@ -306,9 +353,22 @@ class PillView extends View {
     private void drawFill(Canvas canvas, int w, int h) {
         float top = h * (1 - shown);
         canvas.save();
-        canvas.clipRect(0, top, w, h);
-        if (theme == Theme.LIGHT && !loud()) paint.setColor(reversed() ? theme.pill : LIGHT_FILL);
-        else paint.setColor(levelTop());
+        float heaped = pouring.flowing() ? 5 : SystemClock.uptimeMillis() < drainsUntil ? -6 : 0;
+        if (Math.abs(heaped - heap) > 0.1f || heaped != 0) postInvalidateOnAnimation();
+        heap += (heaped - heap) * 0.12f;
+        if (Math.abs(heap) > 0.2f) { // a mound under the stream, or a dip where it runs out
+            float bend = Math.min(Math.abs(heap) * dp, h - top) * Math.signum(heap);
+            sand.rewind();
+            sand.moveTo(0, top + bend / 2);
+            sand.quadTo(w / 2f, top - bend * 1.5f, w, top + bend / 2);
+            sand.lineTo(w, h);
+            sand.lineTo(0, h);
+            sand.close();
+            canvas.clipPath(sand);
+        } else {
+            canvas.clipRect(0, top, w, h);
+        }
+        paint.setColor(levelColor());
         if (theme == Theme.FILL) {
             paint.setShader(new LinearGradient(0, top, 0, h, levelTop(), levelBottom(), Shader.TileMode.CLAMP));
         }

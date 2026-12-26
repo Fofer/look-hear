@@ -34,8 +34,11 @@ class PillHost extends FrameLayout {
     private final GlowView glow;
     private final DropLightView dropLight;
     private final WellView back, front;
+    private final SandView sand;
+    private boolean sandy;
+    private float volume = -1; // the last one it reacted to
     private static final float LARGER = 1.25f;
-    /** The real pill's window, with room for the larger size. */
+    /** The real pill's window, with room for the larger size. It's as tall as the screen, for the sand. */
     static final int WINDOW_WIDTH_DP = Math.round(WIDTH_DP * LARGER), WINDOW_HEIGHT_DP = Math.round(HEIGHT_DP * LARGER);
 
     private Resize resize = Resize.NONE;
@@ -60,9 +63,10 @@ class PillHost extends FrameLayout {
                 Math.round((PillView.HEIGHT_DP + 2 * DropLightView.END_DP) * dp), Gravity.CENTER));
         moving.addView(glow, new LayoutParams(Math.round(WIDTH_DP * dp),
                 Math.round((PillView.HEIGHT_DP + 2 * GlowView.PAD_DP) * dp), Gravity.CENTER));
+        sand = new SandView(context);
         back = new WellView(context, WellView.Part.BACK);
         front = new WellView(context, WellView.Part.FRONT);
-        for (View v : new View[] {back, pill, front}) {
+        for (View v : new View[] {sand, back, pill, front}) {
             moving.addView(v, new LayoutParams(Math.round(PillView.WIDTH_DP * dp),
                     Math.round(PillView.HEIGHT_DP * dp), Gravity.CENTER));
         }
@@ -80,7 +84,11 @@ class PillHost extends FrameLayout {
     /** Comes before setEffects(), which applies it. */
     void setLarger(boolean on) { size = on ? LARGER : 1; }
 
-    void setEffects(boolean glows, Tint light, Move move, Resize resize, boolean numberGrows) {
+    void setEffects(boolean glows, Tint light, Move move, Resize resize, boolean numberGrows,
+            boolean sandy) {
+        this.sandy = sandy;
+        pill.setSandy(sandy);
+        if (!sandy) sand.stop();
         if (move != this.move) {
             removeCallbacks(settle);
             if (moves != null) moves.cancel();
@@ -110,6 +118,14 @@ class PillHost extends FrameLayout {
     /** Plays the effects for a volume from 0 to 1. */
     void react(float volume, boolean louder) {
         glow.flare();
+        if (sandy) {
+            // Longer for bigger changes, like muting.
+            long ms = this.volume < 0 ? 450 : Math.min(1200, 450 + Math.round(1500 * Math.abs(volume - this.volume)));
+            pill.pour(louder, ms);
+            if (louder) sand.stop();
+            else sand.drain(pill.levelColor(), ms);
+        }
+        this.volume = volume;
         if (move != Move.NONE) move();
         if (resize == Resize.NONE) return;
         boolean shrinks = resize == Resize.SHRINK;

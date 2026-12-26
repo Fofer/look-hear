@@ -139,7 +139,8 @@ public class VolumeNumberService extends AccessibilityService {
     private void updateLook() {
         host.setLarger(PillHost.larger(this));
         host.setEffects(GlowView.enabled(this), Tint.loadGlow(this), Move.load(this),
-                Resize.load(this), PillView.numberGrows(this));
+                Resize.load(this), PillView.numberGrows(this),
+                SandView.enabled(this));
         Theme theme = Theme.now(Theme.load(this), Theme.lightByDay(this));
         number.setWarnAt(LoudWarning.enabled(this) ? LoudWarning.load(this).volume : 0);
         number.setMuteStyle(MuteStyle.load(this), MuteStyle.Crossed.load(this), Tint.loadMute(this));
@@ -180,7 +181,7 @@ public class VolumeNumberService extends AccessibilityService {
     private void addNumber() {
         final PillHost view = new PillHost(this);
         final WindowManager.LayoutParams p = new WindowManager.LayoutParams(
-                dp(PillHost.WINDOW_WIDTH_DP), dp(PillHost.WINDOW_HEIGHT_DP),
+                dp(PillHost.WINDOW_WIDTH_DP), WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
