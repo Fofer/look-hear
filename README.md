@@ -10,7 +10,8 @@ Some TVs show a volume number for their own speakers but not for a soundbar on H
 
 - Shows the volume as a number, a fill, or both.
 - Shows the sound format a Sonos soundbar is receiving, such as Dolby Atmos or DTS 5.1. Labels for plain stereo are optional.
-- Shows an icon when Night Sound or Speech Enhancement is on in Sonos.
+- Shows an icon when Night Sound or Speech Enhancement is on.
+- Spaces everything to suit what you've chosen to show.
 - Lets you choose the icon at the bottom of the pill.
 - Adds an optional glow when the volume changes.
 
@@ -24,6 +25,10 @@ Built for and tested on one setup: a **Hisense U7 (100U75QG) with Android 14** a
 - The size and position of the pill match that Hisense. Other TVs draw theirs differently, so it probably won't line up.
 - The volume number doesn't depend on Sonos, but the TV has to know the soundbar's volume.
 - The sound format, Night Sound and Speech Enhancement need a Sonos soundbar on the same network.
+
+## Adding another sound system
+
+Only Sonos is supported so far. Each brand is one class that extends [`SoundSystem`](src/local/arcvolume/SoundSystem.java) and reports a name, a sound format and any sound modes. [`Sonos`](src/local/arcvolume/Sonos.java) is the example to follow. The volume, layout and settings don't need to change.
 
 ## Build
 

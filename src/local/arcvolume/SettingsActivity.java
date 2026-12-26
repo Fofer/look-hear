@@ -33,7 +33,8 @@ public class SettingsActivity extends Activity {
     private PillView preview;
     private GlowView previewGlow;
     private TextView status;
-    private SonosFormat sonos;
+    private TextView system;
+    private SoundSystem.Finder sounds;
 
     /** One row. choose() previews it in memory; click() makes the change that gets saved. */
     private abstract class Row {
@@ -46,7 +47,7 @@ public class SettingsActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         load();
-        sonos = new SonosFormat(this);
+        sounds = new SoundSystem.Finder(this);
 
         LinearLayout root = new LinearLayout(this);
         root.setBackgroundColor(DARK);
@@ -58,6 +59,8 @@ public class SettingsActivity extends Activity {
         status = label("Turned off. Switch on ARC Volume Number in the TV's Accessibility settings.",
                 14, 0xFFFDD663);
         main.addView(status);
+        system = label("", 14, DIM);
+        main.addView(system);
         LinearLayout columns = new LinearLayout(this);
         LinearLayout left = column(), right = column();
         columns.addView(left, new LinearLayout.LayoutParams(0, -2, 1));
@@ -79,7 +82,7 @@ public class SettingsActivity extends Activity {
             });
             if (s == style) focus = v;
         }
-        header(left, "Sound format from Sonos");
+        header(left, "Sound format");
         for (final FormatStyle f : FormatStyle.values()) {
             PillView picture = PillView.formatSlice(this);
             picture.setLook(Icon.NONE, f.apply(sample, true), Modes.NONE);
@@ -88,7 +91,7 @@ public class SettingsActivity extends Activity {
                 @Override void choose() { format = f; }
             });
         }
-        header(left, "Show an icon when it's on in Sonos");
+        header(left, "Show an icon when it's on");
         for (final boolean night : new boolean[] {true, false}) {
             final Modes only = new Modes(night, !night);
             PillView picture = PillView.modeSlice(this);
@@ -156,12 +159,18 @@ public class SettingsActivity extends Activity {
             on |= getPackageName().equals(i.getResolveInfo().serviceInfo.packageName);
         }
         status.setVisibility(on ? View.GONE : View.VISIBLE);
-        if (format == FormatStyle.HIDE && !allowed.any()) return; // turned off means no network use
-        sonos.read(allowed, new SonosFormat.Callback() {
-            @Override public void onSound(final Format f, final Modes m) {
+        boolean ask = format != FormatStyle.HIDE || allowed.any(); // turned off means no network use
+        system.setVisibility(ask ? View.VISIBLE : View.GONE);
+        if (!ask) return;
+        system.setText("Sound system: looking\u2026");
+        sounds.read(allowed, new SoundSystem.Callback() {
+            @Override public void onSound(final SoundSystem.Sound sound) {
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
-                        live = m;
+                        system.setText("Sound system: " + (sound.name != null ? sound.name
+                                : "not recognized or not playing the TV, so only the volume shows"));
+                        live = sound.modes;
+                        Format f = sound.format;
                         if (!f.equals(Format.NONE) && !f.ordinary()) sample = f;
                         show();
                     }
@@ -171,7 +180,7 @@ public class SettingsActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
-        sonos.close();
+        sounds.close();
         super.onDestroy();
     }
 

@@ -12,46 +12,34 @@ import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.util.LinkedHashSet;
 import java.util.Set;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Reads the sound format and sound modes from the Sonos soundbar over the home network. Read-only. */
-final class SonosFormat {
-    interface Callback { void onSound(Format format, Modes modes); }
-
+final class Sonos extends SoundSystem {
     private static final String DEVICE = "urn:schemas-upnp-org:service:DeviceProperties:1";
     private static final String RENDERING = "urn:schemas-upnp-org:service:RenderingControl:1";
     private static final Pattern INPUT = Pattern.compile("<HTAudioIn>(\\d+)</HTAudioIn>");
     private static final Pattern VALUE = Pattern.compile("<CurrentValue>(\\d+)</CurrentValue>");
+    private static final Pattern MODEL = Pattern.compile("<modelName>([^<]{1,40})</modelName>");
     private static final int NO_INPUT = 21; // 0 and 21: nothing plugged in
     private static final long SEARCH_AGAIN_MS = 60_000;
 
     private final Context context;
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
-    private volatile boolean busy;
     private long nextSearch;
+    private String name, named; // the model, and the address it belongs to
 
-    SonosFormat(Context context) { this.context = context; }
+    Sonos(Context context) { this.context = context; }
 
-    void close() { worker.shutdownNow(); }
-
-    /** Modes outside wanted aren't asked for, and come back as off. */
-    void read(final Modes wanted, final Callback callback) {
-        if (busy) return;
-        busy = true;
-        worker.execute(new Runnable() {
-            @Override public void run() {
-                try {
-                    Format format = Format.decode(current());
-                    String bar = wanted.any() ? Style.prefs(context).getString("soundbar", null) : null;
-                    callback.onSound(format, bar == null ? Modes.NONE : modes(bar, wanted));
-                } finally {
-                    busy = false;
-                }
-            }
-        });
+    @Override Sound read(Modes wanted) {
+        int code = current();
+        String bar = Style.prefs(context).getString("soundbar", null);
+        if (code == 0 || bar == null) return null;
+        if (!bar.equals(named)) {
+            name = model(bar);
+            named = bar;
+        }
+        return new Sound(name, Format.decode(code), wanted.any() ? modes(bar, wanted) : Modes.NONE);
     }
 
     /** The soundbar's input code, or 0 if there is none. */
@@ -126,25 +114,41 @@ final class SonosFormat {
                 + " s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>"
                 + "<u:" + action + " xmlns:u=\"" + service + "\">" + arguments + "</u:" + action + ">"
                 + "</s:Body></s:Envelope>";
+        Matcher m = answer.matcher(fetch(address, path, service + "#" + action, body));
+        try {
+            return m.find() ? Integer.parseInt(m.group(1)) : -1;
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    static String model(String address) {
+        Matcher m = MODEL.matcher(fetch(address, "/xml/device_description.xml", null, null));
+        return m.find() ? m.group(1) : "Sonos";
+    }
+
+    /** Gets a page from a player, or posts body to it if there is one. Empty if that fails. */
+    private static String fetch(String address, String path, String action, String body) {
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL("http://" + address + ":1400" + path).openConnection();
             c.setConnectTimeout(700);
             c.setReadTimeout(700);
             c.setInstanceFollowRedirects(false);
-            c.setDoOutput(true);
-            c.setRequestProperty("Content-Type", "text/xml; charset=\"utf-8\"");
-            c.setRequestProperty("SOAPACTION", "\"" + service + "#" + action + "\"");
-            c.getOutputStream().write(body.getBytes("UTF-8"));
+            if (body != null) {
+                c.setDoOutput(true);
+                c.setRequestProperty("Content-Type", "text/xml; charset=\"utf-8\"");
+                c.setRequestProperty("SOAPACTION", "\"" + action + "\"");
+                c.getOutputStream().write(body.getBytes("UTF-8"));
+            }
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             try (InputStream in = c.getInputStream()) {
                 byte[] b = new byte[2048];
                 for (int n; (n = in.read(b)) > 0 && out.size() < 65536; ) out.write(b, 0, n);
             }
-            Matcher m = answer.matcher(out.toString("UTF-8"));
-            return m.find() ? Integer.parseInt(m.group(1)) : -1;
-        } catch (IOException | NumberFormatException e) {
-            return -1;
+            return out.toString("UTF-8");
+        } catch (IOException e) {
+            return "";
         } finally {
             if (c != null) c.disconnect();
         }

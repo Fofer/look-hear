@@ -38,7 +38,9 @@ class PillView extends View {
     private Icon icon = Icon.ORIGINAL;
     private Format format = Format.NONE;
     private Modes modes = Modes.NONE;
-    private float numberY = NUMBER_Y;
+    // Where things are now, and where they belong. NaN means not showing.
+    private float numberY = Float.NaN, formatShift = Float.NaN, modesY = Float.NaN;
+    private float numberSpot, formatSpot, modesSpot;
     private String text = "";
     private boolean muted;
     private float target, shown = -1;
@@ -108,32 +110,73 @@ class PillView extends View {
             canvas.drawRect(w / 2f - dp, (PLUS_Y - 6) * dp, w / 2f + dp, (PLUS_Y + 6) * dp, paint);
             drawIcon(canvas, w / 2f);
         }
-        // The number is centred by itself, and slides up to make room for a format.
-        float gap = numberSpot() - numberY;
-        if (Math.abs(gap) > 0.25f) {
-            numberY += gap * 0.25f;
-            postInvalidateOnAnimation();
-        } else {
-            numberY += gap;
-        }
+        arrange();
+        numberY = slide(numberY, numberSpot);
+        formatShift = slide(formatShift, formatSpot);
+        modesY = slide(modesY, modesSpot);
         if (style.number) line(canvas, text, numberY, 16);
-        canvas.save();
-        if (modes.any() && !format.text.isEmpty()) canvas.translate(0, FORMAT_SHIFT * dp);
-        drawFormat(canvas, w / 2f);
-        canvas.restore();
-        drawModes(canvas, w / 2f);
+        if (!format.text.isEmpty()) {
+            canvas.save();
+            canvas.translate(0, formatShift * dp);
+            drawFormat(canvas, w / 2f);
+            canvas.restore();
+        }
+        if (modes.any()) drawModes(canvas, w / 2f);
     }
 
-    private float numberSpot() {
-        if (format.text.isEmpty()) return modes.any() ? NUMBER_WITH_MODES_Y : NUMBER_Y;
-        return modes.any() ? NUMBER_WITH_BOTH_Y : RAISED_NUMBER_Y;
+    /** Decides where the number, format and mode icons go, depending on which of them are showing. */
+    private void arrange() {
+        boolean formatted = !format.text.isEmpty();
+        if (slice >= 0 || (style.number && icon != Icon.NONE)) {
+            // Placed by eye around the icon.
+            numberSpot = formatted ? modes.any() ? NUMBER_WITH_BOTH_Y : RAISED_NUMBER_Y
+                    : modes.any() ? NUMBER_WITH_MODES_Y : NUMBER_Y;
+            formatSpot = !formatted ? Float.NaN : modes.any() ? FORMAT_SHIFT : 0;
+            modesSpot = !modes.any() ? Float.NaN : formatted ? MODES_BELOW_FORMAT_Y : MODES_Y;
+            return;
+        }
+        // Otherwise share the free space, from the plus button down to the icon or the pill's end.
+        float top = PLUS_Y + 18;
+        float bottom = icon == Icon.NONE ? 164 : icon == Icon.SONOS || icon == Icon.SONOS_TEXT ? 143 : ICON_Y - 18;
+        float number = style.number ? 12 : 0, mode = modes.any() ? MODE_SIZE : 0;
+        float formatTop = formatTop(), tall = formatted ? formatBottom() - formatTop : 0;
+        int count = (style.number ? 1 : 0) + (formatted ? 1 : 0) + (modes.any() ? 1 : 0);
+        float gap = (bottom - top - number - tall - mode) / (count + 1);
+        float y = top + gap;
+        numberSpot = formatSpot = modesSpot = Float.NaN;
+        if (style.number) {
+            numberSpot = y + number / 2;
+            y += number + gap;
+        }
+        if (formatted) {
+            formatSpot = y - formatTop;
+            y += tall + gap;
+        }
+        if (modes.any()) modesSpot = y + mode / 2;
+    }
+
+    // The edges of what drawFormat draws, in dp from the pill's top.
+    private float formatTop() {
+        if (format.full) return format.text.equals("Atmos") ? 94 : 93.5f;
+        return format.dolby ? 91 : format.text.contains("\n") ? 96.5f : 101;
+    }
+
+    private float formatBottom() {
+        if (format.full) return format.text.equals("Atmos") ? 110 : 113.5f;
+        return format.dolby ? 116 : format.text.contains("\n") ? 112 : 107;
+    }
+
+    /** Moves partway to a new spot, or straight there if it wasn't showing (NaN) before. */
+    private float slide(float from, float to) {
+        if (Float.isNaN(from) || Float.isNaN(to) || Math.abs(to - from) <= 0.25f) return to;
+        postInvalidateOnAnimation();
+        return from + (to - from) * 0.25f;
     }
 
     private void drawModes(Canvas canvas, float x) {
-        float y = format.text.isEmpty() ? MODES_Y : MODES_BELOW_FORMAT_Y;
         float apart = modes.night && modes.speech ? 8 * dp : 0;
-        if (modes.night) picture(canvas, R.drawable.night, x - apart, y, MODE_SIZE);
-        if (modes.speech) picture(canvas, R.drawable.speech, x + apart, y, MODE_SIZE);
+        if (modes.night) picture(canvas, R.drawable.night, x - apart, modesY, MODE_SIZE);
+        if (modes.speech) picture(canvas, R.drawable.speech, x + apart, modesY, MODE_SIZE);
     }
 
     private void drawFill(Canvas canvas, int w, int h) {
@@ -184,7 +227,6 @@ class PillView extends View {
     }
 
     private void drawFormat(Canvas canvas, float x) {
-        if (format.text.isEmpty()) return;
         if (format.full) {
             boolean atmos = format.text.equals("Atmos"); // Dolby draws this one as a single logo
             picture(canvas, atmos ? R.drawable.dolby_atmos : R.drawable.dolby_word, x, atmos ? 102 : 98.5f, 41);

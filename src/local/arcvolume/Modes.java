@@ -2,7 +2,7 @@ package local.arcvolume;
 
 import android.content.Context;
 
-/** Sonos's Night Sound and Speech Enhancement: which are on, or which may show an icon. */
+/** Night Sound and Speech Enhancement: which are on, or which may show an icon. */
 final class Modes {
     static final Modes NONE = new Modes(false, false);
 

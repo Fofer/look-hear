@@ -60,7 +60,7 @@ public class VolumeNumberService extends AccessibilityService {
     private WindowManager windows;
     private PillView number;
     private GlowView glow; // null when turned off
-    private SonosFormat sonos;
+    private SoundSystem.Finder sounds;
     private Format format = Format.NONE;
     private Modes modes = Modes.NONE;
     private long nextFormatCheck;
@@ -78,7 +78,7 @@ public class VolumeNumberService extends AccessibilityService {
         if (registered) return;
         audio = getSystemService(AudioManager.class);
         windows = getSystemService(WindowManager.class);
-        sonos = new SonosFormat(this);
+        sounds = new SoundSystem.Finder(this);
         IntentFilter filter = new IntentFilter(VOLUME_CHANGED);
         filter.addAction(MUTE_CHANGED);
         registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
@@ -135,8 +135,10 @@ public class VolumeNumberService extends AccessibilityService {
         Modes wanted = Modes.allowed(this);
         if (now < nextFormatCheck || (FormatStyle.load(this) == FormatStyle.HIDE && !wanted.any())) return;
         nextFormatCheck = now + FORMAT_POLL_MS;
-        sonos.read(wanted, new SonosFormat.Callback() {
-            @Override public void onSound(final Format f, final Modes m) {
+        sounds.read(wanted, new SoundSystem.Callback() {
+            @Override public void onSound(final SoundSystem.Sound sound) {
+                final Format f = sound.format;
+                final Modes m = sound.modes;
                 handler.post(new Runnable() {
                     @Override public void run() {
                         if (number == null || (f.equals(format) && m.equals(modes))) return;
@@ -212,7 +214,7 @@ public class VolumeNumberService extends AccessibilityService {
         if (registered) unregisterReceiver(receiver);
         registered = false;
         hideNumber();
-        if (sonos != null) sonos.close();
+        if (sounds != null) sounds.close();
         super.onDestroy();
     }
 
