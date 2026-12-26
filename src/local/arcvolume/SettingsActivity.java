@@ -47,6 +47,9 @@ public class SettingsActivity extends Activity {
     private boolean growNumber;
     private MuteStyle muteStyle;
     private MuteStyle.Crossed crossed;
+    private Tint muteTint;
+    private PillView mutePicture;
+    private Tint.Dots muteDots;
     private PillView crossedPicture;
     private Tint.Dots crossedDots;
     private boolean lightByDay;
@@ -187,17 +190,22 @@ public class SettingsActivity extends Activity {
         for (final MuteStyle m : MuteStyle.values()) {
             PillView picture = PillView.volumeSlice(this);
             picture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
-            picture.setMuteStyle(m, crossed);
+            picture.setMuteStyle(m, crossed, muteTint);
             picture.set(Style.NUMBER, 28, 100, true);
             LinearLayout row = add(middle, m.title, picture, new Row() {
                 @Override boolean chosen() { return muteStyle == m; }
                 @Override void choose() { muteStyle = m; previewMuted = true; }
                 @Override void click() {
-                    // If it's already chosen, OK moves on to the next thing to cross out.
+                    // If it's already chosen, OK moves on to the next color or thing to cross out.
+                    if (m == MuteStyle.WORD && muteStyle == m) muteTint = muteTint.next(Tint.mutes());
                     if (m == MuteStyle.CROSSED && muteStyle == m) crossed = crossed.next();
                     choose();
                 }
             });
+            if (m == MuteStyle.WORD) {
+                mutePicture = picture;
+                muteDots = addDots(row, Tint.mutes());
+            }
             if (m == MuteStyle.CROSSED) {
                 crossedPicture = picture;
                 crossedDots = addDots(row, MuteStyle.Crossed.values());
@@ -323,6 +331,7 @@ public class SettingsActivity extends Activity {
         growNumber = PillView.numberGrows(this);
         muteStyle = MuteStyle.load(this);
         crossed = MuteStyle.Crossed.load(this);
+        muteTint = Tint.loadMute(this);
     }
 
     private LinearLayout column() {
@@ -408,6 +417,7 @@ public class SettingsActivity extends Activity {
                 PillView.saveNumberGrows(SettingsActivity.this, growNumber);
                 muteStyle.save(SettingsActivity.this);
                 crossed.save(SettingsActivity.this);
+                muteTint.saveMute(SettingsActivity.this);
                 mark();
                 show();
             }
@@ -466,6 +476,8 @@ public class SettingsActivity extends Activity {
             dots[t.ordinal()].choose(tints[t.ordinal()]);
             dots[t.ordinal()].setVisibility(t == theme ? View.VISIBLE : View.INVISIBLE);
         }
+        muteDots.choose(muteTint);
+        muteDots.setVisibility(muteStyle == MuteStyle.WORD ? View.VISIBLE : View.INVISIBLE);
         crossedDots.choose(crossed);
         crossedDots.setVisibility(muteStyle == MuteStyle.CROSSED ? View.VISIBLE : View.INVISIBLE);
         warningDots.choose(warning);
@@ -478,7 +490,8 @@ public class SettingsActivity extends Activity {
     private void show() {
         if (host == null) return;
         for (Theme t : Theme.values()) themePictures[t.ordinal()].setTheme(t, tints[t.ordinal()]);
-        crossedPicture.setMuteStyle(MuteStyle.CROSSED, crossed);
+        mutePicture.setMuteStyle(MuteStyle.WORD, crossed, muteTint);
+        crossedPicture.setMuteStyle(MuteStyle.CROSSED, crossed, muteTint);
         glowPicture.setTint(glowTint);
         warningPicture.setWarnAt(warning.volume);
         warningPicture.set(Style.FILL_NUMBER, warning.volume, 100, false);
@@ -494,7 +507,7 @@ public class SettingsActivity extends Activity {
         to.setLarger(larger);
         to.pill.setLook(icon, format.apply(previewStereo ? Format.STEREO : sample, stereo),
                 allowed.and(new Modes(live.night || previewModes.night, live.speech || previewModes.speech)));
-        to.pill.setMuteStyle(muteStyle, crossed);
+        to.pill.setMuteStyle(muteStyle, crossed, muteTint);
         to.setEffects(glow, glowTint, grow, growNumber);
         to.react(setVolume(to), true);
     }

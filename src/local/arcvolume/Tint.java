@@ -6,25 +6,28 @@ import android.graphics.Paint;
 import android.view.View;
 import java.util.Arrays;
 
-/** The color of a theme's fill, meter or outline, or of the glow. Each remembers its own. */
+/** The color of a theme's fill, meter or outline, of the glow, or of a muted pill. Each remembers its own. */
 enum Tint {
-    GRAY(0xFF7C7D80, 0xFF77787A),
-    WHITE(0xFFFFFFFF, 0xFFFFFFFF),
-    RED(0xFFFF7082, 0xFFD13A52),
-    ORANGE(0xFFFF9A3D, 0xFFD9661A),
-    GOLD(0xFFE0B020, 0xFFB38600),
-    LIME(0xFF9CC93A, 0xFF6F9A14),
-    GREEN(0xFF45BF80, 0xFF1E8F57),
-    TEAL(0xFF3BBACD, 0xFF16869C),
-    BLUE(0xFF6C9BFF, 0xFF3D63D8),
-    PURPLE(0xFFA97BFF, 0xFF6B3FD4),
-    PINK(0xFFFF7CCB, 0xFFD63A9B);
+    GRAY(0xFF7C7D80, 0xFF77787A, 0, 0),
+    WHITE(0xFFFFFFFF, 0xFFFFFFFF, 0, 0),
+    RED(0xFFFF7082, 0xFFD13A52, 0xFFC62F3B, 0xFFF23A32),
+    ORANGE(0xFFFF9A3D, 0xFFD9661A, 0xFFB05315, 0xFFFF9A3D),
+    GOLD(0xFFE0B020, 0xFFB38600, 0xFF8C6900, 0xFFE0B020),
+    LIME(0xFF9CC93A, 0xFF6F9A14, 0xFF577810, 0xFF9CC93A),
+    GREEN(0xFF45BF80, 0xFF1E8F57, 0xFF1A7E4D, 0xFF45BF80),
+    TEAL(0xFF3BBACD, 0xFF16869C, 0xFF14798C, 0xFF3BBACD),
+    BLUE(0xFF6C9BFF, 0xFF3D63D8, 0xFF3D63D8, 0xFF6C9BFF),
+    PURPLE(0xFFA97BFF, 0xFF6B3FD4, 0xFF6B3FD4, 0xFFA97BFF),
+    PINK(0xFFFF7CCB, 0xFFD63A9B, 0xFFC1348C, 0xFFFF7CCB);
 
     final int top, bottom;
+    final int mutePill, lightMutePill; // dark enough for white text, and bright enough for dark text
 
-    Tint(int top, int bottom) {
+    Tint(int top, int bottom, int mutePill, int lightMutePill) {
         this.top = top;
         this.bottom = bottom;
+        this.mutePill = mutePill;
+        this.lightMutePill = lightMutePill;
     }
 
     /** The colors a theme comes in. The first is its plain one. */
@@ -38,6 +41,13 @@ enum Tint {
     /** The glow's colors. White is its plain one. */
     static Tint[] glows() { return Arrays.copyOfRange(values(), 1, values().length); }
 
+    /** The colors of a muted pill. Gray leaves it in the theme's own. */
+    static Tint[] mutes() {
+        Tint[] colors = glows();
+        colors[0] = GRAY;
+        return colors;
+    }
+
     /** The one after this, going back to the first after the last. */
     Tint next(Tint[] all) {
         return all[(Arrays.asList(all).indexOf(this) + 1) % all.length];
@@ -48,6 +58,12 @@ enum Tint {
     static Tint load(Context c, Theme theme) { return load(c, key(theme), choices(theme)[0]); }
 
     static Tint loadGlow(Context c) { return load(c, "glow_tint", WHITE); }
+
+    static Tint loadMute(Context c) {
+        // Until 2.17, a red pill was its own way to show mute.
+        boolean red = "RED".equals(Style.prefs(c).getString("mute", null));
+        return load(c, "mute_tint", red ? RED : GRAY);
+    }
 
     private static Tint load(Context c, String key, Tint usual) {
         try {
@@ -62,6 +78,8 @@ enum Tint {
     }
 
     void saveGlow(Context c) { Style.prefs(c).edit().putString("glow_tint", name()).apply(); }
+
+    void saveMute(Context c) { Style.prefs(c).edit().putString("mute_tint", name()).apply(); }
 
     /** A row of dots, one per color or other choice, with the chosen one bigger. */
     static final class Dots extends View {

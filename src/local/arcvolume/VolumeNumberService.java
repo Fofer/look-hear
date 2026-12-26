@@ -142,7 +142,7 @@ public class VolumeNumberService extends AccessibilityService {
                 PillView.numberGrows(this));
         Theme theme = Theme.now(Theme.load(this), Theme.lightByDay(this));
         number.setWarnAt(LoudWarning.enabled(this) ? LoudWarning.load(this).volume : 0);
-        number.setMuteStyle(MuteStyle.load(this), MuteStyle.Crossed.load(this));
+        number.setMuteStyle(MuteStyle.load(this), MuteStyle.Crossed.load(this), Tint.loadMute(this));
         number.setTheme(theme, Tint.load(this, theme));
         number.setLook(Icon.load(this), FormatStyle.load(this).apply(format, FormatStyle.labelsStereo(this)),
                 modes.and(Modes.allowed(this)));

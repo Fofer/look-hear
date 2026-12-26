@@ -4,8 +4,7 @@ import android.content.Context;
 
 /** How the pill shows that the sound is muted. */
 enum MuteStyle {
-    WORD("The word Mute"),
-    RED("Red pill"),
+    WORD("Mute"), // the word, in a pill of any color
     ZERO("Zero"),
     CROSSED("Crossed out");
 
@@ -33,8 +32,10 @@ enum MuteStyle {
     MuteStyle(String title) { this.title = title; }
 
     static MuteStyle load(Context c) {
+        String name = Style.prefs(c).getString("mute", WORD.name());
+        if (name.equals("RED")) return WORD; // the red pill until 2.17; see Tint.loadMute
         try {
-            return valueOf(Style.prefs(c).getString("mute", WORD.name()));
+            return valueOf(name);
         } catch (IllegalArgumentException e) {
             return CROSSED; // what 2.8 and 2.9 had as separate choices
         }

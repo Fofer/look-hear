@@ -2,6 +2,7 @@ package local.arcvolume;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -28,9 +29,6 @@ class PillView extends View {
 
     // A growing number's size at some volumes. It changes most where people usually listen.
     private static final float[] GROW_AT = {0, 20, 50, 100}, GROW_TO = {7, 15, 32, 38};
-    // The red pill and its button; brighter for the Light theme, whose text is dark.
-    private static final int RED = 0xFFC62F3B, RED_BUTTON = 0xFF9A1F2A;
-    private static final int BRIGHT_RED = 0xFFF23A32, BRIGHT_RED_BUTTON = 0xFFFF6A5C;
     private static final int SLASH = 0xFFFF4D57;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -52,6 +50,7 @@ class PillView extends View {
     private int warnAt;
     private MuteStyle muteStyle = MuteStyle.WORD;
     private MuteStyle.Crossed crossed = MuteStyle.Crossed.NUMBER;
+    private Tint muteTint = Tint.GRAY;
     private float target, shown = -1;
 
     /** The middle of the slice to show, in dp from the pill's top, or -1 for the whole pill. */
@@ -104,7 +103,8 @@ class PillView extends View {
     }
 
     /** Comes before set(), which decides what to write. */
-    void setMuteStyle(MuteStyle muteStyle, MuteStyle.Crossed crossed) {
+    void setMuteStyle(MuteStyle muteStyle, MuteStyle.Crossed crossed, Tint muteTint) {
+        this.muteTint = muteTint;
         this.muteStyle = muteStyle;
         this.crossed = crossed;
         invalidate();
@@ -124,11 +124,14 @@ class PillView extends View {
     private int levelTop() { return loud() ? heat().top : tint.top; }
     private int levelBottom() { return loud() ? heat().bottom : tint.bottom; }
 
-    private boolean red() { return muted && muteStyle == MuteStyle.RED; }
+    /** Whether the whole pill is in the color chosen for the word Mute. */
+    private boolean colored() { return muted && muteStyle == MuteStyle.WORD && muteTint != Tint.GRAY; }
+
+    private int mutePill() { return theme == Theme.LIGHT ? muteTint.lightMutePill : muteTint.mutePill; }
 
     /** What's behind everything else. */
     private int background() {
-        if (red()) return theme == Theme.LIGHT ? BRIGHT_RED : RED;
+        if (colored()) return mutePill();
         if (loud()) return theme == Theme.LIGHT ? heat().lightPill : heat().pill;
         if (theme == Theme.FILL && tint == Tint.GRAY) return Theme.TILE;
         return reversed() ? LIGHT_FILL : theme.pill;
@@ -148,7 +151,12 @@ class PillView extends View {
     }
 
     private int button() {
-        if (red()) return theme == Theme.LIGHT ? BRIGHT_RED_BUTTON : RED_BUTTON;
+        if (colored()) { // a shade away from the pill
+            int c = mutePill();
+            return theme == Theme.LIGHT
+                    ? Color.rgb((Color.red(c) * 3 + 255) / 4, (Color.green(c) * 3 + 255) / 4, (Color.blue(c) * 3 + 255) / 4)
+                    : Color.rgb(Color.red(c) * 3 / 4, Color.green(c) * 3 / 4, Color.blue(c) * 3 / 4);
+        }
         if (loud()) return theme == Theme.LIGHT ? heat().lightButton : heat().button;
         return theme.button;
     }
@@ -156,7 +164,7 @@ class PillView extends View {
     /** Being muted is always written out, even if the volume isn't. */
     private boolean numbered() { return style.number || muted; }
 
-    private boolean metered() { return theme == Theme.METER && style.fill && !red(); }
+    private boolean metered() { return theme == Theme.METER && style.fill && !colored(); }
 
 
     /** While muted, volume is what it was before, or -1 if that's not known. */
@@ -201,8 +209,8 @@ class PillView extends View {
         boolean circled = icon != Icon.SONOS && icon != Icon.SONOS_TEXT && icon != Icon.NONE;
         paint.setColor(background());
         canvas.drawPath(capsule, paint);
-        if (theme == Theme.OUTLINE && !red()) drawEdge(canvas, w, h);
-        else if (!red() && style.fill && theme != Theme.METER) drawFill(canvas, w, h);
+        if (theme == Theme.OUTLINE && !colored()) drawEdge(canvas, w, h);
+        else if (!colored() && style.fill && theme != Theme.METER) drawFill(canvas, w, h);
         if (circled) {
             paint.setColor(button());
             canvas.drawCircle(w / 2f, ICON_Y * dp, 18 * dp, paint);
