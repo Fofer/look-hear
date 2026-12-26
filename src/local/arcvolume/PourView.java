@@ -61,7 +61,7 @@ class PourView extends View {
             float dp = getResources().getDisplayMetrics().density, w = getWidth(), h = getHeight();
             shape.rewind();
             if (pour == Pour.WATER) {
-                paint.setColor(pour.color(true, false));
+                paint.setColor(0x90CFE6EC);
                 paint.setStrokeWidth(2.6f * dp);
                 canvas.drawLine(w / 2, 0, w / 2, h - 9 * dp, paint);
                 shape.moveTo(-dp, h + dp);
@@ -70,13 +70,14 @@ class PourView extends View {
                 }
                 shape.lineTo(w + dp, h + dp);
                 shape.close();
-                paint.setShader(new LinearGradient(0, h - 12 * dp, 0, h, pour.color(true, false), pour.color(false, false),
+                paint.setColor(0xFF000000);
+                paint.setShader(new LinearGradient(0, h - 12 * dp, 0, h, 0x55B9DCE3, 0x995F9DAD,
                         Shader.TileMode.CLAMP));
                 canvas.drawPath(shape, paint);
                 paint.setShader(null);
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(0.8f * dp);
-                paint.setColor(0xB8FFFFFF);
+                paint.setColor(0xD8FFFFFF);
                 canvas.drawPath(shape, paint);
                 paint.setStyle(Paint.Style.FILL);
                 return;

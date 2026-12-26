@@ -25,7 +25,7 @@ enum Pour {
     /** The level's color at its top or bottom. A light pill has dark text, so it needs a paler one. */
     int color(boolean top, boolean light) {
         if (this == SAND) return light ? top ? 0xFFE6D1A6 : 0xFFD9BF8C : top ? 0xFF9A7848 : 0xFF846338;
-        return light ? top ? 0xFFA6DCF8 : 0xFF6CBDEB : top ? 0xFF3A92CC : 0xFF0D3C6E;
+        return light ? top ? 0xFF7FB4C2 : 0xFF5E98A8 : top ? 0xFFA3CBD5 : 0xFF6E9FAD;
     }
 
     /** The colors of what falls, for a level of this color. */

@@ -8,6 +8,7 @@ import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.RadialGradient;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -60,7 +61,9 @@ class PillView extends View {
     private float target, shown = -1;
     private Pour pour = Pour.NONE;
     private Grains pouring;
-    private long drainsUntil;
+    private long drainsUntil, landsAt;
+    private boolean splashes; // once it lands
+    private boolean stirred; // since it was last settled
     private float heap; // how far the sand's middle is above its sides, in dp
     private float tilt, tilting, waves; // the water's: in dp, dp per second, and 0 to 1
     private long lastWave;
@@ -138,7 +141,8 @@ class PillView extends View {
         if (pour == this.pour) return;
         this.pour = pour;
         pouring.stop();
-        drainsUntil = 0;
+        drainsUntil = landsAt = 0;
+        splashes = false;
         tilt = tilting = waves = heap = rest = 0;
         bubbles.clear();
         stir();
@@ -146,32 +150,65 @@ class PillView extends View {
     }
 
     void pour(boolean in, long ms) {
+        long now = SystemClock.uptimeMillis();
         if (in) {
+            if (!pouring.running()) landsAt = now + Math.round(1000 * pouring.fall(drop()));
             pouring.run(pour, grains(), ms);
             drainsUntil = 0;
+            splashes = true;
         } else {
             pouring.stop();
-            drainsUntil = SystemClock.uptimeMillis() + ms;
+            landsAt = 0;
+            splashes = false;
+            drainsUntil = now + ms;
+            stirUp(false);
         }
+        invalidate();
+    }
+
+    /** How far it is from where it pours in down to where it lands. */
+    private float drop() {
+        float h = HEIGHT_DP * dp, level = Math.max(0, shown);
+        if (metered()) return Float.isNaN(meterTop) ? 60 * dp : (meterBottom - meterTop) * (1 - level) * dp;
+        return style.fill && theme != Theme.OUTLINE ? h * (1 - level) : h;
+    }
+
+    /** Where the level was before, for a pill that's only just opening. */
+    void startFrom(float level) { shown = level; }
+
+    /** Shows the level where it belongs at once, with nothing moving. */
+    void settle() {
+        if (pour == Pour.NONE) return;
+        pouring.stop();
+        bubbles.clear();
+        drainsUntil = landsAt = 0;
+        splashes = stirred = false;
+        tilt = tilting = waves = 0;
+        heap = rest;
+        shown = target;
+        invalidate();
+    }
+
+    /** Disturbs the surface, differently each time. */
+    private void stirUp(boolean in) {
+        stirred = true;
         if (pour == Pour.WATER) {
             if (waves < 0.4f) stir();
             waves = Math.min(1.3f, waves + 0.5f + 0.5f * random.nextFloat());
             if (Math.abs(tilting) < 25) tilting += (random.nextBoolean() ? 1 : -1) * (18 + 34 * random.nextFloat());
-            if (in && bubbles.size() < 12) {
-                if (bubbles.isEmpty()) bornAt = SystemClock.uptimeMillis();
-                float w = getWidth(), h = getHeight(), top = h * (1 - shown);
-                for (int i = 2 + random.nextInt(4); i > 0; i--) {
-                    bubbles.add(new float[] {w * (0.3f + 0.4f * random.nextFloat()), top + (h - top) * (0.3f + 0.5f * random.nextFloat()),
-                            (0.6f + 1.1f * random.nextFloat()) * dp, 16 + 22 * random.nextFloat(),
-                            SystemClock.uptimeMillis() - bornAt + 250 + 500 * random.nextFloat()});
-                }
+            if (!in || bubbles.size() >= 12) return;
+            if (bubbles.isEmpty()) bornAt = SystemClock.uptimeMillis();
+            float w = WIDTH_DP * dp, h = HEIGHT_DP * dp, top = h * (1 - shown);
+            for (int i = 3 + random.nextInt(4); i > 0; i--) {
+                bubbles.add(new float[] {w * (0.3f + 0.4f * random.nextFloat()), top + (h - top) * (0.3f + 0.5f * random.nextFloat()),
+                        (0.5f + 1.1f * random.nextFloat() * random.nextFloat()) * dp, 16 + 22 * random.nextFloat(),
+                        SystemClock.uptimeMillis() - bornAt + 100 + 600 * random.nextFloat()});
             }
         } else {
             peak = 0.42f + 0.16f * random.nextFloat();
             rest = -0.8f + 3.2f * random.nextFloat();
             for (int i = 0; i < rough.length; i++) rough[i] = (random.nextFloat() - 0.5f) * 0.9f;
         }
-        invalidate();
     }
 
     /** The color of the level, whichever way the theme shows it. */
@@ -210,7 +247,7 @@ class PillView extends View {
         lastWave = now;
         tilting += (-95 * tilt - 2.6f * tilting) * time;
         tilt += tilting * time;
-        waves = Math.max(0.16f, waves * (float) Math.exp(-1.3f * time));
+        waves = Math.max(stirred ? 0.16f : 0, waves * (float) Math.exp(-1.3f * time));
         float most = (h - top) / 2; // shallow water can't slosh as high
         double at = now / 1000.0 + later;
         to.rewind();
@@ -225,7 +262,7 @@ class PillView extends View {
         }
         to.lineTo(w + over, h + over);
         to.close();
-        postInvalidateOnAnimation();
+        if (stirred) postInvalidateOnAnimation();
         return to;
     }
 
@@ -239,38 +276,60 @@ class PillView extends View {
         }
     }
 
-    /** What makes it look wet: a far edge behind the near one, a bright rim, bubbles and a reflection. */
+    /**
+     * Clear water: a faint tint that deepens downward, seen mostly by the light on its surface and edges.
+     * What's behind it is the pill, not the screen, or the TV's own pill would show through.
+     */
     private void drawWater(Canvas canvas, int w, int h, float top) {
         boolean light = theme == Theme.LIGHT;
         canvas.save();
         canvas.clipPath(capsule);
         if (h - top > dp) {
-            paint.setColor(loud() ? levelTop() : light ? 0xFF7CC3EA : 0xFF246A9E);
-            canvas.drawPath(waterSurface(behind, w, h, top - 2.2f * dp, 1.7f), paint);
+            paint.setColor(light ? 0x50FFFFFF : 0x38C4E0E6); // the surface, seen at a slant to its far edge
+            canvas.drawPath(waterSurface(behind, w, h, top - 2.6f * dp, 1.7f), paint);
         }
         Path near = waterSurface(surface, w, h, top, 0);
-        paintLevel(top, h);
+        if (loud()) {
+            paintLevel(top, h);
+        } else {
+            paint.setColor(0xFF000000);
+            paint.setShader(new LinearGradient(0, top, 0, h, light ? 0x405A9AAB : 0x2EB9DCE3, light ? 0x8C4F8FA2 : 0x665F9DAD,
+                    Shader.TileMode.CLAMP));
+        }
         canvas.drawPath(near, paint);
         paint.setShader(null);
         if (h - top > dp) {
             canvas.clipPath(near);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setColor(0x38FFFFFF);
-            paint.setStrokeWidth(6 * dp);
-            canvas.drawPath(near, paint);
-            paint.setColor(0xB8FFFFFF);
-            paint.setStrokeWidth(1.5f * dp);
-            canvas.drawPath(near, paint);
-            paint.setStyle(Paint.Style.FILL);
+            // Light gathered by the round bottom, drifting as the water moves.
+            double at = SystemClock.uptimeMillis() / 1000.0;
+            glint(canvas, w * (0.56f + 0.1f * (float) Math.sin(at * 1.3)) + tilt * dp, h - 9 * dp, w * 0.62f, light ? 0x70FFFFFF : 0x40E4F6F8);
+            glint(canvas, w * (0.42f + 0.16f * (float) Math.sin(at * 0.9 + 2)) - tilt * dp, top + (h - top) * 0.42f, w * 0.4f,
+                    light ? 0x38FFFFFF : 0x1CE4F6F8);
             drawBubbles(canvas, top);
-            // Light through the round side of the pill, and shade along the other.
+            // The glass: dark right at its sides, with a bright line inside the left one.
             paint.setColor(0xFF000000);
-            paint.setShader(new LinearGradient(0, 0, w, 0, new int[] {0x30000000, 0x48FFFFFF, 0x08FFFFFF, 0, 0x50000000},
-                    new float[] {0, 0.13f, 0.3f, 0.6f, 1}, Shader.TileMode.CLAMP));
+            paint.setShader(new LinearGradient(0, 0, w, 0,
+                    new int[] {0x50000000, 0x10FFFFFF, 0x66FFFFFF, 0x14FFFFFF, 0, 0x08FFFFFF, 0x30FFFFFF, 0x48000000},
+                    new float[] {0, 0.05f, 0.1f, 0.17f, 0.4f, 0.82f, 0.93f, 1}, Shader.TileMode.CLAMP));
             canvas.drawRect(0, 0, w, h, paint);
             paint.setShader(null);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setColor(0x26FFFFFF);
+            paint.setStrokeWidth(5 * dp);
+            canvas.drawPath(near, paint);
+            paint.setColor(0xD8FFFFFF);
+            paint.setStrokeWidth(1.3f * dp);
+            canvas.drawPath(near, paint);
+            paint.setStyle(Paint.Style.FILL);
         }
         canvas.restore();
+    }
+
+    private void glint(Canvas canvas, float x, float y, float size, int color) {
+        paint.setColor(0xFF000000);
+        paint.setShader(new RadialGradient(x, y, size, color, color & 0xFFFFFF, Shader.TileMode.CLAMP));
+        canvas.drawCircle(x, y, size, paint);
+        paint.setShader(null);
     }
 
     private void drawBubbles(Canvas canvas, float top) {
@@ -416,7 +475,14 @@ class PillView extends View {
             h = Math.round(HEIGHT_DP * dp);
         }
         float left = target - shown;
-        if (Math.abs(left) * h > 0.5f) {
+        boolean landed = SystemClock.uptimeMillis() >= landsAt;
+        if (landed && splashes) {
+            splashes = false;
+            stirUp(true);
+        }
+        if (left > 0 && !landed) { // it can't rise until what's poured gets there
+            postInvalidateOnAnimation();
+        } else if (Math.abs(left) * h > 0.5f) {
             shown += left * (pour != Pour.NONE ? 0.09f : 0.25f);
             postInvalidateOnAnimation();
         } else {
@@ -529,7 +595,7 @@ class PillView extends View {
             return;
         }
         canvas.save();
-        boolean falling = pouring.flowing(), draining = SystemClock.uptimeMillis() < drainsUntil;
+        boolean falling = pouring.running() && SystemClock.uptimeMillis() >= landsAt, draining = SystemClock.uptimeMillis() < drainsUntil;
         float heaped = falling ? 6.5f : draining ? -7 : rest;
         if (Math.abs(heaped - heap) > 0.1f || falling || draining) postInvalidateOnAnimation();
         heap += (heaped - heap) * 0.1f;

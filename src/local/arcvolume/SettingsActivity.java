@@ -554,7 +554,9 @@ public class SettingsActivity extends Activity {
                 allowed.and(new Modes(live.night || previewModes.night, live.speech || previewModes.speech)));
         to.pill.setMuteStyle(muteStyle, crossed, muteTint);
         to.setEffects(glow, glowTint, move, resize, growNumber, pour);
-        to.react(setVolume(to), true);
+        float volume = setVolume(to);
+        to.settle(volume); // only the remote's volume keys pour, or it would at every row
+        to.react(volume, true);
     }
 
     /** Puts the TV's volume on a pill, and returns it from 0 to 1. */
@@ -579,7 +581,7 @@ public class SettingsActivity extends Activity {
         if (VolumeNumberService.host != null) {
             host.postDelayed(hidePreview, 150); // once the real one has been drawn
         } else {
-            setVolume(host);
+            host.settle(setVolume(host));
             host.setVisibility(View.VISIBLE);
         }
     }

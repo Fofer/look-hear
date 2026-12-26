@@ -69,6 +69,7 @@ public class VolumeNumberService extends AccessibilityService {
     static PillHost host; // null when closed; the settings screen draws on it too
     private PillView number; // the pill inside host, or null when closed
     static int lastVolume = -1; // from before any muting, or -1 if not known yet
+    private float lastLevel = -1; // what the pill last showed, from 0 to 1
     private SoundSystem.Finder sounds;
     private Format format = Format.NONE;
     private Modes modes = Modes.NONE;
@@ -125,9 +126,11 @@ public class VolumeNumberService extends AccessibilityService {
         }
         updateLook();
         int max = Math.max(1, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+        if (opening && lastLevel >= 0) host.startFrom(lastLevel);
         // The TV reports 0 while muted, so use what it was before.
         number.set(style, muted ? lastVolume : volume, max, muted);
         host.react(muted ? 0 : volume / (float) max, !muted && volume >= lastVolume);
+        lastLevel = muted ? 0 : volume / (float) max;
         if (!muted) lastVolume = volume;
         shown = text;
         handler.removeCallbacks(hide);

@@ -115,10 +115,22 @@ class PillHost extends FrameLayout {
         glow.animate().alpha(1).setDuration(200);
     }
 
+    /** What the volume was before this pill opened, from 0 to 1. */
+    void startFrom(float volume) {
+        this.volume = volume;
+        if (pour != Pour.NONE) pill.startFrom(volume);
+    }
+
+    /** Takes this as the volume without pouring anything, for a preview. */
+    void settle(float volume) {
+        this.volume = volume;
+        pill.settle();
+    }
+
     /** Plays the effects for a volume from 0 to 1. */
     void react(float volume, boolean louder) {
         glow.flare();
-        if (pour != Pour.NONE) {
+        if (pour != Pour.NONE && volume != this.volume) {
             // Longer for bigger changes, like muting.
             long ms = this.volume < 0 ? 450 : Math.min(1200, 450 + Math.round(1500 * Math.abs(volume - this.volume)));
             pill.pour(louder, ms);

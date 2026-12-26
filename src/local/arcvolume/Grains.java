@@ -11,7 +11,7 @@ import java.util.Random;
 /** A falling stream of sand or water. No two are quite the same. */
 final class Grains {
     private static final float GRAVITY = 700, START = 50; // dp per second
-    private static final int STREAM = 0xF04BA0DC, SHINE = 0x90FFFFFF, DROP = 0xE079BFEA;
+    private static final int EDGE = 0x5A5F8E9C, STREAM = 0x70CFE6EC, SHINE = 0xC8FFFFFF, DROP = 0xB0E3F2F6;
 
     private static final class Grain {
         float x, y, across, down, size;
@@ -118,7 +118,7 @@ final class Grains {
     }
 
     /** Seconds to fall this far. */
-    private float fall(float far) {
+    float fall(float far) {
         float g = GRAVITY * dp, v = START * dp;
         return ((float) Math.sqrt(v * v + 2 * g * far) - v) / g;
     }
@@ -143,10 +143,13 @@ final class Grains {
             wide[i] *= Math.min(1, (float) Math.sqrt(Math.max(0, end) / (2.5f * dp)) + (tail == from ? 1 : 0) * (y - from < 3 * dp ? 1 : 0));
             middle[i] = x + 0.5f * dp * (float) Math.sin(left * 9 + g.wander) * Math.min(1, taken * 5);
         }
-        ribbon(wide, middle, tail, head, 1, 0);
+        ribbon(wide, middle, tail, head, 1, 0); // clear water shows mostly by its edges
+        paint.setColor(EDGE);
+        canvas.drawPath(shape, paint);
+        ribbon(wide, middle, tail, head, 0.68f, 0);
         paint.setColor(STREAM);
         canvas.drawPath(shape, paint);
-        ribbon(wide, middle, tail, head, 0.28f, -0.35f); // light catching one side
+        ribbon(wide, middle, tail, head, 0.17f, -0.4f); // light catching one side
         paint.setColor(SHINE);
         canvas.drawPath(shape, paint);
         if (head >= to && random.nextInt(3) > 0) {
