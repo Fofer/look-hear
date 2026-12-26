@@ -86,13 +86,14 @@ enum Tint {
             float dp = getResources().getDisplayMetrics().density, y = getHeight() / 2f;
             for (int i = 0; i < all.length; i++) {
                 Tint t = all[i] instanceof Tint ? (Tint) all[i] : GRAY;
+                int color = all[i] instanceof LoudWarning ? ((LoudWarning) all[i]).bottom : t.bottom;
                 float x = (i + 0.5f) * STEP_DP * dp, r = (all[i] == chosen ? 5 : 3) * dp;
                 if (t == WHITE) { // a rim, to show up on the highlighted row
                     paint.setColor(0xFF80868B);
                     canvas.drawCircle(x, y, r, paint);
                     r -= dp;
                 }
-                paint.setColor(t.bottom);
+                paint.setColor(color);
                 canvas.drawCircle(x, y, r, paint);
             }
         }

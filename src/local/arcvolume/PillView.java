@@ -110,7 +110,7 @@ class PillView extends View {
         invalidate();
     }
 
-    /** Turns the pill orange from this volume in percent, or never if it's 0. */
+    /** Warns from this volume in percent, or never if it's 0. */
     void setWarnAt(int warnAt) {
         this.warnAt = warnAt;
         invalidate();
@@ -118,15 +118,18 @@ class PillView extends View {
 
     private boolean loud() { return warnAt > 0 && !muted && target * 100 >= warnAt; }
 
-    /** The color of the fill, meter or outline. */
-    private Tint level() { return loud() ? Tint.ORANGE : tint; }
+    private LoudWarning heat() { return LoudWarning.at(target * 100); }
+
+    // The color of the fill, meter or outline.
+    private int levelTop() { return loud() ? heat().top : tint.top; }
+    private int levelBottom() { return loud() ? heat().bottom : tint.bottom; }
 
     private boolean red() { return muted && muteStyle == MuteStyle.RED; }
 
     /** What's behind everything else. */
     private int background() {
         if (red()) return theme == Theme.LIGHT ? BRIGHT_RED : RED;
-        if (loud()) return theme == Theme.LIGHT ? 0xFFFFD2A6 : 0xFF733000;
+        if (loud()) return theme == Theme.LIGHT ? heat().lightPill : heat().pill;
         if (theme == Theme.FILL && tint == Tint.GRAY) return Theme.TILE;
         return reversed() ? LIGHT_FILL : theme.pill;
     }
@@ -146,7 +149,7 @@ class PillView extends View {
 
     private int button() {
         if (red()) return theme == Theme.LIGHT ? BRIGHT_RED_BUTTON : RED_BUTTON;
-        if (loud()) return theme == Theme.LIGHT ? 0xFFFFE6CF : 0xFF4D2000;
+        if (loud()) return theme == Theme.LIGHT ? heat().lightButton : heat().button;
         return theme.button;
     }
 
@@ -297,9 +300,9 @@ class PillView extends View {
         canvas.save();
         canvas.clipRect(0, top, w, h);
         if (theme == Theme.LIGHT && !loud()) paint.setColor(reversed() ? theme.pill : LIGHT_FILL);
-        else paint.setColor(level().top);
+        else paint.setColor(levelTop());
         if (theme == Theme.FILL) {
-            paint.setShader(new LinearGradient(0, top, 0, h, level().top, level().bottom, Shader.TileMode.CLAMP));
+            paint.setShader(new LinearGradient(0, top, 0, h, levelTop(), levelBottom(), Shader.TileMode.CLAMP));
         }
         canvas.drawPath(capsule, paint);
         paint.setShader(null);
@@ -316,7 +319,7 @@ class PillView extends View {
         if (style.fill) {
             canvas.save();
             canvas.clipRect(0, h * (1 - shown), w, h);
-            paint.setColor(level().top);
+            paint.setColor(levelTop());
             canvas.drawRoundRect(in, in, w - in, h - in, round, round, paint);
             canvas.restore();
         }
@@ -328,7 +331,7 @@ class PillView extends View {
         paint.setColor(TRACK);
         canvas.drawRoundRect(x - half, top, x + half, bottom, half, half, paint);
         if (shown <= 0) return;
-        paint.setColor(level().top);
+        paint.setColor(levelTop());
         float full = Math.max(2 * half, (bottom - top) * shown); // never shorter than its round ends
         canvas.drawRoundRect(x - half, bottom - full, x + half, bottom, half, half, paint);
     }
