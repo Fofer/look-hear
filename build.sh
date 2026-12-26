@@ -9,7 +9,7 @@ rm -rf build; mkdir -p build/classes
 "$BT/aapt2" compile --dir res -o build/res.zip
 "$BT/aapt2" link -I "$JAR" --manifest AndroidManifest.xml --java build/gen -o build/base.apk build/res.zip
 "$JAVA_HOME/bin/javac" -nowarn -source 8 -target 8 -bootclasspath "$JAR" -d build/classes src/local/arcvolume/*.java build/gen/local/arcvolume/R.java
-"$BT/d8" --release --min-api 33 --lib "$JAR" --output build build/classes/local/arcvolume/*.class
+"$BT/d8" --release --min-api 28 --lib "$JAR" --output build build/classes/local/arcvolume/*.class
 (cd build && zip -q base.apk classes.dex)
 "$BT/zipalign" -f 4 build/base.apk build/aligned.apk
 # Keep signing.jks: Android only accepts updates signed with the same key.

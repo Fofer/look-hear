@@ -9,6 +9,7 @@ import android.graphics.PixelFormat;
 import android.media.AudioAttributes;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -16,6 +17,8 @@ import android.util.Log;
 import android.view.Gravity;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
+import java.util.Arrays;
+import java.util.List;
 
 /**
  * Draws the ARC/eARC volume over the Google TV volume pill.
@@ -25,6 +28,8 @@ import android.view.accessibility.AccessibilityEvent;
  *
  * Android delays volume broadcasts to background apps by about 500 ms, so the
  * pill's window event starts a short poll and the broadcast is only a backup.
+ * Where the TV shows no pill, such as a Sony with an Apple TV remote, the
+ * broadcast is what opens ours.
  */
 public class VolumeNumberService extends AccessibilityService {
     private static final String TAG = "ArcVolume";
@@ -40,6 +45,9 @@ public class VolumeNumberService extends AccessibilityService {
     private static final long POLL_MS = 50;
     private static final long FORMAT_POLL_MS = 1000;
     private static final int PILL_RIGHT_DP = 24;
+    // Sony's volume bar is at the bottom left, so there's no pill of the TV's to cover there.
+    // This covers the Apple TV's thin bar instead, which has no number.
+    private static final int SONY_RIGHT_DP = 12;
 
     private static final AudioAttributes MEDIA = new AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA).build();
@@ -90,7 +98,10 @@ public class VolumeNumberService extends AccessibilityService {
 
     /** The TV already draws its own number for its built-in speakers. */
     private boolean isArcActive() {
-        for (AudioDeviceInfo d : audio.getAudioDevicesForAttributes(MEDIA)) {
+        // Before Android 13 there's no way to ask what's in use, only what's connected.
+        List<AudioDeviceInfo> devices = Build.VERSION.SDK_INT >= 33 ? audio.getAudioDevicesForAttributes(MEDIA)
+                : Arrays.asList(audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS));
+        for (AudioDeviceInfo d : devices) {
             int type = d.getType();
             if (type == AudioDeviceInfo.TYPE_HDMI_ARC || type == AudioDeviceInfo.TYPE_HDMI_EARC) return true;
         }
@@ -160,6 +171,11 @@ public class VolumeNumberService extends AccessibilityService {
         });
     }
 
+    /** The pill's distance from the right edge of the screen. */
+    static int rightDp() {
+        return "Sony".equalsIgnoreCase(Build.MANUFACTURER) ? SONY_RIGHT_DP : PILL_RIGHT_DP;
+    }
+
     private void addNumber() {
         final PillHost view = new PillHost(this);
         final WindowManager.LayoutParams p = new WindowManager.LayoutParams(
@@ -171,7 +187,7 @@ public class VolumeNumberService extends AccessibilityService {
                         | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, // its spare room can go off the edge
                 PixelFormat.TRANSLUCENT);
         p.gravity = Gravity.RIGHT | Gravity.CENTER_VERTICAL;
-        p.x = dp(PILL_RIGHT_DP + PillView.WIDTH_DP / 2 - PillHost.WINDOW_WIDTH_DP / 2);
+        p.x = dp(rightDp() + PillView.WIDTH_DP / 2 - PillHost.WINDOW_WIDTH_DP / 2);
         p.windowAnimations = 0; // the TV's pill has to be covered at once
         p.setTitle("ArcVolumeNumber");
         windows.addView(view, p);

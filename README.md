@@ -25,10 +25,14 @@ Some TVs show a volume number for their own speakers but not for a soundbar on H
 
 ## What it works with
 
-Built for and tested on one setup: a **Hisense U7 (100U75QG) with Android 14** and a **Sonos Arc Ultra** on eARC.
+Built for and tested on two setups:
 
-- It needs Android 13 or newer.
-- The size and position of the pill match that Hisense. Other TVs draw theirs differently, so it probably won't line up.
+- A **Hisense U7 (100U75QG) with Android 14** and a **Sonos Arc Ultra** on eARC. It covers the TV's own volume pill.
+- A **Sony XBR-65X750D with Android 9** and a **Sonos Amp** on ARC, with an **Apple TV**. It covers the Apple TV's thin volume bar, which has no number.
+
+- It needs Android 9 or newer.
+- The size and position of the pill match those two. Other TVs draw theirs differently, so it probably won't line up.
+- On the Sony, the TV's own bar at the bottom left isn't covered.
 - The volume number doesn't depend on Sonos, but the TV has to know the soundbar's volume.
 - The sound format, Night Sound and Speech Enhancement need a Sonos soundbar on the same network.
 - With more than one TV on Sonos, each TV finds its own by matching the volume. There's nothing to choose. If two have the same volume, it waits until one changes.

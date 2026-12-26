@@ -255,7 +255,8 @@ public class SettingsActivity extends Activity {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
                 dp(PillHost.WIDTH_DP), dp(PillHost.HEIGHT_DP));
         // Exactly where the real pill opens: against the edge, which the root's padding keeps things off.
-        p.setMargins(dp(46), 0, dp(-48), 0);
+        int shift = 24 - VolumeNumberService.rightDp(); // these margins suit a pill 24 dp from the edge
+        p.setMargins(dp(46 + shift), 0, dp(-48 - shift), 0);
         root.setClipToPadding(false);
         root.setClipChildren(false); // the larger pill is bigger than its place
         root.addView(host, p);
