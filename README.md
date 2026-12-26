@@ -17,7 +17,7 @@ Some TVs show a volume number for their own speakers but not for a soundbar on H
 - Can switch to Light by day (7 am to 7 pm) and a dark theme at night.
 - Comes in two sizes.
 - Can warn you when it's loud, from a volume you choose, going from gold to red as it gets louder.
-- Can glow, in ten colors, or grow when the volume changes. The number can grow on its own too.
+- Can glow, in ten colors, grow, or rise off the screen with a drop shadow when the volume changes, or any mix of these. The number can grow on its own too.
 - Goes back to a plain look with **Reset to defaults**.
 - Shows mute as a word in any of ten colors, a zero, or a crossed-out number, speaker or logo.
 

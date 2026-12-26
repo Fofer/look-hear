@@ -8,6 +8,7 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -39,10 +40,12 @@ public class SettingsActivity extends Activity {
     private Tint.Dots glowDots;
     private static SettingsActivity screen; // while it's in front
     private PillHost host; // the preview
+    private View bright; // behind the preview, as a shadow hardly shows on this dark page
     private Style shownStyle; // on the preview, which may not be chosen yet
     private final Runnable hidePreview = new Runnable() {
         @Override public void run() { host.setVisibility(View.INVISIBLE); }
     };
+    private boolean raise;
     private boolean grow;
     private boolean growNumber;
     private MuteStyle muteStyle;
@@ -159,6 +162,11 @@ public class SettingsActivity extends Activity {
             }
         });
         glowDots = addDots(glowRow, Tint.glows());
+        add(middle, "Raise the pill", new ShadowView(this, true), new Row() {
+            @Override boolean chosen() { return raise; }
+            @Override void choose() { raise = true; }
+            @Override void click() { raise = !raise; }
+        });
         add(middle, "Grow the pill", PillHost.thumbnail(this), new Row() {
             @Override boolean chosen() { return grow; }
             @Override void choose() { grow = true; }
@@ -266,7 +274,18 @@ public class SettingsActivity extends Activity {
         p.setMargins(dp(46 + shift), 0, dp(-48 - shift), 0);
         root.setClipToPadding(false);
         root.setClipChildren(false); // the larger pill is bigger than its place
-        root.addView(host, p);
+        FrameLayout place = new FrameLayout(this);
+        place.setClipChildren(false);
+        GradientDrawable sky = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[] {0xFFC9D3E0, 0xFF8E9BAC});
+        sky.setCornerRadius(dp(16));
+        bright = new View(this);
+        bright.setBackground(sky);
+        FrameLayout.LayoutParams all = new FrameLayout.LayoutParams(-1, -1);
+        all.setMargins(dp(4), 0, dp(4 + shift), 0); // on the screen, even where the pill is nearer its edge
+        place.addView(bright, all);
+        place.addView(host);
+        root.addView(place, p);
         setContentView(root);
         mark();
         show();
@@ -326,6 +345,7 @@ public class SettingsActivity extends Activity {
         allowed = Modes.allowed(this);
         glow = GlowView.enabled(this);
         glowTint = Tint.loadGlow(this);
+        raise = PillHost.raiseEnabled(this);
         grow = PillHost.growEnabled(this);
         growNumber = PillView.numberGrows(this);
         muteStyle = MuteStyle.load(this);
@@ -412,6 +432,7 @@ public class SettingsActivity extends Activity {
                 allowed.saveAllowed(SettingsActivity.this);
                 GlowView.saveEnabled(SettingsActivity.this, glow);
                 glowTint.saveGlow(SettingsActivity.this);
+                PillHost.saveRaiseEnabled(SettingsActivity.this, raise);
                 PillHost.saveGrowEnabled(SettingsActivity.this, grow);
                 PillView.saveNumberGrows(SettingsActivity.this, growNumber);
                 muteStyle.save(SettingsActivity.this);
@@ -494,6 +515,7 @@ public class SettingsActivity extends Activity {
         glowPicture.setTint(glowTint);
         warningPicture.setWarnAt(warning.volume);
         warningPicture.set(Style.FILL_NUMBER, warning.volume, 100, false);
+        bright.setVisibility(raise ? View.VISIBLE : View.INVISIBLE);
         shownStyle = style;
         draw(host);
         if (VolumeNumberService.host != null) draw(VolumeNumberService.host);
@@ -507,7 +529,7 @@ public class SettingsActivity extends Activity {
         to.pill.setLook(icon, format.apply(previewStereo ? Format.STEREO : sample, stereo),
                 allowed.and(new Modes(live.night || previewModes.night, live.speech || previewModes.speech)));
         to.pill.setMuteStyle(muteStyle, crossed, muteTint);
-        to.setEffects(glow, glowTint, grow, growNumber);
+        to.setEffects(glow, glowTint, raise, grow, growNumber);
         to.react(setVolume(to), true);
     }
 

@@ -1,12 +1,15 @@
 package local.arcvolume;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.view.Gravity;
 import android.view.View;
+import android.view.animation.AccelerateDecelerateInterpolator;
 import android.view.animation.DecelerateInterpolator;
+import android.view.animation.OvershootInterpolator;
 import android.widget.FrameLayout;
 
 /** The pill with its optional effects, and room around it for them. */
@@ -19,15 +22,26 @@ class PillHost extends FrameLayout {
     private static final float COVER = 1.015f;
     // Sizes for the grow effect. Never below COVER, which would show the TV's pill behind.
     private static final float QUIET = 1.03f, LOUD = 1.10f, BOUNCE = 0.05f;
+    // The raise effect. The pill grows more than it moves up, or the TV's own would show below it.
+    private static final float RAISED = 0.07f, RAISED_UP_DP = 3;
+    private static final long RAISED_MS = 1300; // after the last change
 
     final PillView pill;
     private final FrameLayout moving;
     private final GlowView glow;
+    private final ShadowView shadow;
     private static final float LARGER = 1.25f;
     /** The real pill's window, with room for the larger size. */
     static final int WINDOW_WIDTH_DP = Math.round(WIDTH_DP * LARGER), WINDOW_HEIGHT_DP = Math.round(HEIGHT_DP * LARGER);
 
     private boolean grows;
+    private boolean raises;
+    private float height; // off the screen, from 0 to about 1
+    private boolean rising; // or already up
+    private ValueAnimator raising;
+    private final Runnable lower = new Runnable() {
+        @Override public void run() { moveTo(0); }
+    };
     private float size = 1;
 
     PillHost(Context context) {
@@ -38,6 +52,9 @@ class PillHost extends FrameLayout {
         setClipChildren(false);
         glow = new GlowView(context, false);
         pill = new PillView(context);
+        shadow = new ShadowView(context, false);
+        moving.addView(shadow, new LayoutParams(Math.round((PillView.WIDTH_DP + 2 * ShadowView.SIDE_DP) * dp),
+                Math.round((PillView.HEIGHT_DP + 2 * ShadowView.END_DP) * dp), Gravity.CENTER));
         moving.addView(glow, new LayoutParams(Math.round(WIDTH_DP * dp),
                 Math.round((PillView.HEIGHT_DP + 2 * GlowView.PAD_DP) * dp), Gravity.CENTER));
         moving.addView(pill, new LayoutParams(Math.round(PillView.WIDTH_DP * dp),
@@ -53,6 +70,12 @@ class PillHost extends FrameLayout {
         Style.prefs(c).edit().putBoolean("grow", on).apply();
     }
 
+    static boolean raiseEnabled(Context c) { return Style.prefs(c).getBoolean("raise", false); }
+
+    static void saveRaiseEnabled(Context c, boolean on) {
+        Style.prefs(c).edit().putBoolean("raise", on).apply();
+    }
+
     static boolean larger(Context c) { return Style.prefs(c).getBoolean("larger", false); }
 
     static void saveLarger(Context c, boolean on) {
@@ -62,7 +85,14 @@ class PillHost extends FrameLayout {
     /** Comes before setEffects(), which applies it. */
     void setLarger(boolean on) { size = on ? LARGER : 1; }
 
-    void setEffects(boolean glows, Tint light, boolean grows, boolean numberGrows) {
+    void setEffects(boolean glows, Tint light, boolean raises, boolean grows, boolean numberGrows) {
+        this.raises = raises;
+        if (!raises) {
+            removeCallbacks(lower);
+            if (raising != null) raising.cancel();
+            rising = false;
+            setHeight(0);
+        }
         pill.setNumberGrows(numberGrows);
         glow.setTint(light);
         this.grows = grows;
@@ -83,6 +113,7 @@ class PillHost extends FrameLayout {
     /** Plays the effects for a volume from 0 to 1. */
     void react(float volume, boolean louder) {
         glow.flare();
+        if (raises) raise();
         if (!grows) return;
         final float rest = (QUIET + (LOUD - QUIET) * volume) * size;
         float peak = louder ? rest + BOUNCE * size : Math.max(COVER * size, rest - BOUNCE * size);
@@ -93,6 +124,35 @@ class PillHost extends FrameLayout {
                         moving.animate().scaleX(rest).scaleY(rest).setDuration(260);
                     }
                 });
+    }
+
+    /** Lifts the pill off the screen, and lowers it once the volume has been left alone. */
+    private void raise() {
+        removeCallbacks(lower);
+        postDelayed(lower, RAISED_MS);
+        if (!rising) moveTo(1);
+    }
+
+    private void moveTo(float to) {
+        rising = to > 0;
+        if (raising != null) raising.cancel();
+        raising = ValueAnimator.ofFloat(height, to);
+        raising.setDuration(rising ? 320 : 450);
+        raising.setInterpolator(rising ? new OvershootInterpolator(1.4f) : new AccelerateDecelerateInterpolator());
+        raising.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            @Override public void onAnimationUpdate(ValueAnimator a) { setHeight((Float) a.getAnimatedValue()); }
+        });
+        raising.start();
+    }
+
+    void setHeight(float height) {
+        this.height = height;
+        shadow.setHeight(height);
+        for (View v : new View[] {glow, pill}) {
+            v.setScaleX(1 + RAISED * height);
+            v.setScaleY(1 + RAISED * height);
+            v.setTranslationY(-RAISED_UP_DP * height * getResources().getDisplayMetrics().density);
+        }
     }
 
     /** A picture of the larger size for the settings list. */

@@ -138,8 +138,8 @@ public class VolumeNumberService extends AccessibilityService {
 
     private void updateLook() {
         host.setLarger(PillHost.larger(this));
-        host.setEffects(GlowView.enabled(this), Tint.loadGlow(this), PillHost.growEnabled(this),
-                PillView.numberGrows(this));
+        host.setEffects(GlowView.enabled(this), Tint.loadGlow(this), PillHost.raiseEnabled(this),
+                PillHost.growEnabled(this), PillView.numberGrows(this));
         Theme theme = Theme.now(Theme.load(this), Theme.lightByDay(this));
         number.setWarnAt(LoudWarning.enabled(this) ? LoudWarning.load(this).volume : 0);
         number.setMuteStyle(MuteStyle.load(this), MuteStyle.Crossed.load(this), Tint.loadMute(this));
