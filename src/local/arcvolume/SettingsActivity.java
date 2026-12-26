@@ -250,7 +250,7 @@ public class SettingsActivity extends Activity {
         for (final boolean on : new boolean[] {true, false}) {
             PillView picture = PillView.formatSlice(this);
             picture.setLook(Icon.NONE, on ? Format.STEREO : Format.NONE, Modes.NONE);
-            add(right, on ? "Label it" : "No label", picture, new Row() {
+            add(right, on ? "Label it" : "Hide", picture, new Row() {
                 @Override boolean chosen() { return stereo == on; }
                 @Override void choose() { stereo = on; previewStereo = true; }
             });
