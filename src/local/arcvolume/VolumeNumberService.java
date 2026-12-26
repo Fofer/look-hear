@@ -58,9 +58,9 @@ public class VolumeNumberService extends AccessibilityService {
     };
     private AudioManager audio;
     private WindowManager windows;
-    private PillHost host;
+    static PillHost host; // null when closed; the settings screen draws on it too
     private PillView number; // the pill inside host, or null when closed
-    private int lastVolume = -1;
+    static int lastVolume = -1; // from before any muting, or -1 if not known yet
     private SoundSystem.Finder sounds;
     private Format format = Format.NONE;
     private Modes modes = Modes.NONE;
@@ -126,6 +126,8 @@ public class VolumeNumberService extends AccessibilityService {
     }
 
     private void updateLook() {
+        host.setEffects(GlowView.enabled(this), Tint.loadGlow(this), PillHost.growEnabled(this),
+                PillView.numberGrows(this));
         Theme theme = Theme.load(this);
         number.setMuteStyle(MuteStyle.load(this), MuteStyle.Crossed.load(this));
         number.setTheme(theme, Tint.load(this, theme));
@@ -158,8 +160,6 @@ public class VolumeNumberService extends AccessibilityService {
 
     private void addNumber() {
         final PillHost view = new PillHost(this);
-        view.setEffects(GlowView.enabled(this), Tint.loadGlow(this), PillHost.growEnabled(this),
-                PillView.numberGrows(this));
         final WindowManager.LayoutParams p = new WindowManager.LayoutParams(
                 dp(PillHost.WIDTH_DP), dp(PillHost.HEIGHT_DP),
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -175,6 +175,7 @@ public class VolumeNumberService extends AccessibilityService {
         host = view;
         number = view.pill;
         view.fadeGlowIn();
+        SettingsActivity.pillChanged();
         handler.postDelayed(new Runnable() {
             @Override public void run() {
                 if (host != view) return;
@@ -191,6 +192,7 @@ public class VolumeNumberService extends AccessibilityService {
         windows.removeView(host);
         host = null;
         number = null;
+        SettingsActivity.pillChanged();
     }
 
     private int dp(int value) {

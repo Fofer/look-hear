@@ -36,8 +36,12 @@ public class SettingsActivity extends Activity {
     private Tint glowTint;
     private GlowView glowPicture;
     private Tint.Dots glowDots;
-    private PillView preview;
-    private PillHost host;
+    private static SettingsActivity screen; // while it's in front
+    private PillHost host; // the preview
+    private Style shownStyle; // on the preview, which may not be chosen yet
+    private final Runnable hidePreview = new Runnable() {
+        @Override public void run() { host.setVisibility(View.INVISIBLE); }
+    };
     private boolean grow;
     private boolean growNumber;
     private MuteStyle muteStyle;
@@ -207,10 +211,10 @@ public class SettingsActivity extends Activity {
         }
 
         host = new PillHost(this);
-        preview = host.pill;
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
                 dp(PillHost.WIDTH_DP), dp(PillHost.HEIGHT_DP));
-        p.setMargins(dp(34 - GlowView.PAD_DP), 0, dp(12 - GlowView.PAD_DP), 0);
+        // Exactly where the real pill opens: against the edge, which the root's padding keeps things off.
+        p.setMargins(dp(46), 0, dp(-48), 0);
         root.setClipToPadding(false);
         root.addView(host, p);
         setContentView(root);
@@ -219,8 +223,15 @@ public class SettingsActivity extends Activity {
         focus.requestFocus();
     }
 
+    @Override protected void onPause() {
+        screen = null;
+        super.onPause();
+    }
+
     @Override protected void onResume() {
         super.onResume();
+        screen = this;
+        makeWay();
         // The setting itself, as AccessibilityManager only lists services that have finished starting.
         String enabled = Settings.Secure.getString(getContentResolver(),
                 Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
@@ -371,23 +382,50 @@ public class SettingsActivity extends Activity {
         glowDots.setVisibility(glow ? View.VISIBLE : View.INVISIBLE);
     }
 
+    /** Shows the current choices on the preview, and on the real pill if it's open. */
     private void show() {
-        if (preview == null) return;
-        AudioManager audio = getSystemService(AudioManager.class);
-        preview.setTheme(theme, tints[theme.ordinal()]);
-        for (Theme t : Theme.values()) {
-            themePictures[t.ordinal()].setTheme(t, tints[t.ordinal()]);
-        }
-        preview.setLook(icon, format.apply(previewStereo ? Format.STEREO : sample, stereo),
-                allowed.and(new Modes(live.night || previewModes.night, live.speech || previewModes.speech)));
-        int volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
-        int max = Math.max(1, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
-        preview.setMuteStyle(muteStyle, crossed);
+        if (host == null) return;
+        for (Theme t : Theme.values()) themePictures[t.ordinal()].setTheme(t, tints[t.ordinal()]);
         crossedPicture.setMuteStyle(MuteStyle.CROSSED, crossed);
-        preview.set(style, volume, max, previewMuted);
         glowPicture.setTint(glowTint);
-        host.setEffects(glow, glowTint, grow, growNumber);
-        host.react(volume / (float) max, true);
+        shownStyle = style;
+        draw(host);
+        if (VolumeNumberService.host != null) draw(VolumeNumberService.host);
+    }
+
+    private void draw(PillHost to) {
+        to.pill.setTheme(theme, tints[theme.ordinal()]);
+        to.pill.setLook(icon, format.apply(previewStereo ? Format.STEREO : sample, stereo),
+                allowed.and(new Modes(live.night || previewModes.night, live.speech || previewModes.speech)));
+        to.pill.setMuteStyle(muteStyle, crossed);
+        to.setEffects(glow, glowTint, grow, growNumber);
+        to.react(setVolume(to), true);
+    }
+
+    /** Puts the TV's volume on a pill, and returns it from 0 to 1. */
+    private float setVolume(PillHost to) {
+        AudioManager audio = getSystemService(AudioManager.class);
+        boolean muted = audio.isStreamMute(AudioManager.STREAM_MUSIC);
+        int volume = muted ? VolumeNumberService.lastVolume : audio.getStreamVolume(AudioManager.STREAM_MUSIC);
+        int max = Math.max(1, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+        to.pill.set(shownStyle, volume, max, muted || previewMuted);
+        return Math.max(0, volume) / (float) max;
+    }
+
+    /** The real pill opened or closed. */
+    static void pillChanged() {
+        if (screen != null) screen.makeWay();
+    }
+
+    /** Hides the preview while the real pill is open in the same spot, so there's only ever one. */
+    private void makeWay() {
+        host.removeCallbacks(hidePreview);
+        if (VolumeNumberService.host != null) {
+            host.postDelayed(hidePreview, 150); // once the real one has been drawn
+        } else {
+            setVolume(host);
+            host.setVisibility(View.VISIBLE);
+        }
     }
 
     private TextView label(String text, int sp, int color) {

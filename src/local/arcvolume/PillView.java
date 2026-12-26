@@ -30,7 +30,7 @@ class PillView extends View {
     private static final float[] GROW_AT = {0, 20, 50, 100}, GROW_TO = {7, 15, 32, 38};
     // The red pill and its button; brighter for the Light theme, whose text is dark.
     private static final int RED = 0xFFC62F3B, RED_BUTTON = 0xFF9A1F2A;
-    private static final int BRIGHT_RED = 0xFFFF6B70, BRIGHT_RED_BUTTON = 0xFFFF9EA1;
+    private static final int BRIGHT_RED = 0xFFF23A32, BRIGHT_RED_BUTTON = 0xFFFF6A5C;
     private static final int SLASH = 0xFFFF4D57;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
