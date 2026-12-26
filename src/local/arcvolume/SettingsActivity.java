@@ -43,7 +43,8 @@ public class SettingsActivity extends Activity {
     private final Runnable hidePreview = new Runnable() {
         @Override public void run() { host.setVisibility(View.INVISIBLE); }
     };
-    private boolean raise;
+    private boolean raise; // or press, but not both
+    private boolean press;
     private boolean grow;
     private boolean growNumber;
     private MuteStyle muteStyle;
@@ -162,8 +163,19 @@ public class SettingsActivity extends Activity {
         glowDots = addDots(glowRow, Tint.glows());
         add(middle, "Raise the pill", new DropLightView(this, true), new Row() {
             @Override boolean chosen() { return raise; }
-            @Override void choose() { raise = true; }
-            @Override void click() { raise = !raise; }
+            @Override void choose() { raise = true; press = false; }
+            @Override void click() {
+                raise = !raise;
+                if (raise) press = false;
+            }
+        });
+        add(middle, "Press the pill", new WellView(this, WellView.Part.THUMBNAIL), new Row() {
+            @Override boolean chosen() { return press; }
+            @Override void choose() { press = true; raise = false; }
+            @Override void click() {
+                press = !press;
+                if (press) raise = false;
+            }
         });
         add(middle, "Grow the pill", PillHost.thumbnail(this), new Row() {
             @Override boolean chosen() { return grow; }
@@ -333,6 +345,7 @@ public class SettingsActivity extends Activity {
         glow = GlowView.enabled(this);
         glowTint = Tint.loadGlow(this);
         raise = PillHost.raiseEnabled(this);
+        press = PillHost.pressEnabled(this);
         grow = PillHost.growEnabled(this);
         growNumber = PillView.numberGrows(this);
         muteStyle = MuteStyle.load(this);
@@ -420,6 +433,7 @@ public class SettingsActivity extends Activity {
                 GlowView.saveEnabled(SettingsActivity.this, glow);
                 glowTint.saveGlow(SettingsActivity.this);
                 PillHost.saveRaiseEnabled(SettingsActivity.this, raise);
+                PillHost.savePressEnabled(SettingsActivity.this, press);
                 PillHost.saveGrowEnabled(SettingsActivity.this, grow);
                 PillView.saveNumberGrows(SettingsActivity.this, growNumber);
                 muteStyle.save(SettingsActivity.this);
@@ -515,7 +529,7 @@ public class SettingsActivity extends Activity {
         to.pill.setLook(icon, format.apply(previewStereo ? Format.STEREO : sample, stereo),
                 allowed.and(new Modes(live.night || previewModes.night, live.speech || previewModes.speech)));
         to.pill.setMuteStyle(muteStyle, crossed, muteTint);
-        to.setEffects(glow, glowTint, raise, grow, growNumber);
+        to.setEffects(glow, glowTint, raise, press, grow, growNumber);
         to.react(setVolume(to), true);
     }
 
