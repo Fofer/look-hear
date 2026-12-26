@@ -114,9 +114,10 @@ public class VolumeNumberService extends AccessibilityService {
         }
         updateLook();
         int max = Math.max(1, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
-        number.set(style, volume, max, muted);
+        // The TV reports 0 while muted, so use what it was before.
+        number.set(style, muted ? lastVolume : volume, max, muted);
         host.react(muted ? 0 : volume / (float) max, !muted && volume >= lastVolume);
-        lastVolume = volume;
+        if (!muted) lastVolume = volume;
         shown = text;
         handler.removeCallbacks(hide);
         handler.postDelayed(hide, PILL_TIMEOUT_MS + COVER_MS);
@@ -126,6 +127,7 @@ public class VolumeNumberService extends AccessibilityService {
 
     private void updateLook() {
         Theme theme = Theme.load(this);
+        number.setMuteStyle(MuteStyle.load(this));
         number.setTheme(theme, Tint.load(this, theme));
         number.setLook(Icon.load(this), FormatStyle.load(this).apply(format, FormatStyle.labelsStereo(this)),
                 modes.and(Modes.allowed(this)));

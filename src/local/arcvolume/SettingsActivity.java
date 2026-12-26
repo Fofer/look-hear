@@ -40,6 +40,8 @@ public class SettingsActivity extends Activity {
     private PillHost host;
     private boolean grow;
     private boolean growNumber;
+    private MuteStyle muteStyle;
+    private boolean previewMuted; // while a mute row is highlighted
     private TextView status;
     private TextView system;
     private SoundSystem.Finder sounds;
@@ -126,6 +128,17 @@ public class SettingsActivity extends Activity {
             @Override void choose() { growNumber = true; }
             @Override void click() { growNumber = !growNumber; }
         });
+        header(left, "When it's muted");
+        for (final MuteStyle m : MuteStyle.values()) {
+            PillView picture = PillView.volumeSlice(this);
+            picture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
+            picture.setMuteStyle(m);
+            picture.set(Style.NUMBER, 28, 100, true);
+            add(left, m.title, picture, new Row() {
+                @Override boolean chosen() { return muteStyle == m; }
+                @Override void choose() { muteStyle = m; previewMuted = true; }
+            });
+        }
         header(middle, "Volume");
         for (final Style s : Style.values()) {
             PillView picture = PillView.volumeSlice(this);
@@ -238,6 +251,7 @@ public class SettingsActivity extends Activity {
         glowTint = Tint.loadGlow(this);
         grow = PillHost.growEnabled(this);
         growNumber = PillView.numberGrows(this);
+        muteStyle = MuteStyle.load(this);
     }
 
     private LinearLayout column() {
@@ -255,7 +269,7 @@ public class SettingsActivity extends Activity {
     private LinearLayout add(LinearLayout list, String text, View picture, final Row choice) {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(8), dp(2), dp(10), dp(2));
+        row.setPadding(dp(8), dp(1), dp(10), dp(1));
         row.setFocusable(true);
         row.setClickable(true);
         GradientDrawable lit = new GradientDrawable();
@@ -275,7 +289,7 @@ public class SettingsActivity extends Activity {
         rim.setStroke(dp(1), Theme.FILL.button);
         rim.setCornerRadius(dp(6));
         picture.setForeground(rim);
-        row.addView(picture, new LinearLayout.LayoutParams(dp(PillView.WIDTH_DP), dp(32)));
+        row.addView(picture, new LinearLayout.LayoutParams(dp(PillView.WIDTH_DP), dp(30)));
 
         final TextView title = label(text, 14, TEXT);
         title.setPadding(dp(10), 0, 0, 0);
@@ -291,6 +305,7 @@ public class SettingsActivity extends Activity {
                 mark.setTextColor(focused ? DARK : TEXT);
                 if (!focused) return;
                 previewStereo = false;
+                previewMuted = false;
                 previewModes = Modes.NONE;
                 load(); // drop whatever the last highlighted row was previewing
                 choice.choose();
@@ -312,6 +327,7 @@ public class SettingsActivity extends Activity {
                 glowTint.saveGlow(SettingsActivity.this);
                 PillHost.saveGrowEnabled(SettingsActivity.this, grow);
                 PillView.saveNumberGrows(SettingsActivity.this, growNumber);
+                muteStyle.save(SettingsActivity.this);
                 mark();
                 show();
             }
@@ -350,7 +366,8 @@ public class SettingsActivity extends Activity {
                 allowed.and(new Modes(live.night || previewModes.night, live.speech || previewModes.speech)));
         int volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
         int max = Math.max(1, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
-        preview.set(style, volume, max, false);
+        preview.setMuteStyle(muteStyle);
+        preview.set(style, volume, max, previewMuted);
         glowPicture.setTint(glowTint);
         host.setEffects(glow, glowTint, grow, growNumber);
         host.react(volume / (float) max, true);
