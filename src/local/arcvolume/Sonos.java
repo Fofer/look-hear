@@ -29,13 +29,14 @@ class Sonos extends SoundSystem {
     private static final int NO_INPUT = 21; // 0 and 21: nothing plugged in
     private static final long SEARCH_AGAIN_MS = 60_000;
 
-    /** How often in a row the volume may differ before looking for a better match. */
-    private static final int MISSES = 3;
+    /** At how many different volumes another player has to match, while the saved one doesn't, to replace it. */
+    private static final int WINS = 3;
 
     private final Context context;
     private Set<String> players = new LinkedHashSet<>(); // the ones a TV can be plugged into
     private long nextSearch;
-    private int misses;
+    private String rival;
+    private final Set<Integer> wins = new LinkedHashSet<>();
     private int lastVolume = -1;
 
     Sonos(Context context) { this.context = context; }
@@ -54,26 +55,36 @@ class Sonos extends SoundSystem {
 
     /**
      * This TV's own player, or null if it isn't known yet. A home can have several with a
-     * TV, but over HDMI a TV and its player always have the same volume, so that tells them apart.
+     * TV, but over HDMI a TV and its player share a volume, so that tells them apart. The TV
+     * can miss the last of several quick steps, so one mismatch doesn't mean it's the wrong one.
      */
     String find() {
         String saved = saved();
         int volume = tvVolume();
-        boolean settled = volume == lastVolume; // while it's changing, one can be behind the other
+        boolean settled = lastVolume == -1 || volume == lastVolume; // while it's changing, one can be behind
         lastVolume = volume;
-        if (saved != null) {
-            if (volume <= 0) return saved; // muted, so there's nothing to compare
-            if (same(volume(saved), volume)) {
-                misses = 0;
-                return saved;
-            }
-            if (settled) misses++;
-            if (misses < MISSES) return saved;
+        if (saved == null) {
+            String found = settled ? match(volume, true) : null;
+            if (found != null) save(found);
+            return found;
         }
-        String found = match(volume, saved == null);
-        if (found == null) return saved; // nothing better
-        misses = 0;
-        if (!found.equals(saved)) save(found);
+        if (volume <= 0 || !settled) return saved; // nothing to compare
+        int own = volume(saved);
+        if (same(own, volume)) {
+            rival = null;
+            return saved;
+        }
+        String found = match(volume, own < 0);
+        if (found == null || found.equals(saved)) return saved;
+        if (!found.equals(rival)) {
+            rival = found;
+            wins.clear();
+        }
+        wins.add(volume);
+        // One that no longer answers has probably got a new address.
+        if (own >= 0 && wins.size() < WINS) return saved;
+        rival = null;
+        save(found);
         return found;
     }
 
