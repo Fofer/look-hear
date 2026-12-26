@@ -7,13 +7,13 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.view.View;
 
-/** The shadow the pill casts as it rises off the screen: the higher it is, the lower and softer the shadow. */
-class ShadowView extends View {
-    /** Room around the pill for the shadow. */
+/** The light the pill casts below it as it rises off the screen: a drop shadow, but bright. */
+class DropLightView extends View {
+    /** Room around the pill for the light. */
     static final int SIDE_DP = 36, END_DP = 44;
 
-    private static final float DROP_DP = 11; // how far the shadow falls at full height
-    private static final int BRIGHT = 0xFFB4BCC8; // a shadow wouldn't show on a dark thumbnail
+    private static final float DROP_DP = 16; // how far the light falls at full height
+    private static final int LIGHT = 0xDCE8FF;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final float dp;
@@ -22,7 +22,7 @@ class ShadowView extends View {
     private float height;
 
     /** A thumbnail also draws a small raised pill. */
-    ShadowView(Context context, boolean thumbnail) {
+    DropLightView(Context context, boolean thumbnail) {
         super(context);
         this.thumbnail = thumbnail;
         dp = getResources().getDisplayMetrics().density;
@@ -38,14 +38,14 @@ class ShadowView extends View {
     /** Blurring is slow, so it's done once and the results are faded and moved. */
     @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
         if (w <= 0 || h <= 0) return;
-        near = blur(w, h, thumbnail ? 1.5f : 3, 0x80);
-        far = blur(w, h, thumbnail ? 3.5f : 13, 0xB3);
+        near = blur(w, h, thumbnail ? 1.5f : 4, 0x99);
+        far = blur(w, h, thumbnail ? 4 : 13, 0xF2);
     }
 
     private Bitmap blur(int w, int h, float radius, int alpha) {
         Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setColor(alpha << 24);
+        p.setColor(alpha << 24 | LIGHT);
         p.setMaskFilter(new BlurMaskFilter(radius * dp, BlurMaskFilter.Blur.NORMAL));
         shape(new Canvas(b), w, h, p);
         return b;
@@ -59,8 +59,7 @@ class ShadowView extends View {
 
     @Override protected void onDraw(Canvas canvas) {
         if (near == null || height <= 0) return;
-        if (thumbnail) canvas.drawColor(BRIGHT);
-        float drop = (thumbnail ? 3.5f : DROP_DP) * dp * height, up = Math.min(1, height);
+        float drop = (thumbnail ? 4 : DROP_DP) * dp * height, up = Math.min(1, height);
         paint.setAlpha(Math.round(255 * up));
         canvas.drawBitmap(far, 0, drop, paint);
         // The tight one shows first, then fades some as the pill leaves the screen.

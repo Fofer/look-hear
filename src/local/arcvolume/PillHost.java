@@ -29,7 +29,7 @@ class PillHost extends FrameLayout {
     final PillView pill;
     private final FrameLayout moving;
     private final GlowView glow;
-    private final ShadowView shadow;
+    private final DropLightView dropLight;
     private static final float LARGER = 1.25f;
     /** The real pill's window, with room for the larger size. */
     static final int WINDOW_WIDTH_DP = Math.round(WIDTH_DP * LARGER), WINDOW_HEIGHT_DP = Math.round(HEIGHT_DP * LARGER);
@@ -52,9 +52,9 @@ class PillHost extends FrameLayout {
         setClipChildren(false);
         glow = new GlowView(context, false);
         pill = new PillView(context);
-        shadow = new ShadowView(context, false);
-        moving.addView(shadow, new LayoutParams(Math.round((PillView.WIDTH_DP + 2 * ShadowView.SIDE_DP) * dp),
-                Math.round((PillView.HEIGHT_DP + 2 * ShadowView.END_DP) * dp), Gravity.CENTER));
+        dropLight = new DropLightView(context, false);
+        moving.addView(dropLight, new LayoutParams(Math.round((PillView.WIDTH_DP + 2 * DropLightView.SIDE_DP) * dp),
+                Math.round((PillView.HEIGHT_DP + 2 * DropLightView.END_DP) * dp), Gravity.CENTER));
         moving.addView(glow, new LayoutParams(Math.round(WIDTH_DP * dp),
                 Math.round((PillView.HEIGHT_DP + 2 * GlowView.PAD_DP) * dp), Gravity.CENTER));
         moving.addView(pill, new LayoutParams(Math.round(PillView.WIDTH_DP * dp),
@@ -147,7 +147,7 @@ class PillHost extends FrameLayout {
 
     void setHeight(float height) {
         this.height = height;
-        shadow.setHeight(height);
+        dropLight.setHeight(height);
         for (View v : new View[] {glow, pill}) {
             v.setScaleX(1 + RAISED * height);
             v.setScaleY(1 + RAISED * height);

@@ -8,7 +8,6 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -40,7 +39,6 @@ public class SettingsActivity extends Activity {
     private Tint.Dots glowDots;
     private static SettingsActivity screen; // while it's in front
     private PillHost host; // the preview
-    private View bright; // behind the preview, as a shadow hardly shows on this dark page
     private Style shownStyle; // on the preview, which may not be chosen yet
     private final Runnable hidePreview = new Runnable() {
         @Override public void run() { host.setVisibility(View.INVISIBLE); }
@@ -162,7 +160,7 @@ public class SettingsActivity extends Activity {
             }
         });
         glowDots = addDots(glowRow, Tint.glows());
-        add(middle, "Raise the pill", new ShadowView(this, true), new Row() {
+        add(middle, "Raise the pill", new DropLightView(this, true), new Row() {
             @Override boolean chosen() { return raise; }
             @Override void choose() { raise = true; }
             @Override void click() { raise = !raise; }
@@ -274,18 +272,7 @@ public class SettingsActivity extends Activity {
         p.setMargins(dp(46 + shift), 0, dp(-48 - shift), 0);
         root.setClipToPadding(false);
         root.setClipChildren(false); // the larger pill is bigger than its place
-        FrameLayout place = new FrameLayout(this);
-        place.setClipChildren(false);
-        GradientDrawable sky = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[] {0xFFC9D3E0, 0xFF8E9BAC});
-        sky.setCornerRadius(dp(16));
-        bright = new View(this);
-        bright.setBackground(sky);
-        FrameLayout.LayoutParams all = new FrameLayout.LayoutParams(-1, -1);
-        all.setMargins(dp(4), 0, dp(4 + shift), 0); // on the screen, even where the pill is nearer its edge
-        place.addView(bright, all);
-        place.addView(host);
-        root.addView(place, p);
+        root.addView(host, p);
         setContentView(root);
         mark();
         show();
@@ -515,7 +502,6 @@ public class SettingsActivity extends Activity {
         glowPicture.setTint(glowTint);
         warningPicture.setWarnAt(warning.volume);
         warningPicture.set(Style.FILL_NUMBER, warning.volume, 100, false);
-        bright.setVisibility(raise ? View.VISIBLE : View.INVISIBLE);
         shownStyle = style;
         draw(host);
         if (VolumeNumberService.host != null) draw(VolumeNumberService.host);
