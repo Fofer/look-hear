@@ -51,7 +51,10 @@ public class SettingsActivity extends Activity {
     private PillHost.SizeThumbnail sizePicture;
     private Tint.Dots sizeDots;
     private boolean growNumber;
-    private boolean sandy;
+    private Pour pour;
+    private PourView.Thumbnail pourPicture;
+    private TextView pourTitle;
+    private Tint.Dots pourDots;
     private MuteStyle muteStyle;
     private MuteStyle.Crossed crossed;
     private Tint muteTint;
@@ -188,11 +191,14 @@ public class SettingsActivity extends Activity {
             @Override void choose() { growNumber = true; }
             @Override void click() { growNumber = !growNumber; }
         });
-        add(middle, "Pour like sand", SandView.thumbnail(this), new Row() {
-            @Override boolean chosen() { return sandy; }
-            @Override void choose() { sandy = true; }
-            @Override void click() { sandy = !sandy; }
+        pourPicture = new PourView.Thumbnail(this);
+        LinearLayout pourRow = add(middle, Pour.COLOR.title, pourPicture, new Row() {
+            @Override boolean chosen() { return pour != Pour.NONE; }
+            @Override void choose() { if (pour == Pour.NONE) pour = Pour.COLOR; }
+            @Override void click() { pour = pour.next(); }
         });
+        pourTitle = (TextView) pourRow.getChildAt(1);
+        pourDots = addDots(pourRow, new Pour[] {Pour.COLOR, Pour.SAND, Pour.WATER});
         warningPicture = PillView.volumeSlice(this);
         warningPicture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
         LinearLayout warningRow = add(middle, "Warn when loud", warningPicture, new Row() {
@@ -353,7 +359,7 @@ public class SettingsActivity extends Activity {
         move = Move.load(this);
         resize = Resize.load(this);
         growNumber = PillView.numberGrows(this);
-        sandy = SandView.enabled(this);
+        pour = Pour.load(this);
         muteStyle = MuteStyle.load(this);
         crossed = MuteStyle.Crossed.load(this);
         muteTint = Tint.loadMute(this);
@@ -441,7 +447,7 @@ public class SettingsActivity extends Activity {
                 move.save(SettingsActivity.this);
                 resize.save(SettingsActivity.this);
                 PillView.saveNumberGrows(SettingsActivity.this, growNumber);
-                SandView.saveEnabled(SettingsActivity.this, sandy);
+                pour.save(SettingsActivity.this);
                 muteStyle.save(SettingsActivity.this);
                 crossed.save(SettingsActivity.this);
                 muteTint.saveMute(SettingsActivity.this);
@@ -509,6 +515,8 @@ public class SettingsActivity extends Activity {
         crossedDots.setVisibility(muteStyle == MuteStyle.CROSSED ? View.VISIBLE : View.INVISIBLE);
         warningDots.choose(warning);
         warningDots.setVisibility(warns ? View.VISIBLE : View.INVISIBLE);
+        pourDots.choose(pour);
+        pourDots.setVisibility(pour != Pour.NONE ? View.VISIBLE : View.INVISIBLE);
         moveDots.choose(move);
         moveDots.setVisibility(move != Move.NONE ? View.VISIBLE : View.INVISIBLE);
         sizeDots.choose(resize);
@@ -528,6 +536,9 @@ public class SettingsActivity extends Activity {
         warningPicture.set(Style.FILL_NUMBER, warning.volume, 100, false);
         raisePicture.setVisibility(move == Move.PRESS ? View.INVISIBLE : View.VISIBLE);
         pressPicture.setVisibility(move == Move.PRESS ? View.VISIBLE : View.INVISIBLE);
+        Theme now = previewTheme ? theme : Theme.now(theme, lightByDay);
+        pourPicture.set(pour, tints[now.ordinal()].top);
+        pourTitle.setText(pour.title);
         sizePicture.setShrinks(resize == Resize.SHRINK);
         shownStyle = style;
         draw(host);
@@ -542,7 +553,7 @@ public class SettingsActivity extends Activity {
         to.pill.setLook(icon, format.apply(previewStereo ? Format.STEREO : sample, stereo),
                 allowed.and(new Modes(live.night || previewModes.night, live.speech || previewModes.speech)));
         to.pill.setMuteStyle(muteStyle, crossed, muteTint);
-        to.setEffects(glow, glowTint, move, resize, growNumber, sandy);
+        to.setEffects(glow, glowTint, move, resize, growNumber, pour);
         to.react(setVolume(to), true);
     }
 

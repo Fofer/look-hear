@@ -2,6 +2,7 @@ package local.arcvolume;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.view.View;
 import java.util.Arrays;
@@ -28,6 +29,13 @@ enum Tint {
         this.bottom = bottom;
         this.mutePill = mutePill;
         this.lightMutePill = lightMutePill;
+    }
+
+    static int mix(int from, int to, float part) {
+        int r = Math.round(Color.red(from) + (Color.red(to) - Color.red(from)) * part);
+        int g = Math.round(Color.green(from) + (Color.green(to) - Color.green(from)) * part);
+        int b = Math.round(Color.blue(from) + (Color.blue(to) - Color.blue(from)) * part);
+        return Color.rgb(r, g, b);
     }
 
     /** The colors a theme comes in. The first is its plain one. */

@@ -1,6 +1,8 @@
 package local.arcvolume;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
@@ -11,6 +13,9 @@ import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.SystemClock;
 import android.view.View;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
 
 /** Draws the whole pill, over the TV's own one or in the settings preview. */
 class PillView extends View {
@@ -53,11 +58,22 @@ class PillView extends View {
     private MuteStyle.Crossed crossed = MuteStyle.Crossed.NUMBER;
     private Tint muteTint = Tint.GRAY;
     private float target, shown = -1;
-    private boolean sandy;
+    private Pour pour = Pour.NONE;
     private Grains pouring;
     private long drainsUntil;
     private float heap; // how far the sand's middle is above its sides, in dp
-    private final Path sand = new Path();
+    private float tilt, tilting, waves; // the water's: in dp, dp per second, and 0 to 1
+    private long lastWave;
+    private final float[][] ripples = new float[3][4];
+    private final List<float[]> bubbles = new ArrayList<>();
+    private long bornAt; // when the first bubble was
+    private final Path behind = new Path();
+    private final float[] rough = new float[25]; // the sand's unevenness, in dp
+    private float peak = 0.5f, rest; // where its heap is, and how high it stays
+    private final Random random = new Random();
+    private final Path surface = new Path();
+    private Shader texture;
+    private boolean textureLight;
 
     /** The middle of the slice to show, in dp from the pill's top, or -1 for the whole pill. */
     private final float slice;
@@ -117,40 +133,191 @@ class PillView extends View {
         invalidate();
     }
 
-    /** Whether the level moves like sand. */
-    void setSandy(boolean on) {
-        if (sandy == on) return;
-        sandy = on;
+    /** What the level is made of. */
+    void setPour(Pour pour) {
+        if (pour == this.pour) return;
+        this.pour = pour;
         pouring.stop();
         drainsUntil = 0;
+        tilt = tilting = waves = heap = rest = 0;
+        bubbles.clear();
+        stir();
         invalidate();
     }
 
     void pour(boolean in, long ms) {
         if (in) {
-            pouring.run(ms);
+            pouring.run(pour, grains(), ms);
             drainsUntil = 0;
         } else {
             pouring.stop();
             drainsUntil = SystemClock.uptimeMillis() + ms;
+        }
+        if (pour == Pour.WATER) {
+            if (waves < 0.4f) stir();
+            waves = Math.min(1.3f, waves + 0.5f + 0.5f * random.nextFloat());
+            if (Math.abs(tilting) < 25) tilting += (random.nextBoolean() ? 1 : -1) * (18 + 34 * random.nextFloat());
+            if (in && bubbles.size() < 12) {
+                if (bubbles.isEmpty()) bornAt = SystemClock.uptimeMillis();
+                float w = getWidth(), h = getHeight(), top = h * (1 - shown);
+                for (int i = 2 + random.nextInt(4); i > 0; i--) {
+                    bubbles.add(new float[] {w * (0.3f + 0.4f * random.nextFloat()), top + (h - top) * (0.3f + 0.5f * random.nextFloat()),
+                            (0.6f + 1.1f * random.nextFloat()) * dp, 16 + 22 * random.nextFloat(),
+                            SystemClock.uptimeMillis() - bornAt + 250 + 500 * random.nextFloat()});
+                }
+            }
+        } else {
+            peak = 0.42f + 0.16f * random.nextFloat();
+            rest = -0.8f + 3.2f * random.nextFloat();
+            for (int i = 0; i < rough.length; i++) rough[i] = (random.nextFloat() - 0.5f) * 0.9f;
         }
         invalidate();
     }
 
     /** The color of the level, whichever way the theme shows it. */
     int levelColor() {
-        return theme == Theme.LIGHT && !loud() ? reversed() ? theme.pill : LIGHT_FILL : levelTop();
+        return theme == Theme.LIGHT && !loud() && !material() ? reversed() ? theme.pill : LIGHT_FILL : levelTop();
+    }
+
+    /** The colors of what pours. */
+    int[] grains() { return loud() ? Pour.COLOR.grains(levelTop()) : pour.grains(levelColor()); }
+
+    /** Whether the level looks like sand or water, instead of having the theme's color. */
+    private boolean material() { return pour == Pour.SAND || pour == Pour.WATER; }
+
+    /** Makes the paint look like the level, whose top is at this height. Its shader has to be cleared after. */
+    private void paintLevel(float top, int h) {
+        paint.setColor(levelColor());
+        if (pour == Pour.SAND && !loud()) paint.setShader(sandTexture());
+        else if (theme == Theme.FILL || (material() && !loud())) {
+            paint.setShader(new LinearGradient(0, top, 0, h, levelTop(), levelBottom(), Shader.TileMode.CLAMP));
+        }
+    }
+
+    /** Made once, as it has thousands of grains. */
+    private Shader sandTexture() {
+        boolean light = theme == Theme.LIGHT;
+        if (texture != null && textureLight == light) return texture;
+        textureLight = light;
+        Bitmap b = Pour.sand(getWidth(), getHeight(), light);
+        return texture = new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+    }
+
+    /** The outline of the water, from its surface down. It keeps rocking gently while the pill is open. */
+    private Path waterSurface(Path to, int w, int h, float top, float later) {
+        long now = SystemClock.uptimeMillis();
+        float time = Math.min(50, now - lastWave) / 1000f;
+        lastWave = now;
+        tilting += (-95 * tilt - 2.6f * tilting) * time;
+        tilt += tilting * time;
+        waves = Math.max(0.16f, waves * (float) Math.exp(-1.3f * time));
+        float most = (h - top) / 2; // shallow water can't slosh as high
+        double at = now / 1000.0 + later;
+        to.rewind();
+        float over = 4 * dp; // past the pill, so only the surface gets a bright rim
+        to.moveTo(-over, h + over);
+        for (int i = 0; i <= 24; i++) {
+            float x = i / 24f;
+            double up = 0;
+            for (float[] r : ripples) up += r[0] * Math.sin(r[1] * x + r[2] * at + r[3]);
+            up = (tilt * (2 * x - 1) * (later == 0 ? 1 : 0.55f) + waves * up) * dp;
+            to.lineTo((w + 2 * over) * x - over, top - Math.max(-most, Math.min(most, (float) up)));
+        }
+        to.lineTo(w + over, h + over);
+        to.close();
+        postInvalidateOnAnimation();
+        return to;
+    }
+
+    /** New ripples: how high, how close together, how fast and which way, and where they start. */
+    private void stir() {
+        for (int i = 0; i < ripples.length; i++) {
+            ripples[i][0] = (1.5f - 0.4f * i) * (0.6f + 0.8f * random.nextFloat());
+            ripples[i][1] = 3.5f + 4 * i + 3 * random.nextFloat();
+            ripples[i][2] = (random.nextBoolean() ? 1 : -1) * (5 + 3 * i + 4 * random.nextFloat());
+            ripples[i][3] = 6 * random.nextFloat();
+        }
+    }
+
+    /** What makes it look wet: a far edge behind the near one, a bright rim, bubbles and a reflection. */
+    private void drawWater(Canvas canvas, int w, int h, float top) {
+        boolean light = theme == Theme.LIGHT;
+        canvas.save();
+        canvas.clipPath(capsule);
+        if (h - top > dp) {
+            paint.setColor(loud() ? levelTop() : light ? 0xFF7CC3EA : 0xFF246A9E);
+            canvas.drawPath(waterSurface(behind, w, h, top - 2.2f * dp, 1.7f), paint);
+        }
+        Path near = waterSurface(surface, w, h, top, 0);
+        paintLevel(top, h);
+        canvas.drawPath(near, paint);
+        paint.setShader(null);
+        if (h - top > dp) {
+            canvas.clipPath(near);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setColor(0x38FFFFFF);
+            paint.setStrokeWidth(6 * dp);
+            canvas.drawPath(near, paint);
+            paint.setColor(0xB8FFFFFF);
+            paint.setStrokeWidth(1.5f * dp);
+            canvas.drawPath(near, paint);
+            paint.setStyle(Paint.Style.FILL);
+            drawBubbles(canvas, top);
+            // Light through the round side of the pill, and shade along the other.
+            paint.setColor(0xFF000000);
+            paint.setShader(new LinearGradient(0, 0, w, 0, new int[] {0x30000000, 0x48FFFFFF, 0x08FFFFFF, 0, 0x50000000},
+                    new float[] {0, 0.13f, 0.3f, 0.6f, 1}, Shader.TileMode.CLAMP));
+            canvas.drawRect(0, 0, w, h, paint);
+            paint.setShader(null);
+        }
+        canvas.restore();
+    }
+
+    private void drawBubbles(Canvas canvas, float top) {
+        long now = SystemClock.uptimeMillis();
+        for (int i = bubbles.size() - 1; i >= 0; i--) {
+            float[] b = bubbles.get(i); // across, start height, size, speed, when
+            float age = (now - b[4] - bornAt) / 1000f;
+            if (age < 0) continue;
+            float y = b[1] - b[3] * age * dp, x = b[0] + (float) Math.sin(age * 7 + b[2]) * dp;
+            if (y < top + b[2]) {
+                bubbles.remove(i);
+                continue;
+            }
+            paint.setColor(0x30FFFFFF);
+            canvas.drawCircle(x, y, b[2], paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(0.4f * dp);
+            paint.setColor(0x90FFFFFF);
+            canvas.drawCircle(x, y, b[2], paint);
+            paint.setStyle(Paint.Style.FILL);
+            canvas.drawCircle(x - b[2] * 0.35f, y - b[2] * 0.35f, b[2] * 0.25f, paint);
+        }
+    }
+
+    /** The top of the sand: sloping to a peak where it lands, or down to where it runs out, and never quite smooth. */
+    private void sandSurface(int w, int h, float top) {
+        float most = Math.min(1, (h - top) / (8 * dp));
+        float over = 4 * dp;
+        surface.rewind();
+        surface.moveTo(-over, h + over);
+        for (int i = 0; i < rough.length; i++) {
+            float x = i / (rough.length - 1f), away = x - peak;
+            float slope = 1 - 2.2f * (float) Math.sqrt(away * away + 0.004f);
+            surface.lineTo((w + 2 * over) * x - over, top - (heap * slope + rough[i]) * most * dp);
+        }
+        surface.lineTo(w + over, h + over);
+        surface.close();
     }
 
     private void drawPour(Canvas canvas, int w, int h) {
-        paint.setColor(levelColor());
         if (metered()) {
             float half = METER_WIDTH / 2 * dp;
-            pouring.draw(canvas, paint, w / 2f, meterTop * dp,
+            pouring.draw(canvas, w / 2f, meterTop * dp,
                     (meterBottom - (meterBottom - meterTop) * shown) * dp, half * 0.7f);
         } else {
             boolean filled = style.fill && (theme == Theme.FILL || theme == Theme.LIGHT);
-            pouring.draw(canvas, paint, w / 2f, 0, filled ? h * (1 - shown) : h, 2.5f * dp);
+            pouring.draw(canvas, w / 2f, 0, filled ? h * (1 - shown) : h, 2.5f * dp);
         }
         postInvalidateOnAnimation();
     }
@@ -166,8 +333,12 @@ class PillView extends View {
     private LoudWarning heat() { return LoudWarning.at(target * 100); }
 
     // The color of the fill, meter or outline.
-    private int levelTop() { return loud() ? heat().top : tint.top; }
-    private int levelBottom() { return loud() ? heat().bottom : tint.bottom; }
+    private int levelTop() {
+        return loud() ? heat().top : material() ? pour.color(true, theme == Theme.LIGHT) : tint.top;
+    }
+    private int levelBottom() {
+        return loud() ? heat().bottom : material() ? pour.color(false, theme == Theme.LIGHT) : tint.bottom;
+    }
 
     /** Whether the whole pill is in the color chosen for the word Mute. */
     private boolean colored() { return muted && muteStyle == MuteStyle.WORD && muteTint != Tint.GRAY; }
@@ -233,6 +404,7 @@ class PillView extends View {
 
     @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
         capsule.reset();
+        texture = null;
         capsule.addRoundRect(0, 0, w, slice < 0 ? h : HEIGHT_DP * dp, w / 2f, w / 2f, Path.Direction.CW);
     }
 
@@ -245,7 +417,7 @@ class PillView extends View {
         }
         float left = target - shown;
         if (Math.abs(left) * h > 0.5f) {
-            shown += left * (sandy ? 0.09f : 0.25f);
+            shown += left * (pour != Pour.NONE ? 0.09f : 0.25f);
             postInvalidateOnAnimation();
         } else {
             shown = target;
@@ -352,28 +524,32 @@ class PillView extends View {
 
     private void drawFill(Canvas canvas, int w, int h) {
         float top = h * (1 - shown);
+        if (pour == Pour.WATER) {
+            drawWater(canvas, w, h, top);
+            return;
+        }
         canvas.save();
-        float heaped = pouring.flowing() ? 5 : SystemClock.uptimeMillis() < drainsUntil ? -6 : 0;
-        if (Math.abs(heaped - heap) > 0.1f || heaped != 0) postInvalidateOnAnimation();
-        heap += (heaped - heap) * 0.12f;
-        if (Math.abs(heap) > 0.2f) { // a mound under the stream, or a dip where it runs out
-            float bend = Math.min(Math.abs(heap) * dp, h - top) * Math.signum(heap);
-            sand.rewind();
-            sand.moveTo(0, top + bend / 2);
-            sand.quadTo(w / 2f, top - bend * 1.5f, w, top + bend / 2);
-            sand.lineTo(w, h);
-            sand.lineTo(0, h);
-            sand.close();
-            canvas.clipPath(sand);
+        boolean falling = pouring.flowing(), draining = SystemClock.uptimeMillis() < drainsUntil;
+        float heaped = falling ? 6.5f : draining ? -7 : rest;
+        if (Math.abs(heaped - heap) > 0.1f || falling || draining) postInvalidateOnAnimation();
+        heap += (heaped - heap) * 0.1f;
+        if (pour == Pour.SAND || pour == Pour.COLOR) {
+            sandSurface(w, h, top);
+            canvas.clipPath(surface);
         } else {
             canvas.clipRect(0, top, w, h);
         }
-        paint.setColor(levelColor());
-        if (theme == Theme.FILL) {
-            paint.setShader(new LinearGradient(0, top, 0, h, levelTop(), levelBottom(), Shader.TileMode.CLAMP));
-        }
+        paintLevel(top, h);
         canvas.drawPath(capsule, paint);
         paint.setShader(null);
+        if (pour == Pour.SAND) { // the top grains catch the light
+            canvas.clipPath(capsule);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(1.4f * dp);
+            paint.setColor(0x40FFF6DC);
+            canvas.drawPath(surface, paint);
+            paint.setStyle(Paint.Style.FILL);
+        }
         canvas.restore();
     }
 
@@ -388,7 +564,9 @@ class PillView extends View {
             canvas.save();
             canvas.clipRect(0, h * (1 - shown), w, h);
             paint.setColor(levelTop());
+            if (pour == Pour.SAND && !loud()) paint.setShader(sandTexture());
             canvas.drawRoundRect(in, in, w - in, h - in, round, round, paint);
+            paint.setShader(null);
             canvas.restore();
         }
         paint.setStyle(Paint.Style.FILL);
@@ -400,8 +578,10 @@ class PillView extends View {
         canvas.drawRoundRect(x - half, top, x + half, bottom, half, half, paint);
         if (shown <= 0) return;
         paint.setColor(levelTop());
+        if (pour == Pour.SAND && !loud()) paint.setShader(sandTexture());
         float full = Math.max(2 * half, (bottom - top) * shown); // never shorter than its round ends
         canvas.drawRoundRect(x - half, bottom - full, x + half, bottom, half, half, paint);
+        paint.setShader(null);
     }
 
     /** The number, shrunk if it's too wide, like 100 or Mute. */
