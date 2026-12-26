@@ -7,12 +7,13 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.view.View;
 
-/** The light the pill casts below it as it rises off the screen: a drop shadow, but bright. */
+/** The light the pill casts below it, to the right, as it rises off the screen: a drop shadow, but bright. */
 class DropLightView extends View {
     /** Room around the pill for the light. */
     static final int SIDE_DP = 36, END_DP = 44;
 
-    private static final float DROP_DP = 16; // how far the light falls at full height
+    private static final float DROP_DP = 20; // how far away the light falls at full height
+    private static final double ANGLE = Math.toRadians(35); // to the right of straight down
     private static final int LIGHT = 0xDCE8FF;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -59,12 +60,13 @@ class DropLightView extends View {
 
     @Override protected void onDraw(Canvas canvas) {
         if (near == null || height <= 0) return;
-        float drop = (thumbnail ? 4 : DROP_DP) * dp * height, up = Math.min(1, height);
+        float drop = (thumbnail ? 5 : DROP_DP) * dp * height, up = Math.min(1, height);
+        float right = drop * (float) Math.sin(ANGLE), down = drop * (float) Math.cos(ANGLE);
         paint.setAlpha(Math.round(255 * up));
-        canvas.drawBitmap(far, 0, drop, paint);
+        canvas.drawBitmap(far, right, down, paint);
         // The tight one shows first, then fades some as the pill leaves the screen.
         paint.setAlpha(Math.round(255 * Math.min(1, 4 * up) * (1 - 0.5f * up)));
-        canvas.drawBitmap(near, 0, drop * 0.25f, paint);
+        canvas.drawBitmap(near, right * 0.25f, down * 0.25f, paint);
         if (!thumbnail) return;
         paint.setAlpha(255);
         paint.setColor(Theme.FILL.pill);
