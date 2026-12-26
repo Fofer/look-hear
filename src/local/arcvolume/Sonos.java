@@ -1,6 +1,8 @@
 package local.arcvolume;
 
 import android.content.Context;
+import android.media.AudioManager;
+import android.text.Html;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -16,54 +18,110 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Reads the sound format and sound modes from the Sonos soundbar over the home network. Read-only. */
-final class Sonos extends SoundSystem {
+class Sonos extends SoundSystem {
     private static final String DEVICE = "urn:schemas-upnp-org:service:DeviceProperties:1";
     private static final String RENDERING = "urn:schemas-upnp-org:service:RenderingControl:1";
     private static final Pattern INPUT = Pattern.compile("<HTAudioIn>(\\d+)</HTAudioIn>");
     private static final Pattern VALUE = Pattern.compile("<CurrentValue>(\\d+)</CurrentValue>");
+    private static final Pattern VOLUME = Pattern.compile("<CurrentVolume>(\\d+)</CurrentVolume>");
+    private static final Pattern ROOM = Pattern.compile("<roomName>([^<]{1,40})</roomName>");
     private static final Pattern MODEL = Pattern.compile("<modelName>([^<]{1,40})</modelName>");
     private static final int NO_INPUT = 21; // 0 and 21: nothing plugged in
     private static final long SEARCH_AGAIN_MS = 60_000;
 
+    /** How often in a row the volume may differ before looking for a better match. */
+    private static final int MISSES = 3;
+
     private final Context context;
+    private Set<String> players = new LinkedHashSet<>(); // the ones a TV can be plugged into
     private long nextSearch;
+    private int misses;
+    private int lastVolume = -1;
 
     Sonos(Context context) { this.context = context; }
 
     @Override Sound read(Modes wanted) {
-        int code = current();
-        String bar = Style.prefs(context).getString("soundbar", null);
-        if (code == 0 || bar == null) return null;
-        // The model's name is saved with the address it belongs to, and asked for again until it's known.
+        String bar = find();
+        int code = bar == null ? 0 : input(bar);
+        if (!hasInput(code)) return null;
+        // The name is saved with the address it belongs to, and asked for again until it's known.
         String saved = Style.prefs(context).getString("model", ""), name = null;
-        if (saved.startsWith(bar + " ")) name = saved.substring(bar.length() + 1);
-        if (name == null) name = model(bar);
-        if (name != null) Style.prefs(context).edit().putString("model", bar + " " + name).apply();
+        if (saved.startsWith(bar + "|")) name = saved.substring(bar.length() + 1);
+        if (name == null) name = name(bar);
+        if (name != null) Style.prefs(context).edit().putString("model", bar + "|" + name).apply();
         return new Sound(name != null ? name : "Sonos", Format.decode(code), wanted.any() ? modes(bar, wanted) : Modes.NONE);
     }
 
-    /** The soundbar's input code, or 0 if there is none. */
-    private int current() {
-        String saved = Style.prefs(context).getString("soundbar", null);
-        int code = saved == null ? 0 : input(saved);
-        if (hasInput(code)) return code;
-        long now = System.nanoTime() / 1_000_000;
-        if (nextSearch != 0 && now < nextSearch) return 0;
-        nextSearch = now + SEARCH_AGAIN_MS;
-        for (String address : search()) {
-            code = input(address);
-            if (hasInput(code)) {
-                Style.prefs(context).edit().putString("soundbar", address).apply();
-                return code;
+    /**
+     * This TV's own player, or null if it isn't known yet. A home can have several with a
+     * TV, but over HDMI a TV and its player always have the same volume, so that tells them apart.
+     */
+    String find() {
+        String saved = saved();
+        int volume = tvVolume();
+        boolean settled = volume == lastVolume; // while it's changing, one can be behind the other
+        lastVolume = volume;
+        if (saved != null) {
+            if (volume <= 0) return saved; // muted, so there's nothing to compare
+            if (same(volume(saved), volume)) {
+                misses = 0;
+                return saved;
             }
+            if (settled) misses++;
+            if (misses < MISSES) return saved;
         }
-        return 0;
+        String found = match(volume, saved == null);
+        if (found == null) return saved; // nothing better
+        misses = 0;
+        if (!found.equals(saved)) save(found);
+        return found;
+    }
+
+    /** The only player that has a TV's sound and this volume, or null if there are none or several. */
+    private String match(int volume, boolean first) {
+        long now = System.nanoTime() / 1_000_000;
+        if (nextSearch == 0 || now >= nextSearch) {
+            nextSearch = now + SEARCH_AGAIN_MS;
+            Set<String> found = new LinkedHashSet<>();
+            for (String address : search()) if (input(address) > 0) found.add(address);
+            if (!found.isEmpty()) players = found;
+        }
+        String match = null;
+        for (String address : players) {
+            if (!hasInput(input(address))) continue;
+            // With only one in the home there's nothing to mix up.
+            if (first && players.size() == 1) return address;
+            if (volume <= 0 || !same(volume(address), volume)) continue;
+            if (match != null) return null; // the next volume change will tell
+            match = address;
+        }
+        return match;
+    }
+
+    private static boolean same(int a, int b) { return a >= 0 && Math.abs(a - b) <= 1; }
+
+    String saved() { return Style.prefs(context).getString("soundbar", null); }
+
+    void save(String address) { Style.prefs(context).edit().putString("soundbar", address).apply(); }
+
+    /** The TV's volume in percent; 0 if it's muted. */
+    int tvVolume() {
+        AudioManager audio = context.getSystemService(AudioManager.class);
+        if (audio.isStreamMute(AudioManager.STREAM_MUSIC)) return 0;
+        int max = Math.max(1, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+        return Math.round(audio.getStreamVolume(AudioManager.STREAM_MUSIC) * 100f / max);
+    }
+
+    /** One player's volume in percent, or -1 if it can't be read. */
+    int volume(String address) {
+        return ask(address, "/MediaRenderer/RenderingControl/Control", RENDERING, "GetVolume",
+                "<InstanceID>0</InstanceID><Channel>Master</Channel>", VOLUME);
     }
 
     private static boolean hasInput(int code) { return code != 0 && code != NO_INPUT; }
 
     /** Addresses of the Sonos players on the home network. */
-    static Set<String> search() {
+    Set<String> search() {
         Set<String> found = new LinkedHashSet<>();
         byte[] ask = ("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\n"
                 + "MX: 1\r\nST: urn:schemas-upnp-org:device:ZonePlayer:1\r\n\r\n").getBytes();
@@ -90,7 +148,7 @@ final class Sonos extends SoundSystem {
     }
 
     /** One player's HTAudioIn value, or 0 if it can't be read. */
-    static int input(String address) {
+    int input(String address) {
         return Math.max(0, ask(address, "/DeviceProperties/Control", DEVICE, "GetZoneInfo", "", INPUT));
     }
 
@@ -122,10 +180,12 @@ final class Sonos extends SoundSystem {
         }
     }
 
-    /** The model's name, or null if it doesn't answer. */
-    static String model(String address) {
-        Matcher m = MODEL.matcher(fetch(address, "/xml/device_description.xml", null, null));
-        return m.find() ? m.group(1) : null;
+    /** The model and room, such as "Sonos Amp (Bedroom)", or null if it doesn't answer. */
+    static String name(String address) {
+        String page = fetch(address, "/xml/device_description.xml", null, null);
+        Matcher model = MODEL.matcher(page), room = ROOM.matcher(page);
+        if (!model.find()) return null;
+        return room.find() ? model.group(1) + " (" + Html.fromHtml(room.group(1), 0) + ")" : model.group(1);
     }
 
     /** Gets a page from a player, or posts body to it if there is one. Empty if that fails. */

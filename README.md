@@ -31,6 +31,7 @@ Built for and tested on one setup: a **Hisense U7 (100U75QG) with Android 14** a
 - The size and position of the pill match that Hisense. Other TVs draw theirs differently, so it probably won't line up.
 - The volume number doesn't depend on Sonos, but the TV has to know the soundbar's volume.
 - The sound format, Night Sound and Speech Enhancement need a Sonos soundbar on the same network.
+- With more than one TV on Sonos, each TV finds its own by matching the volume. There's nothing to choose. If two have the same volume, it waits until one changes.
 
 ## Install
 
