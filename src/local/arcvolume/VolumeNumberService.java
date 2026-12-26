@@ -58,8 +58,9 @@ public class VolumeNumberService extends AccessibilityService {
     };
     private AudioManager audio;
     private WindowManager windows;
-    private PillView number;
-    private GlowView glow; // null when turned off
+    private PillHost host;
+    private PillView number; // the pill inside host, or null when closed
+    private int lastVolume = -1;
     private SoundSystem.Finder sounds;
     private Format format = Format.NONE;
     private Modes modes = Modes.NONE;
@@ -112,19 +113,25 @@ public class VolumeNumberService extends AccessibilityService {
             checkFormat();
         }
         updateLook();
-        number.set(style, volume, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC), muted);
+        int max = Math.max(1, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+        number.set(style, volume, max, muted);
+        host.react(muted ? 0 : volume / (float) max, !muted && volume >= lastVolume);
+        lastVolume = volume;
         shown = text;
-        if (glow != null) glow.flare();
         handler.removeCallbacks(hide);
         handler.postDelayed(hide, PILL_TIMEOUT_MS + (covers() ? COVER_MS : 0));
         if (opening) handler.postDelayed(poll, POLL_MS);
         Log.i(TAG, "show " + text);
     }
 
-    /** Whether the TV's own icon is being replaced rather than left visible. */
-    private boolean covers() { return Icon.load(this) != Icon.ORIGINAL; }
+    /** Whether the TV's own pill is being replaced rather than added to. */
+    private boolean covers() {
+        return Icon.load(this) != Icon.ORIGINAL || Theme.load(this) != Theme.CLASSIC
+                || PillHost.growEnabled(this);
+    }
 
     private void updateLook() {
+        number.setTheme(Theme.load(this));
         number.setLook(Icon.load(this), FormatStyle.load(this).apply(format, FormatStyle.labelsStereo(this)),
                 modes.and(Modes.allowed(this)));
     }
@@ -152,44 +159,29 @@ public class VolumeNumberService extends AccessibilityService {
         });
     }
 
-    /** Goes in its own window, under the number's, because it's bigger than the pill. */
-    private void addGlow() {
-        if (!GlowView.enabled(this)) return;
-        GlowView view = new GlowView(this, false);
-        WindowManager.LayoutParams p = overlay(PillView.WIDTH_DP + 2 * GlowView.PAD_DP,
-                PillView.HEIGHT_DP + 2 * GlowView.PAD_DP, PILL_RIGHT_DP - GlowView.PAD_DP);
-        p.windowAnimations = android.R.style.Animation_Toast;
-        p.setTitle("ArcVolumeGlow");
-        windows.addView(view, p);
-        glow = view;
-    }
-
-    private WindowManager.LayoutParams overlay(int width, int height, int right) {
-        WindowManager.LayoutParams p = new WindowManager.LayoutParams(dp(width), dp(height),
+    private void addNumber() {
+        final PillHost view = new PillHost(this, covers());
+        view.setEffects(GlowView.enabled(this), PillHost.growEnabled(this));
+        final WindowManager.LayoutParams p = new WindowManager.LayoutParams(
+                dp(PillHost.WIDTH_DP), dp(PillHost.HEIGHT_DP),
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT);
         p.gravity = Gravity.RIGHT | Gravity.CENTER_VERTICAL;
-        p.x = dp(right);
-        return p;
-    }
-
-    private void addNumber() {
-        addGlow();
-        final PillView view = new PillView(this, false);
-        final WindowManager.LayoutParams p =
-                overlay(PillView.WIDTH_DP, PillView.HEIGHT_DP, PILL_RIGHT_DP);
-        // A short fade, except when opening over the TV's icon: that has to be covered at once.
+        p.x = dp(PILL_RIGHT_DP - GlowView.PAD_DP);
+        // A short fade, except when opening over the TV's pill: that has to be covered at once.
         p.windowAnimations = covers() ? 0 : android.R.style.Animation_Toast;
         p.setTitle("ArcVolumeNumber");
         windows.addView(view, p);
-        number = view;
+        host = view;
+        number = view.pill;
         if (!covers()) return;
+        view.fadeGlowIn();
         handler.postDelayed(new Runnable() {
             @Override public void run() {
-                if (number != view) return;
+                if (host != view) return;
                 p.windowAnimations = android.R.style.Animation_Toast; // for closing
                 windows.updateViewLayout(view, p);
             }
@@ -200,10 +192,9 @@ public class VolumeNumberService extends AccessibilityService {
         handler.removeCallbacks(hide);
         handler.removeCallbacks(poll);
         if (number == null) return;
-        windows.removeView(number);
+        windows.removeView(host);
+        host = null;
         number = null;
-        if (glow != null) windows.removeView(glow);
-        glow = null;
     }
 
     private int dp(int value) {

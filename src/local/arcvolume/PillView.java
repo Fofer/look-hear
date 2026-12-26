@@ -2,26 +2,27 @@ package local.arcvolume;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.view.View;
 
 /**
- * Draws the volume over the TV's pill. The TV's own icon can't be changed, so any
- * other icon means drawing a whole matching pill on top; the settings preview does too.
+ * Draws the volume over the TV's pill. The TV's own pill can't be changed, so any
+ * other icon or theme means drawing a whole matching pill on top; the settings preview does too.
  */
 class PillView extends View {
     // Size of the ARC pill in TvSystemUI.
     static final int WIDTH_DP = 48;
     static final int HEIGHT_DP = 174;
 
-    static final int PILL = 0xFF303134;
-    private static final int BUTTON = 0xFF424347;
-    private static final int INK = 0xFFF8F9FA;
     // Translucent, because the fill can be drawn on top of the pill's own icons.
-    private static final int FILL = 0x59FFFFFF;
+    private static final int FILL = 0x59FFFFFF, LIGHT_FILL = 0xFFC3C8D1, TRACK = 0xFF55575C;
+    private static final int BLUE = 0xFF8FB4FF, DEEP_BLUE = 0xFF3D63D8;
+    private static final float EDGE = 3, METER_WIDTH = 6, METER_GAP = 9;
     // Positions inside the pill, in dp from its top.
     private static final float PLUS_Y = 25, NUMBER_Y = 87, ICON_Y = 149;
     // Where the number goes to leave even gaps around a sound format below it.
@@ -32,8 +33,9 @@ class PillView extends View {
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path capsule = new Path();
-    private final boolean preview;
     private final float dp;
+    private Theme theme = Theme.CLASSIC;
+    private final boolean whole; // draw everything, rather than only adding to the TV's pill
     private Style style = Style.NUMBER;
     private Icon icon = Icon.ORIGINAL;
     private Format format = Format.NONE;
@@ -41,6 +43,7 @@ class PillView extends View {
     // Where things are now, and where they belong. NaN means not showing.
     private float numberY = Float.NaN, formatShift = Float.NaN, modesY = Float.NaN;
     private float numberSpot, formatSpot, modesSpot;
+    private float meterTop = Float.NaN, meterBottom = Float.NaN, meterTopSpot, meterBottomSpot;
     private String text = "";
     private boolean muted;
     private float target, shown = -1;
@@ -52,7 +55,7 @@ class PillView extends View {
 
     private PillView(Context context, boolean preview, float slice) {
         super(context);
-        this.preview = preview;
+        whole = preview;
         this.slice = slice;
         dp = getResources().getDisplayMetrics().density;
         paint.setTextAlign(Paint.Align.CENTER);
@@ -64,6 +67,11 @@ class PillView extends View {
     static PillView formatSlice(Context c) { return new PillView(c, true, 103); }
     static PillView modeSlice(Context c) { return new PillView(c, true, MODES_Y); }
     static PillView iconSlice(Context c) { return new PillView(c, true, ICON_Y); }
+
+    void setTheme(Theme theme) {
+        this.theme = theme;
+        invalidate();
+    }
 
     void set(Style style, int volume, int max, boolean muted) {
         this.style = style;
@@ -88,33 +96,53 @@ class PillView extends View {
     }
 
     @Override protected void onDraw(Canvas canvas) {
+        canvas.save();
         int w = getWidth(), h = getHeight();
         if (slice >= 0) {
             canvas.translate(0, h / 2f - slice * dp);
             h = Math.round(HEIGHT_DP * dp);
         }
-        boolean whole = preview || icon != Icon.ORIGINAL;
-        if (whole) {
-            paint.setColor(PILL);
-            canvas.drawPath(capsule, paint);
-            paint.setColor(BUTTON);
-            canvas.drawCircle(w / 2f, PLUS_Y * dp, 18 * dp, paint);
-            if (icon != Icon.SONOS && icon != Icon.SONOS_TEXT && icon != Icon.NONE) {
-                canvas.drawCircle(w / 2f, ICON_Y * dp, 18 * dp, paint);
-            }
+        float left = target - shown;
+        if (Math.abs(left) * h > 0.5f) {
+            shown += left * 0.25f;
+            postInvalidateOnAnimation();
+        } else {
+            shown = target;
         }
-        if (style.fill) drawFill(canvas, w, h);
+        boolean circled = icon != Icon.SONOS && icon != Icon.SONOS_TEXT && icon != Icon.NONE;
         if (whole) {
-            paint.setColor(INK);
-            canvas.drawRect(w / 2f - 6 * dp, (PLUS_Y - 1) * dp, w / 2f + 6 * dp, (PLUS_Y + 1) * dp, paint);
-            canvas.drawRect(w / 2f - dp, (PLUS_Y - 6) * dp, w / 2f + dp, (PLUS_Y + 6) * dp, paint);
+            paint.setColor(theme.pill);
+            canvas.drawPath(capsule, paint);
+        }
+        if (theme == Theme.CLASSIC && whole) {
+            paint.setColor(theme.button);
+            canvas.drawCircle(w / 2f, PLUS_Y * dp, 18 * dp, paint);
+            if (circled) canvas.drawCircle(w / 2f, ICON_Y * dp, 18 * dp, paint);
+        }
+        if (theme == Theme.OUTLINE) drawEdge(canvas, w, h);
+        else if (style.fill && theme != Theme.METER) drawFill(canvas, w, h);
+        if (theme != Theme.CLASSIC && circled) {
+            paint.setColor(theme.button);
+            canvas.drawCircle(w / 2f, ICON_Y * dp, 18 * dp, paint);
+        }
+        if (whole) {
+            paint.setColor(theme.ink);
+            if (theme == Theme.CLASSIC) {
+                canvas.drawRect(w / 2f - 6 * dp, (PLUS_Y - 1) * dp, w / 2f + 6 * dp, (PLUS_Y + 1) * dp, paint);
+                canvas.drawRect(w / 2f - dp, (PLUS_Y - 6) * dp, w / 2f + dp, (PLUS_Y + 6) * dp, paint);
+            }
             drawIcon(canvas, w / 2f);
         }
         arrange();
         numberY = slide(numberY, numberSpot);
         formatShift = slide(formatShift, formatSpot);
         modesY = slide(modesY, modesSpot);
-        if (style.number) line(canvas, text, numberY, 16);
+        meterTop = slide(meterTop, meterTopSpot);
+        meterBottom = slide(meterBottom, meterBottomSpot);
+        boolean metered = theme == Theme.METER && style.fill;
+        boolean beside = metered && slice >= 0; // a thumbnail is too short to stack them
+        if (metered) drawMeter(canvas, beside ? w * 0.78f : w / 2f);
+        if (style.number) drawNumber(canvas, beside ? w * 0.4f : w / 2f);
         if (!format.text.isEmpty()) {
             canvas.save();
             canvas.translate(0, formatShift * dp);
@@ -122,12 +150,15 @@ class PillView extends View {
             canvas.restore();
         }
         if (modes.any()) drawModes(canvas, w / 2f);
+        canvas.restore();
     }
 
     /** Decides where the number, format and mode icons go, depending on which of them are showing. */
     private void arrange() {
         boolean formatted = !format.text.isEmpty();
-        if (slice >= 0 || (style.number && icon != Icon.NONE)) {
+        meterTopSpot = NUMBER_Y - 11; // for the thumbnail
+        meterBottomSpot = NUMBER_Y + 11;
+        if (slice >= 0 || (theme == Theme.CLASSIC && style.number && icon != Icon.NONE)) {
             // Placed by eye around the icon.
             numberSpot = formatted ? modes.any() ? NUMBER_WITH_BOTH_Y : RAISED_NUMBER_Y
                     : modes.any() ? NUMBER_WITH_MODES_Y : NUMBER_Y;
@@ -135,18 +166,27 @@ class PillView extends View {
             modesSpot = !modes.any() ? Float.NaN : formatted ? MODES_BELOW_FORMAT_Y : MODES_Y;
             return;
         }
-        // Otherwise share the free space, from the plus button down to the icon or the pill's end.
-        float top = PLUS_Y + 18;
+        // Otherwise share the free space, from the plus button, if any, down to the icon or the pill's end.
+        float top = theme == Theme.CLASSIC ? PLUS_Y + 18 : theme == Theme.METER ? 8 : 12;
         float bottom = icon == Icon.NONE ? 164 : icon == Icon.SONOS || icon == Icon.SONOS_TEXT ? 143 : ICON_Y - 18;
-        float number = style.number ? 12 : 0, mode = modes.any() ? MODE_SIZE : 0;
+        float number = style.number ? theme.numberSize * 0.72f : 0, mode = modes.any() ? MODE_SIZE : 0;
         float formatTop = formatTop(), tall = formatted ? formatBottom() - formatTop : 0;
-        int count = (style.number ? 1 : 0) + (formatted ? 1 : 0) + (modes.any() ? 1 : 0);
-        float gap = (bottom - top - number - tall - mode) / (count + 1);
+        boolean metered = theme == Theme.METER && style.fill;
+        int count = (style.number ? 1 : 0) + (formatted ? 1 : 0) + (modes.any() ? 1 : 0) + (metered ? 1 : 0);
+        float room = bottom - top - number - tall - mode;
+        // A meter takes up whatever the gaps don't need.
+        float gap = metered ? METER_GAP : room / (count + 1);
+        float meter = metered ? room - gap * (count + 1) : 0;
         float y = top + gap;
         numberSpot = formatSpot = modesSpot = Float.NaN;
         if (style.number) {
             numberSpot = y + number / 2;
             y += number + gap;
+        }
+        if (metered) {
+            meterTopSpot = y;
+            meterBottomSpot = y + meter;
+            y += meter + gap;
         }
         if (formatted) {
             formatSpot = y - formatTop;
@@ -180,18 +220,52 @@ class PillView extends View {
     }
 
     private void drawFill(Canvas canvas, int w, int h) {
+        float top = h * (1 - shown);
         canvas.save();
-        canvas.clipRect(0, h * (1 - shown), w, h);
-        paint.setColor(FILL);
-        canvas.drawPath(capsule, paint);
-        canvas.restore();
-        float gap = target - shown;
-        if (Math.abs(gap) * h > 0.5f) {
-            shown += gap * 0.25f;
-            postInvalidateOnAnimation();
-        } else {
-            shown = target;
+        canvas.clipRect(0, top, w, h);
+        paint.setColor(theme == Theme.LIGHT ? LIGHT_FILL : theme == Theme.COLOR ? 0xFFFFFFFF : FILL);
+        if (theme == Theme.COLOR) {
+            paint.setShader(new LinearGradient(0, top, 0, h, BLUE, DEEP_BLUE, Shader.TileMode.CLAMP));
         }
+        canvas.drawPath(capsule, paint);
+        paint.setShader(null);
+        canvas.restore();
+    }
+
+    /** A border that lights up to the volume's height. */
+    private void drawEdge(Canvas canvas, int w, int h) {
+        float in = EDGE * dp / 2, round = w / 2f - in;
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(EDGE * dp);
+        paint.setColor(TRACK);
+        canvas.drawRoundRect(in, in, w - in, h - in, round, round, paint);
+        if (style.fill) {
+            canvas.save();
+            canvas.clipRect(0, h * (1 - shown), w, h);
+            paint.setColor(0xFFFFFFFF);
+            canvas.drawRoundRect(in, in, w - in, h - in, round, round, paint);
+            canvas.restore();
+        }
+        paint.setStyle(Paint.Style.FILL);
+    }
+
+    private void drawMeter(Canvas canvas, float x) {
+        float half = METER_WIDTH / 2 * dp, top = meterTop * dp, bottom = meterBottom * dp;
+        paint.setColor(TRACK);
+        canvas.drawRoundRect(x - half, top, x + half, bottom, half, half, paint);
+        if (shown <= 0) return;
+        paint.setColor(theme.ink);
+        float full = Math.max(2 * half, (bottom - top) * shown); // never shorter than its round ends
+        canvas.drawRoundRect(x - half, bottom - full, x + half, bottom, half, half, paint);
+    }
+
+    /** The number, shrunk if it's too wide, like 100 or Mute. */
+    private void drawNumber(Canvas canvas, float x) {
+        float size = slice >= 0 ? 16 : theme.numberSize, room = (WIDTH_DP - 10) * dp;
+        paint.setTextSize(size * dp);
+        float wide = paint.measureText(text);
+        if (wide > room) size *= room / wide;
+        line(canvas, text, x, numberY, size);
     }
 
     private void drawIcon(Canvas canvas, float x) {
@@ -209,13 +283,13 @@ class PillView extends View {
                 float mid = ICON_Y * dp;
                 canvas.drawRoundRect(x - 14 * dp, mid - 3.5f * dp, x + 14 * dp, mid + 3.5f * dp,
                         3.5f * dp, 3.5f * dp, paint);
-                paint.setColor(BUTTON);
+                paint.setColor(theme.button);
                 for (int i = -3; i <= 3; i++) canvas.drawCircle(x + 3 * i * dp, mid, 0.55f * dp, paint);
                 break;
             case ORIGINAL: // only reached in the preview: a copy of the TV's own icon
                 float y = ICON_Y * dp;
                 canvas.drawRoundRect(x - 8 * dp, y - 10 * dp, x + 8 * dp, y + 10 * dp, 2 * dp, 2 * dp, paint);
-                paint.setColor(BUTTON);
+                paint.setColor(theme.button);
                 canvas.drawCircle(x, y - 5.3f * dp, 1.7f * dp, paint);
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(1.3f * dp);
@@ -249,13 +323,18 @@ class PillView extends View {
 
     /** Text centred on a height, both in dp. */
     private void line(Canvas canvas, String s, float y, float size) {
-        paint.setColor(INK);
+        line(canvas, s, getWidth() / 2f, y, size);
+    }
+
+    private void line(Canvas canvas, String s, float x, float y, float size) {
+        paint.setColor(theme.ink);
         paint.setTextSize(size * dp);
-        canvas.drawText(s, getWidth() / 2f, y * dp - (paint.ascent() + paint.descent()) / 2f, paint);
+        canvas.drawText(s, x, y * dp - (paint.ascent() + paint.descent()) / 2f, paint);
     }
 
     private void picture(Canvas canvas, int id, float x, float y, float size) {
-        Drawable d = getContext().getDrawable(id);
+        Drawable d = getContext().getDrawable(id).mutate();
+        d.setTint(theme.ink);
         int half = Math.round(size * dp / 2), cx = Math.round(x), cy = Math.round(y * dp);
         int tall = half * d.getIntrinsicHeight() / d.getIntrinsicWidth();
         d.setBounds(cx - half, cy - tall, cx + half, cy + tall);

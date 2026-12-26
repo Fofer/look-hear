@@ -56,7 +56,7 @@ class GlowView extends View {
         p.setMaskFilter(null);
         // Nothing behind the pill itself, less a hair so no gap shows at its edge.
         float hair = thumbnail ? 0 : 0.5f * dp;
-        if (thumbnail) p.setColor(PillView.PILL);
+        if (thumbnail) p.setColor(Theme.CLASSIC.pill);
         else p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
         canvas.drawRoundRect(pad + hair, pad + hair, w - pad - hair, h - pad - hair, round, round, p);
     }

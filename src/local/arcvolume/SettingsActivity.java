@@ -9,7 +9,6 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.accessibility.AccessibilityManager;
-import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.util.ArrayList;
@@ -19,6 +18,7 @@ import java.util.List;
 public class SettingsActivity extends Activity {
     private static final int TEXT = 0xFFE8EAED, DIM = 0xFF9AA0A6, DARK = 0xFF202124;
 
+    private Theme theme;
     private Style style;
     private Icon icon;
     private FormatStyle format;
@@ -31,7 +31,8 @@ public class SettingsActivity extends Activity {
     private final List<Row> rows = new ArrayList<>();
     private boolean glow;
     private PillView preview;
-    private GlowView previewGlow;
+    private PillHost host;
+    private boolean grow;
     private TextView status;
     private TextView system;
     private SoundSystem.Finder sounds;
@@ -52,7 +53,7 @@ public class SettingsActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setBackgroundColor(DARK);
         root.setGravity(Gravity.CENTER_VERTICAL);
-        root.setPadding(dp(60), 0, dp(60), 0);
+        root.setPadding(dp(48), 0, dp(48), 0);
 
         LinearLayout main = column();
         main.addView(label("ARC Volume Number", 24, TEXT));
@@ -62,41 +63,64 @@ public class SettingsActivity extends Activity {
         system = label("", 14, DIM);
         main.addView(system);
         LinearLayout columns = new LinearLayout(this);
-        LinearLayout left = column(), right = column();
-        columns.addView(left, new LinearLayout.LayoutParams(0, -2, 1));
-        LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(0, -2, 1);
-        gap.leftMargin = dp(24);
-        columns.addView(right, gap);
+        LinearLayout left = column(), middle = column(), right = column();
+        for (LinearLayout list : new LinearLayout[] {left, middle, right}) {
+            LinearLayout.LayoutParams third = new LinearLayout.LayoutParams(0, -2, 1);
+            if (list != left) third.leftMargin = dp(12);
+            columns.addView(list, third);
+        }
         main.addView(columns);
         root.addView(main, new LinearLayout.LayoutParams(0, -2, 1));
 
         View focus = null;
-        header(left, "Volume");
+        header(left, "Theme");
+        for (final Theme t : Theme.values()) {
+            PillView picture = PillView.volumeSlice(this);
+            picture.setTheme(t);
+            picture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
+            picture.set(Style.FILL_NUMBER, 50, 100, false);
+            View v = add(left, t.title, picture, new Row() {
+                @Override boolean chosen() { return theme == t; }
+                @Override void choose() { theme = t; }
+            });
+            if (t == theme) focus = v;
+        }
+        header(left, "When the volume changes");
+        add(left, "Glow", new GlowView(this, true), new Row() {
+            @Override boolean chosen() { return glow; }
+            @Override void choose() { glow = true; }
+            @Override void click() { glow = !glow; }
+        });
+        add(left, "Grow", PillHost.thumbnail(this), new Row() {
+            @Override boolean chosen() { return grow; }
+            @Override void choose() { grow = true; }
+            @Override void click() { grow = !grow; }
+        });
+        header(middle, "Volume");
         for (final Style s : Style.values()) {
             PillView picture = PillView.volumeSlice(this);
             picture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
             picture.set(s, 50, 100, false);
-            View v = add(left, s.title, picture, new Row() {
+            add(middle, s.title, picture, new Row() {
                 @Override boolean chosen() { return style == s; }
                 @Override void choose() { style = s; }
             });
-            if (s == style) focus = v;
         }
-        header(left, "Sound format");
+        header(right, "Sound format");
         for (final FormatStyle f : FormatStyle.values()) {
             PillView picture = PillView.formatSlice(this);
             picture.setLook(Icon.NONE, f.apply(sample, true), Modes.NONE);
-            add(left, f.title, picture, new Row() {
+            add(right, f.title, picture, new Row() {
                 @Override boolean chosen() { return format == f; }
                 @Override void choose() { format = f; }
             });
         }
-        header(left, "Show an icon when it's on");
+        header(right, "Show an icon when it's on");
         for (final boolean night : new boolean[] {true, false}) {
             final Modes only = new Modes(night, !night);
             PillView picture = PillView.modeSlice(this);
             picture.setLook(Icon.NONE, Format.NONE, only);
-            add(left, night ? "Night Sound" : "Speech Enhancement", picture, new Row() {
+            add(right, night ? "Night Sound" : "Speech Enhancement", picture, new Row() {
                 @Override boolean chosen() { return allowed.and(only).any(); }
                 @Override void choose() {
                     allowed = new Modes(allowed.night || night, allowed.speech || !night);
@@ -107,18 +131,18 @@ public class SettingsActivity extends Activity {
                 }
             });
         }
-        header(right, "Icon when the soundbar is playing");
+        header(middle, "Icon");
         for (final Icon i : Icon.values()) {
             PillView picture = PillView.iconSlice(this);
             picture.setLook(i, Format.NONE, Modes.NONE);
-            add(right, i.title, picture, new Row() {
+            add(middle, i.title, picture, new Row() {
                 @Override boolean chosen() { return icon == i; }
                 @Override void choose() { icon = i; }
             });
         }
 
-        header(right, "When it's plain stereo or mono");
-        for (final boolean on : new boolean[] {false, true}) {
+        header(right, "Plain stereo or mono");
+        for (final boolean on : new boolean[] {true, false}) {
             PillView picture = PillView.formatSlice(this);
             picture.setLook(Icon.NONE, on ? Format.STEREO : Format.NONE, Modes.NONE);
             add(right, on ? "Label it" : "No label", picture, new Row() {
@@ -127,24 +151,13 @@ public class SettingsActivity extends Activity {
             });
         }
 
-        header(right, "Effect when the volume changes");
-        add(right, "Glow", new GlowView(this, true), new Row() {
-            @Override boolean chosen() { return glow; }
-            @Override void choose() { glow = true; }
-            @Override void click() { glow = !glow; }
-        });
-
-        preview = new PillView(this, true);
-        previewGlow = new GlowView(this, false);
-        FrameLayout both = new FrameLayout(this);
-        both.addView(previewGlow);
-        both.addView(preview, new FrameLayout.LayoutParams(
-                dp(PillView.WIDTH_DP), dp(PillView.HEIGHT_DP), Gravity.CENTER));
+        host = new PillHost(this, true);
+        preview = host.pill;
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
-                dp(PillView.WIDTH_DP + 2 * GlowView.PAD_DP), dp(PillView.HEIGHT_DP + 2 * GlowView.PAD_DP));
-        p.setMargins(dp(50 - GlowView.PAD_DP), 0, dp(20 - GlowView.PAD_DP), 0);
+                dp(PillHost.WIDTH_DP), dp(PillHost.HEIGHT_DP));
+        p.setMargins(dp(34 - GlowView.PAD_DP), 0, dp(12 - GlowView.PAD_DP), 0);
         root.setClipToPadding(false);
-        root.addView(both, p);
+        root.addView(host, p);
         setContentView(root);
         mark();
         show();
@@ -185,12 +198,14 @@ public class SettingsActivity extends Activity {
     }
 
     private void load() {
+        theme = Theme.load(this);
         style = Style.load(this);
         icon = Icon.load(this);
         format = FormatStyle.load(this);
         stereo = FormatStyle.labelsStereo(this);
         allowed = Modes.allowed(this);
         glow = GlowView.enabled(this);
+        grow = PillHost.growEnabled(this);
     }
 
     private LinearLayout column() {
@@ -200,7 +215,7 @@ public class SettingsActivity extends Activity {
     }
 
     private void header(LinearLayout list, String text) {
-        TextView v = label(text, 14, DIM);
+        TextView v = label(text, 13, DIM);
         v.setPadding(0, dp(10), 0, dp(3));
         list.addView(v);
     }
@@ -208,7 +223,7 @@ public class SettingsActivity extends Activity {
     private View add(LinearLayout list, String text, View picture, final Row choice) {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(12), dp(2), dp(16), dp(2));
+        row.setPadding(dp(8), dp(2), dp(10), dp(2));
         row.setFocusable(true);
         row.setClickable(true);
         GradientDrawable lit = new GradientDrawable();
@@ -220,16 +235,20 @@ public class SettingsActivity extends Activity {
         row.setDefaultFocusHighlightEnabled(false);
 
         GradientDrawable corners = new GradientDrawable();
-        corners.setColor(PillView.PILL);
+        corners.setColor(Theme.CLASSIC.pill);
         corners.setCornerRadius(dp(6));
         picture.setBackground(corners);
         picture.setClipToOutline(true);
+        GradientDrawable rim = new GradientDrawable(); // so dark themes stand out from the background
+        rim.setStroke(dp(1), Theme.CLASSIC.button);
+        rim.setCornerRadius(dp(6));
+        picture.setForeground(rim);
         row.addView(picture, new LinearLayout.LayoutParams(dp(PillView.WIDTH_DP), dp(32)));
 
-        final TextView title = label(text, 16, TEXT);
-        title.setPadding(dp(14), 0, 0, 0);
+        final TextView title = label(text, 14, TEXT);
+        title.setPadding(dp(10), 0, 0, 0);
         row.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        final TextView mark = label("\u2713", 17, TEXT);
+        final TextView mark = label("\u2713", 15, TEXT);
         row.addView(mark);
         choice.mark = mark;
         rows.add(choice);
@@ -250,12 +269,14 @@ public class SettingsActivity extends Activity {
         row.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 choice.click();
+                theme.save(SettingsActivity.this);
                 style.save(SettingsActivity.this);
                 icon.save(SettingsActivity.this);
                 format.save(SettingsActivity.this);
                 FormatStyle.saveLabelsStereo(SettingsActivity.this, stereo);
                 allowed.saveAllowed(SettingsActivity.this);
                 GlowView.saveEnabled(SettingsActivity.this, glow);
+                PillHost.saveGrowEnabled(SettingsActivity.this, grow);
                 mark();
                 show();
             }
@@ -271,12 +292,14 @@ public class SettingsActivity extends Activity {
     private void show() {
         if (preview == null) return;
         AudioManager audio = getSystemService(AudioManager.class);
-        previewGlow.setVisibility(glow ? View.VISIBLE : View.INVISIBLE);
-        previewGlow.flare();
+        preview.setTheme(theme);
         preview.setLook(icon, format.apply(previewStereo ? Format.STEREO : sample, stereo),
                 allowed.and(new Modes(live.night || previewModes.night, live.speech || previewModes.speech)));
-        preview.set(style, audio.getStreamVolume(AudioManager.STREAM_MUSIC),
-                audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC), false);
+        int volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
+        int max = Math.max(1, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+        preview.set(style, volume, max, false);
+        host.setEffects(glow, grow);
+        host.react(volume / (float) max, true);
     }
 
     private TextView label(String text, int sp, int color) {

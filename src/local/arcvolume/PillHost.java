@@ -1,0 +1,105 @@
+package local.arcvolume;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.view.Gravity;
+import android.view.View;
+import android.view.animation.DecelerateInterpolator;
+import android.widget.FrameLayout;
+
+/** The pill with its optional effects, and room around it for them. */
+class PillHost extends FrameLayout {
+    /** The side room is also the pill's distance from the screen edge. */
+    static final int WIDTH_DP = PillView.WIDTH_DP + 2 * GlowView.PAD_DP;
+    static final int HEIGHT_DP = PillView.HEIGHT_DP + 2 * 44;
+
+    // A hair bigger than the TV's pill, so its edge can't show around a pill that covers it.
+    private static final float COVER = 1.015f;
+    // Sizes for the grow effect. Never below COVER, which would show the TV's pill behind.
+    private static final float QUIET = 1.03f, LOUD = 1.10f, BOUNCE = 0.05f;
+
+    final PillView pill;
+    private final FrameLayout moving;
+    private final GlowView glow;
+    private final float still; // size when not growing
+    private boolean grows;
+
+    /** whole draws a complete pill, rather than only adding to the TV's. */
+    PillHost(Context context, boolean whole) {
+        super(context);
+        still = whole ? COVER : 1;
+        float dp = getResources().getDisplayMetrics().density;
+        moving = new FrameLayout(context);
+        moving.setClipChildren(false);
+        setClipChildren(false);
+        glow = new GlowView(context, false);
+        pill = new PillView(context, whole);
+        moving.addView(glow, new LayoutParams(Math.round(WIDTH_DP * dp),
+                Math.round((PillView.HEIGHT_DP + 2 * GlowView.PAD_DP) * dp), Gravity.CENTER));
+        moving.addView(pill, new LayoutParams(Math.round(PillView.WIDTH_DP * dp),
+                Math.round(PillView.HEIGHT_DP * dp), Gravity.CENTER));
+        moving.setScaleX(still);
+        moving.setScaleY(still);
+        addView(moving);
+    }
+
+    static boolean growEnabled(Context c) { return Style.prefs(c).getBoolean("grow", false); }
+
+    static void saveGrowEnabled(Context c, boolean on) {
+        Style.prefs(c).edit().putBoolean("grow", on).apply();
+    }
+
+    void setEffects(boolean glows, boolean grows) {
+        this.grows = grows;
+        glow.setVisibility(glows ? VISIBLE : INVISIBLE);
+        if (!grows) {
+            moving.animate().cancel();
+            moving.setScaleX(still);
+            moving.setScaleY(still);
+        }
+    }
+
+    /** Fades the light in, for when the pill itself has to appear at once. */
+    void fadeGlowIn() {
+        glow.setAlpha(0);
+        glow.animate().alpha(1).setDuration(200);
+    }
+
+    /** Plays the effects for a volume from 0 to 1. */
+    void react(float volume, boolean louder) {
+        glow.flare();
+        if (!grows) return;
+        final float rest = QUIET + (LOUD - QUIET) * volume;
+        float peak = louder ? rest + BOUNCE : Math.max(COVER, rest - BOUNCE);
+        moving.animate().scaleX(peak).scaleY(peak).setDuration(110)
+                .setInterpolator(new DecelerateInterpolator())
+                .withEndAction(new Runnable() {
+                    @Override public void run() {
+                        moving.animate().scaleX(rest).scaleY(rest).setDuration(260);
+                    }
+                });
+    }
+
+    /** A picture of the grow effect for the settings list. */
+    static View thumbnail(Context context) {
+        final float dp = context.getResources().getDisplayMetrics().density;
+        return new View(context) {
+            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+            @Override protected void onDraw(Canvas canvas) {
+                float x = getWidth() / 2f, y = getHeight() / 2f;
+                paint.setColor(Theme.CLASSIC.ink);
+                canvas.drawRoundRect(x - 10 * dp, y - 5 * dp, x + 10 * dp, y + 5 * dp, 5 * dp, 5 * dp, paint);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(1.2f * dp);
+                for (int i = 1; i <= 2; i++) {
+                    paint.setAlpha(i == 1 ? 150 : 70);
+                    float g = 3.2f * i * dp, r = 5 * dp + g;
+                    canvas.drawRoundRect(x - 10 * dp - g, y - r, x + 10 * dp + g, y + r, r, r, paint);
+                }
+                paint.setStyle(Paint.Style.FILL);
+            }
+        };
+    }
+}

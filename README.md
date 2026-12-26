@@ -13,7 +13,8 @@ Some TVs show a volume number for their own speakers but not for a soundbar on H
 - Shows an icon when Night Sound or Speech Enhancement is on.
 - Spaces everything to suit what you've chosen to show.
 - Lets you choose the icon at the bottom of the pill.
-- Adds an optional glow when the volume changes.
+- Has five themes: Classic, Color, Meter, Outline and Light.
+- Can glow or grow when the volume changes.
 
 ![The settings screen](docs/settings.png)
 
