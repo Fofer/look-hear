@@ -22,9 +22,11 @@ class PillHost extends FrameLayout {
     private static final float COVER = 1.015f;
     // Sizes for the grow effect. Never below COVER, which would show the TV's pill behind.
     private static final float QUIET = 1.03f, LOUD = 1.10f, BOUNCE = 0.05f;
+    // The shrink effect starts from a bigger pill, for the same reason.
+    private static final float ROOMY = 1.12f;
     // The raise effect. The pill grows more than it moves up, or the TV's own would show below it.
     private static final float RAISED = 0.07f, RAISED_UP_DP = 3;
-    private static final float PRESSED = 0.08f;
+    private static final float PRESSED = 0.035f;
     private static final long RAISED_MS = 1300, PRESSED_MS = 350; // after the last change
 
     final PillView pill;
@@ -36,9 +38,8 @@ class PillHost extends FrameLayout {
     /** The real pill's window, with room for the larger size. */
     static final int WINDOW_WIDTH_DP = Math.round(WIDTH_DP * LARGER), WINDOW_HEIGHT_DP = Math.round(HEIGHT_DP * LARGER);
 
-    private boolean grows;
-    private boolean raises;
-    private boolean presses;
+    private Resize resize = Resize.NONE;
+    private Move move = Move.NONE;
     private float height, goal; // see setHeight()
     private ValueAnimator moves;
     private final Runnable settle = new Runnable() {
@@ -70,24 +71,6 @@ class PillHost extends FrameLayout {
         addView(moving);
     }
 
-    static boolean growEnabled(Context c) { return Style.prefs(c).getBoolean("grow", false); }
-
-    static void saveGrowEnabled(Context c, boolean on) {
-        Style.prefs(c).edit().putBoolean("grow", on).apply();
-    }
-
-    static boolean raiseEnabled(Context c) { return Style.prefs(c).getBoolean("raise", false); }
-
-    static void saveRaiseEnabled(Context c, boolean on) {
-        Style.prefs(c).edit().putBoolean("raise", on).apply();
-    }
-
-    static boolean pressEnabled(Context c) { return Style.prefs(c).getBoolean("press", false); }
-
-    static void savePressEnabled(Context c, boolean on) {
-        Style.prefs(c).edit().putBoolean("press", on).apply();
-    }
-
     static boolean larger(Context c) { return Style.prefs(c).getBoolean("larger", false); }
 
     static void saveLarger(Context c, boolean on) {
@@ -97,23 +80,24 @@ class PillHost extends FrameLayout {
     /** Comes before setEffects(), which applies it. */
     void setLarger(boolean on) { size = on ? LARGER : 1; }
 
-    void setEffects(boolean glows, Tint light, boolean raises, boolean presses, boolean grows, boolean numberGrows) {
-        if (raises != this.raises || presses != this.presses) {
+    void setEffects(boolean glows, Tint light, Move move, Resize resize, boolean numberGrows) {
+        if (move != this.move) {
             removeCallbacks(settle);
             if (moves != null) moves.cancel();
-            this.raises = raises;
-            this.presses = presses;
+            this.move = move;
             goal = 0;
             setHeight(0);
         }
         pill.setNumberGrows(numberGrows);
         glow.setTint(light);
-        this.grows = grows;
+        boolean changed = resize != this.resize;
+        this.resize = resize;
         glow.setVisibility(glows ? VISIBLE : INVISIBLE);
-        if (!grows) {
+        if (resize == Resize.NONE || changed) {
+            float still = (resize == Resize.SHRINK ? ROOMY : COVER) * size;
             moving.animate().cancel();
-            moving.setScaleX(COVER * size);
-            moving.setScaleY(COVER * size);
+            moving.setScaleX(still);
+            moving.setScaleY(still);
         }
     }
 
@@ -126,10 +110,11 @@ class PillHost extends FrameLayout {
     /** Plays the effects for a volume from 0 to 1. */
     void react(float volume, boolean louder) {
         glow.flare();
-        if (raises || presses) move();
-        if (!grows) return;
-        final float rest = (QUIET + (LOUD - QUIET) * volume) * size;
-        float peak = louder ? rest + BOUNCE * size : Math.max(COVER * size, rest - BOUNCE * size);
+        if (move != Move.NONE) move();
+        if (resize == Resize.NONE) return;
+        boolean shrinks = resize == Resize.SHRINK;
+        final float rest = (shrinks ? ROOMY : QUIET + (LOUD - QUIET) * volume) * size;
+        float peak = shrinks ? COVER * size : louder ? rest + BOUNCE * size : Math.max(COVER * size, rest - BOUNCE * size);
         moving.animate().scaleX(peak).scaleY(peak).setDuration(110)
                 .setInterpolator(new DecelerateInterpolator())
                 .withEndAction(new Runnable() {
@@ -142,8 +127,8 @@ class PillHost extends FrameLayout {
     /** Lifts or presses the pill, and puts it back once the volume has been left alone. */
     private void move() {
         removeCallbacks(settle);
-        postDelayed(settle, raises ? RAISED_MS : PRESSED_MS);
-        float to = raises ? 1 : -1;
+        postDelayed(settle, move == Move.RAISE ? RAISED_MS : PRESSED_MS);
+        float to = move == Move.RAISE ? 1 : -1;
         if (goal != to) moveTo(to);
     }
 
@@ -151,7 +136,7 @@ class PillHost extends FrameLayout {
         goal = to;
         if (moves != null) moves.cancel();
         moves = ValueAnimator.ofFloat(height, to);
-        if (presses) { // down fast, then it springs back
+        if (move == Move.PRESS) { // down fast, then it springs back
             moves.setDuration(to < 0 ? 110 : 320);
             moves.setInterpolator(to < 0 ? new DecelerateInterpolator() : new OvershootInterpolator(2));
         } else {
@@ -168,7 +153,7 @@ class PillHost extends FrameLayout {
     void setHeight(float height) {
         this.height = height;
         float up = Math.max(0, height);
-        dropLight.setHeight(presses ? 0 : up); // not while springing back from a press
+        dropLight.setHeight(move == Move.PRESS ? 0 : up); // not while springing back from a press
         back.setDepth(-height);
         front.setDepth(-height);
         scale(glow, 1 + RAISED * up, up);
@@ -242,25 +227,30 @@ class PillHost extends FrameLayout {
         };
     }
 
-    /** A picture of the growing pill for the settings list. */
-    static View thumbnail(Context context) {
-        final float dp = context.getResources().getDisplayMetrics().density;
-        return new View(context) {
-            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** A picture of the growing or shrinking pill for the settings list. */
+    static class SizeThumbnail extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private boolean shrinks;
 
-            @Override protected void onDraw(Canvas canvas) {
-                float x = getWidth() / 2f, y = getHeight() / 2f;
-                paint.setColor(Theme.FILL.ink);
-                canvas.drawRoundRect(x - 10 * dp, y - 5 * dp, x + 10 * dp, y + 5 * dp, 5 * dp, 5 * dp, paint);
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(1.2f * dp);
-                for (int i = 1; i <= 2; i++) {
-                    paint.setAlpha(i == 1 ? 150 : 70);
-                    float g = 3.2f * i * dp, r = 5 * dp + g;
-                    canvas.drawRoundRect(x - 10 * dp - g, y - r, x + 10 * dp + g, y + r, r, r, paint);
-                }
-                paint.setStyle(Paint.Style.FILL);
+        SizeThumbnail(Context context) { super(context); }
+
+        void setShrinks(boolean shrinks) {
+            this.shrinks = shrinks;
+            invalidate();
+        }
+
+        /** Rings that fade in the direction it's heading. */
+        @Override protected void onDraw(Canvas canvas) {
+            float dp = getResources().getDisplayMetrics().density;
+            float x = getWidth() / 2f, y = getHeight() / 2f;
+            paint.setColor(Theme.FILL.ink);
+            paint.setStrokeWidth(1.2f * dp);
+            for (int i = 0; i <= 2; i++) {
+                paint.setStyle(i == 0 ? Paint.Style.FILL : Paint.Style.STROKE);
+                paint.setAlpha(new int[] {255, 150, 70}[shrinks ? 2 - i : i]);
+                float g = 3.2f * i * dp, r = 5 * dp + g;
+                canvas.drawRoundRect(x - 10 * dp - g, y - r, x + 10 * dp + g, y + r, r, r, paint);
             }
-        };
+        }
     }
 }

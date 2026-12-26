@@ -8,6 +8,7 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -43,9 +44,12 @@ public class SettingsActivity extends Activity {
     private final Runnable hidePreview = new Runnable() {
         @Override public void run() { host.setVisibility(View.INVISIBLE); }
     };
-    private boolean raise; // or press, but not both
-    private boolean press;
-    private boolean grow;
+    private Move move;
+    private View raisePicture, pressPicture;
+    private Tint.Dots moveDots;
+    private Resize resize;
+    private PillHost.SizeThumbnail sizePicture;
+    private Tint.Dots sizeDots;
     private boolean growNumber;
     private MuteStyle muteStyle;
     private MuteStyle.Crossed crossed;
@@ -161,27 +165,23 @@ public class SettingsActivity extends Activity {
             }
         });
         glowDots = addDots(glowRow, Tint.glows());
-        add(middle, "Raise the pill", new DropLightView(this, true), new Row() {
-            @Override boolean chosen() { return raise; }
-            @Override void choose() { raise = true; press = false; }
-            @Override void click() {
-                raise = !raise;
-                if (raise) press = false;
-            }
-        });
-        add(middle, "Press the pill", new WellView(this, WellView.Part.THUMBNAIL), new Row() {
-            @Override boolean chosen() { return press; }
-            @Override void choose() { press = true; raise = false; }
-            @Override void click() {
-                press = !press;
-                if (press) raise = false;
-            }
-        });
-        add(middle, "Grow the pill", PillHost.thumbnail(this), new Row() {
-            @Override boolean chosen() { return grow; }
-            @Override void choose() { grow = true; }
-            @Override void click() { grow = !grow; }
-        });
+        // OK goes through these two like the colors, then turns it off.
+        raisePicture = new DropLightView(this, true);
+        pressPicture = new WellView(this, WellView.Part.THUMBNAIL);
+        FrameLayout movePicture = new FrameLayout(this);
+        movePicture.addView(raisePicture);
+        movePicture.addView(pressPicture);
+        moveDots = addDots(add(middle, "Raise / press the pill", movePicture, new Row() {
+            @Override boolean chosen() { return move != Move.NONE; }
+            @Override void choose() { if (move == Move.NONE) move = Move.RAISE; }
+            @Override void click() { move = move.next(); }
+        }), new Move[] {Move.RAISE, Move.PRESS});
+        sizePicture = new PillHost.SizeThumbnail(this);
+        sizeDots = addDots(add(middle, "Grow / shrink the pill", sizePicture, new Row() {
+            @Override boolean chosen() { return resize != Resize.NONE; }
+            @Override void choose() { if (resize == Resize.NONE) resize = Resize.GROW; }
+            @Override void click() { resize = resize.next(); }
+        }), new Resize[] {Resize.GROW, Resize.SHRINK});
         add(middle, "Grow the number", PillHost.numberThumbnail(this), new Row() {
             @Override boolean chosen() { return growNumber; }
             @Override void choose() { growNumber = true; }
@@ -344,9 +344,8 @@ public class SettingsActivity extends Activity {
         allowed = Modes.allowed(this);
         glow = GlowView.enabled(this);
         glowTint = Tint.loadGlow(this);
-        raise = PillHost.raiseEnabled(this);
-        press = PillHost.pressEnabled(this);
-        grow = PillHost.growEnabled(this);
+        move = Move.load(this);
+        resize = Resize.load(this);
         growNumber = PillView.numberGrows(this);
         muteStyle = MuteStyle.load(this);
         crossed = MuteStyle.Crossed.load(this);
@@ -432,9 +431,8 @@ public class SettingsActivity extends Activity {
                 allowed.saveAllowed(SettingsActivity.this);
                 GlowView.saveEnabled(SettingsActivity.this, glow);
                 glowTint.saveGlow(SettingsActivity.this);
-                PillHost.saveRaiseEnabled(SettingsActivity.this, raise);
-                PillHost.savePressEnabled(SettingsActivity.this, press);
-                PillHost.saveGrowEnabled(SettingsActivity.this, grow);
+                move.save(SettingsActivity.this);
+                resize.save(SettingsActivity.this);
                 PillView.saveNumberGrows(SettingsActivity.this, growNumber);
                 muteStyle.save(SettingsActivity.this);
                 crossed.save(SettingsActivity.this);
@@ -503,6 +501,10 @@ public class SettingsActivity extends Activity {
         crossedDots.setVisibility(muteStyle == MuteStyle.CROSSED ? View.VISIBLE : View.INVISIBLE);
         warningDots.choose(warning);
         warningDots.setVisibility(warns ? View.VISIBLE : View.INVISIBLE);
+        moveDots.choose(move);
+        moveDots.setVisibility(move != Move.NONE ? View.VISIBLE : View.INVISIBLE);
+        sizeDots.choose(resize);
+        sizeDots.setVisibility(resize != Resize.NONE ? View.VISIBLE : View.INVISIBLE);
         glowDots.choose(glowTint);
         glowDots.setVisibility(glow ? View.VISIBLE : View.INVISIBLE);
     }
@@ -516,6 +518,9 @@ public class SettingsActivity extends Activity {
         glowPicture.setTint(glowTint);
         warningPicture.setWarnAt(warning.volume);
         warningPicture.set(Style.FILL_NUMBER, warning.volume, 100, false);
+        raisePicture.setVisibility(move == Move.PRESS ? View.INVISIBLE : View.VISIBLE);
+        pressPicture.setVisibility(move == Move.PRESS ? View.VISIBLE : View.INVISIBLE);
+        sizePicture.setShrinks(resize == Resize.SHRINK);
         shownStyle = style;
         draw(host);
         if (VolumeNumberService.host != null) draw(VolumeNumberService.host);
@@ -529,7 +534,7 @@ public class SettingsActivity extends Activity {
         to.pill.setLook(icon, format.apply(previewStereo ? Format.STEREO : sample, stereo),
                 allowed.and(new Modes(live.night || previewModes.night, live.speech || previewModes.speech)));
         to.pill.setMuteStyle(muteStyle, crossed, muteTint);
-        to.setEffects(glow, glowTint, raise, press, grow, growNumber);
+        to.setEffects(glow, glowTint, move, resize, growNumber);
         to.react(setVolume(to), true);
     }
 

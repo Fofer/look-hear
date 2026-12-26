@@ -9,7 +9,7 @@ enum Icon {
     SOUNDBAR("Soundbar"),
     SONOS("Sonos logo"),
     SONOS_TEXT("Sonos in plain text"),
-    NONE("No icon");
+    NONE("Hide");
 
     final String title;
 

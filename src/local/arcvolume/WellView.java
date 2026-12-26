@@ -18,7 +18,7 @@ class WellView extends View {
     /** BACK goes behind the pill and FRONT over it. THUMBNAIL is a small picture of it all. */
     enum Part { BACK, FRONT, THUMBNAIL }
 
-    private static final int WALL = 0xFF08090A, SHADE = 0xE6000000, LIP = 0xCCDCE8FF;
+    private static final int WALL = 0xFF121315, SHADE = 0x99000000, LIP = 0x66F3EFE8;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float dp;
@@ -56,9 +56,9 @@ class WellView extends View {
         if (part == Part.BACK || w <= 0 || h <= 0) return;
         edges = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(edges);
-        float size = part == Part.THUMBNAIL ? 0.45f : 1;
-        drawEdge(canvas, SHADE, 5 * size, 8 * size, 9 * size);
-        drawEdge(canvas, LIP, -1.2f * size, -1.6f * size, 1.5f * size);
+        float size = part == Part.THUMBNAIL ? 0.7f : 1;
+        drawEdge(canvas, SHADE, 2 * size, 3.5f * size, 5 * size);
+        drawEdge(canvas, LIP, -0.7f * size, -size, size);
         Paint inside = new Paint(Paint.ANTI_ALIAS_FLAG);
         inside.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
         Bitmap mask = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
