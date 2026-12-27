@@ -22,7 +22,7 @@ class PourView extends View {
     PourView(Context context) {
         super(context);
         dp = getResources().getDisplayMetrics().density;
-        grains = new Grains(dp);
+        grains = new Grains(dp, true);
         plume = new SmokeScene.Plume(dp);
     }
 

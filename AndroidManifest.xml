@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Network access is used only to ask the soundbar, on the home network, for its sound format and settings. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.arcvolume"
-    android:versionCode="56" android:versionName="2.34">
+    android:versionCode="57" android:versionName="2.35">
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.INTERNET" />

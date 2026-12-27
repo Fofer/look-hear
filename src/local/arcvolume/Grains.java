@@ -8,12 +8,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-/** A falling stream of sand or water. No two are quite the same. */
+/** A falling stream of sand or water, that can splash on the floor. No two are quite the same. */
 final class Grains {
     private static final float GRAVITY = 700, START = 50; // dp per second
+    private static final float REACH = 58; // how far a splash gets to either side, in dp. The window ends just after.
 
     private static final class Grain {
         float x, y, across, down, size;
+        float rests; // seconds left of lying on the floor, or 0 if it's in the air
+        boolean again; // it has already hit the floor once
         int color;
     }
 
@@ -21,6 +24,7 @@ final class Grains {
     private static final class Gush {
         long start, end;
         float beat, wander, wide; // how it wobbles
+        boolean landed;
     }
 
     private final List<Grain> grains = new ArrayList<>(); // or drops of a splash
@@ -29,14 +33,17 @@ final class Grains {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path shape = new Path();
     private final float dp;
+    private final boolean floor;
+    private float pool, spread, clock; // the puddle's depth from 0 to 1, how far it has run in dp, and seconds for its ripples
     private long last, until;
     private float due;
     private boolean water, melting;
     private int[] stream = Pour.WATER.stream();
     private int[] colors = {0};
 
-    Grains(float dp) {
+    Grains(float dp, boolean floor) {
         this.dp = dp;
+        this.floor = floor;
         paint.setStrokeCap(Paint.Cap.ROUND);
     }
 
@@ -69,11 +76,12 @@ final class Grains {
         until = 0;
         grains.clear();
         gushes.clear();
+        pool = spread = 0;
     }
 
     boolean flowing() { return SystemClock.uptimeMillis() < until; }
 
-    boolean running() { return flowing() || !grains.isEmpty() || !gushes.isEmpty(); }
+    boolean running() { return flowing() || !grains.isEmpty() || !gushes.isEmpty() || pool > 0; }
 
     /** Moves the stream along and draws it, from one height down to another. */
     void draw(Canvas canvas, float x, float from, float to, float halfWidth) {
@@ -82,25 +90,124 @@ final class Grains {
         last = now;
         if (water) {
             for (int i = gushes.size() - 1; i >= 0; i--) {
-                if (!drawGush(canvas, gushes.get(i), now, x, from, to, halfWidth)) gushes.remove(i);
+                if (!drawGush(canvas, gushes.get(i), now, time, x, from, to, halfWidth)) gushes.remove(i);
             }
         } else {
             addSand(time, x, from, halfWidth);
         }
+        if (pool > 0) drawPool(canvas, time, x, to);
         for (int i = grains.size() - 1; i >= 0; i--) {
             Grain g = grains.get(i);
+            if (g.rests > 0) { // sand lying in a heap, which slumps as it goes
+                g.rests -= time;
+                g.x += (g.x - x) * 0.7f * time;
+                g.y = Math.min(to, g.y + 3.5f * dp * time);
+                if (g.rests <= 0) {
+                    grains.remove(i);
+                    continue;
+                }
+                paint.setColor(faded(g.color, Math.min(1, g.rests * 2.5f)));
+                canvas.drawCircle(g.x, g.y, g.size, paint);
+                continue;
+            }
             g.down += GRAVITY * dp * time;
             g.y += g.down * time;
             g.x += g.across * time;
             if (g.y > to && g.down > 0) {
-                grains.remove(i);
+                if (!floor || !lands(g, x, to)) grains.remove(i);
                 continue;
             }
-            paint.setColor(g.color);
+            paint.setColor(floor ? faded(g.color, (REACH - Math.abs(g.x - x) / dp) / 10) : g.color);
             paint.setStrokeWidth(2 * g.size);
             // A little streak, as falling grains blur.
             canvas.drawLine(g.x, g.y - Math.abs(g.down) * 0.003f, g.x, g.y, paint);
         }
+    }
+
+    private static int faded(int color, float by) {
+        return Math.round((color >>> 24) * Math.max(0, Math.min(1, by))) << 24 | color & 0xFFFFFF;
+    }
+
+    /** Something hit the floor. Sand bounces or lies down, and drops break into smaller ones. False if it's gone. */
+    private boolean lands(Grain g, float x, float to) {
+        if (water || melting) {
+            pool = Math.min(1, pool + (melting ? 0.05f : 0.006f));
+            if (!g.again && grains.size() < 260 && (melting || g.size > 0.75f * dp && random.nextBoolean())) {
+                for (int i = 0; i < (melting ? 4 : 2); i++) {
+                    drop(g.x, to, (float) random.nextGaussian() * 26, 40 + 60 * random.nextFloat(), 0.3f + 0.3f * random.nextFloat()).again = true;
+                }
+            }
+            return false;
+        }
+        if (!g.again && random.nextInt(4) == 0) {
+            g.again = true;
+            g.y = to;
+            g.down = -(30 + 115 * random.nextFloat() * random.nextFloat()) * dp;
+            g.across = (float) random.nextGaussian() * 30 * dp;
+            return true;
+        }
+        if (random.nextInt(3) == 0) return false;
+        float off = g.again ? (g.x - x) / dp : (float) random.nextGaussian() * 7.5f, high = Math.max(0, 7.5f - Math.abs(off) * 0.5f);
+        g.x = x + off * dp;
+        g.y = to - high * random.nextFloat() * dp;
+        g.rests = 0.5f + 0.9f * random.nextFloat();
+        return true;
+    }
+
+    private Grain drop(float x, float to, float across, float up, float size) {
+        Grain d = new Grain();
+        d.x = x;
+        d.y = to;
+        d.across = across * dp;
+        d.down = -up * dp;
+        d.size = size * dp;
+        d.color = stream[random.nextInt(4) == 0 ? 2 : random.nextInt(3) == 0 ? 1 : 3];
+        grains.add(d);
+        return d;
+    }
+
+    /** A crown of this many drops, thrown up and out to both sides. */
+    private void crown(float x, float to, int many, float strong) {
+        for (int i = 0; i < many && grains.size() < 260; i++) {
+            float side = (i % 2 == 0 ? 1 : -1) * (12 + 85 * random.nextFloat()), big = random.nextFloat();
+            drop(x + side * 0.05f * dp, to, side * strong, (90 + 240 * random.nextFloat()) * strong, 0.45f + 1.25f * big * big);
+        }
+    }
+
+    /** What has landed, running out to the sides and thinning until it's gone. */
+    private void drawPool(Canvas canvas, float time, float x, float to) {
+        clock += time;
+        boolean fed = false;
+        for (Gush g : gushes) fed |= g.landed;
+        spread += ((fed ? 40 : REACH - 4) - spread) * Math.min(1, (fed ? 3.2f : 1.6f) * time);
+        if (!fed) pool -= (0.4f + 1.5f * pool) * time;
+        if (pool <= 0.01f) {
+            pool = spread = 0;
+            return;
+        }
+        float deep = (melting ? 2 : 6.5f) * (float) Math.pow(pool, 0.75), run = spread * (melting ? 0.4f : 1), shows = Math.min(1, pool * 4);
+        int steps = 48;
+        shape.rewind();
+        shape.moveTo(x - run * dp, to + dp);
+        for (int i = 0; i <= steps; i++) {
+            float a = 2f * i / steps - 1, off = a * run;
+            // Rings run outward from where it's hit, higher in the middle.
+            float ring = (float) (Math.sin(Math.abs(off) * 0.42f - clock * 17) + 0.5 * Math.sin(off * 0.71f + clock * 11));
+            float high = deep * (float) Math.pow(1 - a * a, 0.7) * (0.66f + (fed ? 0.2f : 0.2f * pool) * ring);
+            if (fed) high += (5 + 2.5f * (float) Math.sin(clock * 37)) * (float) Math.exp(-off * off / 26);
+            shape.lineTo(x + off * dp, to - Math.max(0, high) * dp);
+        }
+        shape.lineTo(x + run * dp, to + dp);
+        shape.close();
+        paint.setColor(faded(stream[0], shows * 0.85f));
+        canvas.drawPath(shape, paint);
+        paint.setColor(faded(stream[1], shows));
+        canvas.drawPath(shape, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(0.8f * dp);
+        paint.setColor(faded(stream[2], shows * 0.42f));
+        canvas.drawPath(shape, paint);
+        paint.setStyle(Paint.Style.FILL);
     }
 
     private void addSand(float time, float x, float from, float halfWidth) {
@@ -128,10 +235,13 @@ final class Grains {
     private float fallen(float seconds) { return START * dp * seconds + GRAVITY * dp * seconds * seconds / 2; }
 
     /** One unbroken stream, thinner as it speeds up, that starts to come apart further down. False once it's gone. */
-    private boolean drawGush(Canvas canvas, Gush g, long now, float x, float from, float to, float halfWidth) {
+    private boolean drawGush(Canvas canvas, Gush g, long now, float time, float x, float from, float to, float halfWidth) {
         float head = Math.min(to, from + fallen((now - g.start) / 1000f));
         float tail = now < g.end ? from : from + fallen((now - g.end) / 1000f);
-        if (tail >= to) return false;
+        if (tail >= to) {
+            if (floor) crown(x, to, 16, 0.8f); // the last of it
+            return false;
+        }
         int steps = Math.max(2, Math.round((head - tail) / (1.5f * dp)));
         float[] wide = new float[steps + 1], middle = new float[steps + 1];
         for (int i = 0; i <= steps; i++) {
@@ -154,7 +264,14 @@ final class Grains {
         ribbon(wide, middle, tail, head, 0.17f, -0.4f); // light catching one side
         paint.setColor(stream[2]);
         canvas.drawPath(shape, paint);
-        if (head >= to && random.nextInt(3) > 0) {
+        if (head >= to && floor) {
+            if (!g.landed) crown(x, to, 26, 1.05f);
+            g.landed = true;
+            pool = Math.min(1, pool + 2.6f * time);
+            due += 105 * time;
+            crown(x, to, (int) due, 0.55f + 0.4f * random.nextFloat());
+            due -= (int) due;
+        } else if (head >= to && random.nextInt(3) > 0) {
             Grain d = new Grain();
             d.x = x + (random.nextFloat() - 0.5f) * 3 * dp;
             d.y = to;

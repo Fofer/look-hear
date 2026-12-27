@@ -90,7 +90,7 @@ class PillView extends View {
         super(context);
         this.slice = slice;
         dp = getResources().getDisplayMetrics().density;
-        pouring = new Grains(dp);
+        pouring = new Grains(dp, false);
         tubes = new Tubes(dp, WIDTH_DP * dp, HEIGHT_DP * dp, EDGE / 2 * dp);
         paint.setTextAlign(Paint.Align.CENTER);
         paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
