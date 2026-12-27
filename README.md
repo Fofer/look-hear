@@ -12,7 +12,7 @@ Some TVs show a volume number for their own speakers but not for a soundbar on H
 
 ## The animations
 
-![A short preview: the volume number, then pills with fish, a tube man, fireworks, drinks and popcorn](https://files.catbox.moe/wy4xwr.webp)
+![A short preview: the volume number, then pills with a lava lamp, fish, a tube man, fireworks, a race car that crashes when it's muted, drinks and popcorn](https://files.catbox.moe/r89wkn.webp)
 
 <img src="https://files.catbox.moe/ze7iaw.png" width="600" alt="All 28 animations at volume 70, from pouring color to a race car">
 
