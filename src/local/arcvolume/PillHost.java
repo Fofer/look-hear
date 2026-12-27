@@ -2,6 +2,7 @@ package local.arcvolume;
 
 import android.animation.ValueAnimator;
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Typeface;
@@ -84,13 +85,16 @@ class PillHost extends FrameLayout {
         Style.prefs(c).edit().putBoolean("larger", on).apply();
     }
 
+    /** How high the pill is drawn, in dp, before any scaling. */
+    static int high(boolean larger, boolean tvSpeakers) { return tvSpeakers && !larger ? TV_TALL_DP : PillView.HEIGHT_DP; }
+
     /**
      * Comes before setEffects(), which applies it. For the TV's own speakers it has to cover the taller pill the
      * Hisense shows then. It's stretched to that height, or if it's larger, scaled up to it.
      */
     void setSize(boolean larger, boolean tvSpeakers) {
         size = !larger ? 1 : tvSpeakers ? TV_LARGER : LARGER;
-        int to = tvSpeakers && !larger ? TV_TALL_DP : PillView.HEIGHT_DP;
+        int to = high(larger, tvSpeakers);
         if (to == tall) return;
         int more = Math.round(to * getResources().getDisplayMetrics().density) - Math.round(tall * getResources().getDisplayMetrics().density);
         tall = to;
@@ -134,6 +138,32 @@ class PillHost extends FrameLayout {
     void startFrom(float volume) {
         this.volume = volume;
         if (pour != Pour.NONE) pill.startFrom(volume);
+    }
+
+    /** Draws it once where nobody sees it, as the first time takes the longest. */
+    void rehearse(float level) {
+        startFrom(level);
+        measure(MeasureSpec.makeMeasureSpec(Math.round(WINDOW_WIDTH_DP * getResources().getDisplayMetrics().density), MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(getResources().getDisplayMetrics().heightPixels, MeasureSpec.EXACTLY));
+        layout(0, 0, getMeasuredWidth(), getMeasuredHeight());
+        Bitmap b = Bitmap.createBitmap(getWidth(), getHeight(), Bitmap.Config.ARGB_8888);
+        draw(new Canvas(b));
+        b.recycle();
+        rewind();
+    }
+
+    private void rewind() {
+        pill.rewind();
+        glow.flare(); // it had started to fade
+        volume = -1;
+    }
+
+    /** Stops drawing, so nothing moves while its window waits. */
+    void conceal() { moving.setVisibility(INVISIBLE); }
+
+    void reveal() {
+        rewind();
+        moving.setVisibility(VISIBLE);
     }
 
     /** Takes this as the volume without pouring anything, for a preview. */

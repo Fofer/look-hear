@@ -1,12 +1,14 @@
-# ARC Volume Number
+# Look Hear
+
+**The On-Screen Volume Display Enhancer**
 
 Shows your soundbar's volume inside the TV's own volume pill on Google TV, along with the live sound format from Sonos.
 
-Some TVs show a volume number for their own speakers but not for a soundbar on HDMI ARC or eARC. This small app fills that gap.
+Some TVs show a volume number for their own speakers but not for a soundbar on HDMI ARC or eARC. This small app fills that gap. It used to be called ARC Volume Number.
 
-[![A short preview: volume pills with fish, plasma, falling blocks, fireworks, drinks and popcorn](docs/preview.webp)](https://github.com/Fofer/arc-volume-number/releases/download/v2.42/ARC-Volume-Number-45s-v4.mp4)
+[![A short preview: volume pills with fish, plasma, falling blocks, fireworks, drinks and popcorn](docs/preview.webp)](https://github.com/Fofer/look-hear/releases/download/v2.42/ARC-Volume-Number-45s-v4.mp4)
 
-[Download the full video, with sound](https://github.com/Fofer/arc-volume-number/releases/download/v2.42/ARC-Volume-Number-45s-v4.mp4) (45 seconds, 80 MB)
+[Download the full video, with sound](https://github.com/Fofer/look-hear/releases/download/v2.42/ARC-Volume-Number-45s-v4.mp4) (45 seconds, 80 MB)
 
 <img src="docs/themes.png" width="550" alt="The four themes, Fill, Meter, Outline and Light, showing the volume with Dolby Atmos, DTS 5.1 and Dolby Digital Plus 5.1">
 
@@ -58,7 +60,7 @@ The app isn't in the Play Store, so you install the APK file yourself. It takes 
 
 ### 1. Get the app and adb
 
-Download `arc-volume-number.apk` from this project's [Releases](../../releases/latest) page.
+Download `look-hear.apk` from this project's [Releases](../../releases/latest) page.
 
 Then install `adb`, Google's tool for sending apps to a TV.
 
@@ -109,16 +111,16 @@ adb connect 192.168.1.50:41234
 From the folder with the download, install the app:
 
 ```bash
-adb install -r arc-volume-number.apk
+adb install -r look-hear.apk
 ```
 
-It should say `Success`. If it says there's more than one device, add the TV's address: `adb -s 192.168.1.50:41234 install -r arc-volume-number.apk`.
+It should say `Success`. If it says there's more than one device, add the TV's address: `adb -s 192.168.1.50:41234 install -r look-hear.apk`.
 
 ### 4. Switch it on
 
-In the TV's **Accessibility** settings, choose **ARC Volume Number** and turn it on. Change the volume, and the number should appear.
+In the TV's **Accessibility** settings, choose **Look Hear** and turn it on. Change the volume, and the number should appear.
 
-To change how it looks, open **ARC Volume Number** from the TV's apps.
+To change how it looks, open **Look Hear** from the TV's apps.
 
 ### 5. Let it start after a restart
 
@@ -126,7 +128,7 @@ To change how it looks, open **ARC Volume Number** from the TV's apps.
 
 1. Open the **Device Assistant** app on the TV.
 2. Go to **App Manager > Self-launched applications**.
-3. Allow **ARC Volume Number**.
+3. Allow **Look Hear**.
 
 Other brands may have a similar setting, often called "auto-start".
 

@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.graphics.PixelFormat;
 import android.media.AudioAttributes;
 import android.media.AudioDeviceInfo;
@@ -12,9 +13,11 @@ import android.media.AudioManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Process;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.ViewTreeObserver;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import java.util.Arrays;
@@ -43,6 +46,7 @@ public class VolumeNumberService extends AccessibilityService {
     // Extra time to stay up, so the TV's pill can't show through as ours fades.
     private static final long COVER_MS = 600;
     private static final long POLL_MS = 50;
+    private static final long PREPARE_MS = 400; // once the pill has finished fading, or the settings have settled
     private static final long FORMAT_POLL_MS = 1000;
     private static final int PILL_RIGHT_DP = 24;
     // Sony's volume bar is at the bottom left, so there's no pill of the TV's to cover there.
@@ -64,12 +68,58 @@ public class VolumeNumberService extends AccessibilityService {
             handler.postDelayed(this, POLL_MS);
         }
     };
+    /** Has the next look ready, so it can cover the TV's pill at once. */
+    private final Runnable prepare = new Runnable() {
+        @Override public void run() {
+            if (number != null || !registered) return; // it runs again after closing
+            Context c = VolumeNumberService.this;
+            boolean arc = isArcActive();
+            if (!arc && !always(c)) return;
+            Backstage.prepare(c, PillHost.high(PillHost.larger(c), !arc), Math.max(0, lastLevel), Rotation.comingUp(c));
+            Backstage.afterwards(new Runnable() {
+                @Override public void run() {
+                    handler.removeCallbacks(rehearse);
+                    handler.post(rehearse);
+                }
+            });
+        }
+    };
+    /** Then the pill itself, in a window that can't be seen yet. */
+    private final Runnable rehearse = new Runnable() {
+        @Override public void run() {
+            if (number != null || !registered) return;
+            arc = isArcActive();
+            format = Format.NONE;
+            modes = Modes.NONE;
+            dropSpare();
+            spare = new PillHost(VolumeNumberService.this);
+            dress(spare);
+            int max = Math.max(1, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+            spare.pill.set(Style.load(VolumeNumberService.this), Math.max(0, lastVolume), max, false);
+            spare.rehearse(Math.max(0, lastLevel));
+            // Opening a window takes longer than drawing the pill, so this one waits, unseen.
+            place = place(0);
+            windows.addView(spare, place);
+            handler.postDelayed(conceal, 150);
+        }
+    };
+    /** After a few frames, so the graphics chip has its pictures too. */
+    private final Runnable conceal = new Runnable() {
+        @Override public void run() { if (spare != null) spare.conceal(); }
+    };
+    // Kept in a field because the settings only hold on to it weakly.
+    private final SharedPreferences.OnSharedPreferenceChangeListener changes = new SharedPreferences.OnSharedPreferenceChangeListener() {
+        @Override public void onSharedPreferenceChanged(SharedPreferences p, String key) { prepareSoon(); }
+    };
     private AudioManager audio;
     private WindowManager windows;
     static PillHost host; // null when closed; the settings screen draws on it too
+    private PillHost spare; // the next one, ready to open
+    private WindowManager.LayoutParams place; // of the spare's window
     private PillView number; // the pill inside host, or null when closed
     static int lastVolume = -1; // from before any muting, or -1 if not known yet
     private float lastLevel = -1; // what the pill last showed, from 0 to 1
+    private long pillAt; // when the TV said its own pill opened
     private long touched = -1; // when the volume last changed
     private SoundSystem.Finder sounds;
     private Format format = Format.NONE;
@@ -100,8 +150,16 @@ public class VolumeNumberService extends AccessibilityService {
         filter.addAction(MUTE_CHANGED);
         registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
         registered = true;
+        Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY); // there's a race to win, on a busy TV
+        Style.prefs(this).registerOnSharedPreferenceChangeListener(changes);
+        prepareSoon();
         WakeJob.ensureScheduled(this);
         Log.i(TAG, "ready, arc=" + isArcActive());
+    }
+
+    private void prepareSoon() {
+        handler.removeCallbacks(prepare);
+        handler.postDelayed(prepare, PREPARE_MS);
     }
 
     /** Whether to show it on any speakers, and not only on a sound system. */
@@ -154,10 +212,32 @@ public class VolumeNumberService extends AccessibilityService {
         handler.removeCallbacks(hide);
         handler.postDelayed(hide, PILL_TIMEOUT_MS + COVER_MS);
         if (opening) handler.postDelayed(poll, POLL_MS);
-        Log.i(TAG, "show " + text);
+        Log.i(TAG, "show " + text + (opening ? ", opened in " + (SystemClock.elapsedRealtime() - now) + " ms" : ""));
+        if (opening) logFirstFrame();
     }
 
-    private void updateLook() {
+    /** Says how long the TV's own pill could be seen for, about. */
+    private void logFirstFrame() {
+        final long from = pillAt;
+        pillAt = 0;
+        host.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override public boolean onPreDraw() {
+                if (host != null) host.getViewTreeObserver().removeOnPreDrawListener(this);
+                if (host == null || Build.VERSION.SDK_INT < 29) return true;
+                host.getViewTreeObserver().registerFrameCommitCallback(new Runnable() {
+                    @Override public void run() {
+                        Log.i(TAG, "first frame done" + (from > 0 ? ", " + (SystemClock.uptimeMillis() - from) + " ms after the TV's pill" : ""));
+                    }
+                });
+                return true;
+            }
+        });
+    }
+
+    private void updateLook() { dress(host); }
+
+    private void dress(PillHost host) {
+        PillView number = host.pill;
         host.setSize(PillHost.larger(this), !arc);
         host.setEffects(GlowView.enabled(this), Tint.loadGlow(this), Move.load(this),
                 Resize.load(this), PillView.numberGrows(this),
@@ -204,20 +284,17 @@ public class VolumeNumberService extends AccessibilityService {
     }
 
     private void addNumber() {
-        final PillHost view = new PillHost(this);
-        final WindowManager.LayoutParams p = new WindowManager.LayoutParams(
-                dp(PillHost.WINDOW_WIDTH_DP), WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                        | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, // its spare room can go off the edge
-                PixelFormat.TRANSLUCENT);
-        p.gravity = Gravity.RIGHT | Gravity.CENTER_VERTICAL;
-        p.x = dp(rightDp() + PillView.WIDTH_DP / 2 - PillHost.WINDOW_WIDTH_DP / 2);
-        p.windowAnimations = 0; // the TV's pill has to be covered at once
-        p.setTitle("ArcVolumeNumber");
-        windows.addView(view, p);
+        handler.removeCallbacks(conceal);
+        final PillHost view = spare != null ? spare : new PillHost(this);
+        final WindowManager.LayoutParams p = spare != null ? place : place(1);
+        if (spare != null) {
+            p.alpha = 1;
+            view.reveal();
+            windows.updateViewLayout(view, p);
+        } else {
+            windows.addView(view, p);
+        }
+        spare = null;
         host = view;
         number = view.pill;
         view.fadeGlowIn();
@@ -231,6 +308,30 @@ public class VolumeNumberService extends AccessibilityService {
         }, 500);
     }
 
+    private void dropSpare() {
+        handler.removeCallbacks(conceal);
+        if (spare != null) windows.removeViewImmediate(spare);
+        spare = null;
+    }
+
+    /** The pill's window. With an alpha of 0 the TV leaves it out altogether. */
+    private WindowManager.LayoutParams place(float alpha) {
+        WindowManager.LayoutParams p = new WindowManager.LayoutParams(
+                dp(PillHost.WINDOW_WIDTH_DP), WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, // its spare room can go off the edge
+                PixelFormat.TRANSLUCENT);
+        p.gravity = Gravity.RIGHT | Gravity.CENTER_VERTICAL;
+        p.x = dp(rightDp() + PillView.WIDTH_DP / 2 - PillHost.WINDOW_WIDTH_DP / 2);
+        p.windowAnimations = 0; // the TV's pill has to be covered at once
+        p.setTitle("LookHear");
+        p.alpha = alpha;
+        return p;
+    }
+
     private void hideNumber() {
         handler.removeCallbacks(hide);
         handler.removeCallbacks(poll);
@@ -239,6 +340,7 @@ public class VolumeNumberService extends AccessibilityService {
         host = null;
         number = null;
         SettingsActivity.pillChanged();
+        prepareSoon();
     }
 
     private int dp(int value) {
@@ -246,16 +348,25 @@ public class VolumeNumberService extends AccessibilityService {
     }
 
     @Override public void onDestroy() {
-        if (registered) unregisterReceiver(receiver);
+        if (registered) {
+            unregisterReceiver(receiver);
+            Style.prefs(this).unregisterOnSharedPreferenceChangeListener(changes);
+        }
         registered = false;
         hideNumber();
+        handler.removeCallbacks(prepare);
+        handler.removeCallbacks(rehearse);
+        if (windows != null) dropSpare();
+        Backstage.prepare(this, 0, 0);
         if (sounds != null) sounds.close();
         super.onDestroy();
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
         CharSequence name = event.getClassName();
-        if (name != null && name.toString().contains(".volume.") && (isArcActive() || always(this))) refresh();
+        if (name == null || !name.toString().contains(".volume.") || !(isArcActive() || always(this))) return;
+        if (number == null) pillAt = event.getEventTime();
+        refresh();
     }
     @Override public void onInterrupt() { }
 }

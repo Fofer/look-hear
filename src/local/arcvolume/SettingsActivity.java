@@ -139,8 +139,13 @@ public class SettingsActivity extends Activity {
         root.setPadding(dp(48), 0, dp(48), 0);
 
         LinearLayout main = column();
-        main.addView(label("ARC Volume Number", 24, TEXT));
-        status = label("Turned off. Switch on ARC Volume Number in the TV's Accessibility settings.",
+        LinearLayout name = new LinearLayout(this); // side by side, as there's no room for another line
+        name.addView(label(getString(R.string.app_name), 24, TEXT));
+        TextView tagline = label(getString(R.string.tagline), 14, DIM);
+        tagline.setPadding(dp(12), 0, 0, 0);
+        name.addView(tagline);
+        main.addView(name);
+        status = label("Turned off. Switch on Look Hear in the TV's Accessibility settings.",
                 14, 0xFFFDD663);
         main.addView(status);
         system = label("", 14, DIM);

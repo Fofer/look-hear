@@ -59,13 +59,28 @@ enum Rotation {
         return others.isEmpty() ? Pour.NONE : others.get(random.nextInt(others.size()));
     }
 
+    private static Pour upcoming = Pour.NONE; // picked early, so it can be ready
+
+    /** The look to draw now, and the one after it if they take turns. */
+    static Pour[] comingUp(Context c) {
+        Rotation r = load(c);
+        Pour now = r.current(c);
+        if (r == SINGLE) return new Pour[] {now};
+        Set<Pour> hidden = hidden(c);
+        if (r != RANDOM) upcoming = following(now, hidden);
+        else if (upcoming == Pour.NONE || upcoming == now || hidden.contains(upcoming)) upcoming = r.turn(now, hidden, STAYS_MS, ALONE_MS, new Random());
+        return new Pour[] {now, upcoming};
+    }
+
     /** The pill is opening, which is the only time the look may change. */
     static void opening(Context c, long alone) {
         Rotation r = load(c);
         if (r == SINGLE) return;
         SharedPreferences p = Style.prefs(c);
         Pour now = saved(c), next = r.turn(now, hidden(c), System.currentTimeMillis() - p.getLong("turnAt", 0), alone, new Random());
-        if (next != now) start(c, next);
+        if (next == now) return;
+        if (r == RANDOM && upcoming != Pour.NONE && upcoming != now && !hidden(c).contains(upcoming)) next = upcoming;
+        start(c, next);
     }
 
     /** Gives this look its turn now. */

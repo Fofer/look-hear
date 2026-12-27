@@ -41,6 +41,8 @@ class PillView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path capsule = new Path();
     private final float dp;
+    private static final float CROSSED = 0.85f; // so the red line doesn't take over the pill
+    private static final float DOLBY_WIDE = 34, SONOS_WIDE = 31; // clear of the shading on the curved looks
     private Theme theme = Theme.FILL, chosen = theme; // a scene takes the place of the chosen one
     private Tint tint = Tint.GRAY;
     private Style style = Style.NUMBER;
@@ -144,6 +146,7 @@ class PillView extends View {
 
     private float numberSize() {
         if (slice >= 0) return 16;
+        if (muted && muteStyle == MuteStyle.CROSSED) return theme.numberSize * CROSSED;
         if (!numberGrows || muted) return theme.numberSize;
         float volume = shown * 100;
         int i = 1;
@@ -164,7 +167,8 @@ class PillView extends View {
     void setPour(Pour pour) {
         if (pour == this.pour) return;
         this.pour = pour;
-        scene = Scene.of(pour, getContext(), tall);
+        // Only the real pill uses up what was prepared for it, not the settings.
+        scene = getContext() instanceof VolumeNumberService ? Backstage.take(pour, getContext(), tall) : Scene.of(pour, getContext(), tall);
         theme = scene != null ? Theme.FILL : chosen;
         pouring.stop();
         tubes.stop();
@@ -233,6 +237,12 @@ class PillView extends View {
 
     /** Where the level was before, for a pill that's only just opening. */
     void startFrom(float level) { shown = level; }
+
+    /** Forgets what it showed, as if it had never been drawn. */
+    void rewind() {
+        shown = -1;
+        numberY = formatShift = modesY = meterTop = meterBottom = Float.NaN;
+    }
 
     /** Shows the level where it belongs at once, with nothing moving. */
     void settle() {
@@ -629,7 +639,7 @@ class PillView extends View {
         // Share the free space, from the pill's top down to the icon or the pill's end.
         float top = theme == Theme.METER ? 8 : 12;
         float bottom = icon == Icon.NONE ? tall - 10 : iconY() - (icon == Icon.SONOS || icon == Icon.SONOS_TEXT ? 6 : circled() ? 18 : 14);
-        float number = silenced() ? crossed == MuteStyle.Crossed.LOGO ? 18 : 26 : numbered() ? numberSize() * 0.72f : 0, mode = modes.any() ? MODE_SIZE : 0;
+        float number = silenced() ? crossed == MuteStyle.Crossed.LOGO ? 16 : 26 * CROSSED : numbered() ? numberSize() * 0.72f : 0, mode = modes.any() ? MODE_SIZE : 0;
         float formatTop = formatTop(), tall = formatted ? formatBottom() - formatTop : 0;
         boolean metered = metered();
         int count = (numbered() ? 1 : 0) + (formatted ? 1 : 0) + (modes.any() ? 1 : 0) + (metered ? 1 : 0);
@@ -657,12 +667,12 @@ class PillView extends View {
 
     // The edges of what drawFormat draws, in dp from the pill's top.
     private float formatTop() {
-        if (format.full) return format.text.equals("Atmos") ? 94 : 93.5f;
+        if (format.full) return format.text.equals("Atmos") ? 95.4f : 94.8f;
         return format.dolby ? 91 : format.text.contains("\n") ? 96.5f : 101;
     }
 
     private float formatBottom() {
-        if (format.full) return format.text.equals("Atmos") ? 110 : 113.5f;
+        if (format.full) return format.text.equals("Atmos") ? 108.6f : 112.3f;
         return format.dolby ? 116 : format.text.contains("\n") ? 112 : 107;
     }
 
@@ -763,10 +773,10 @@ class PillView extends View {
     }
 
     private void drawSilenced(Canvas canvas, float x) {
-        float scale = slice >= 0 ? 0.7f : 1;
+        float scale = slice >= 0 ? 0.7f : CROSSED;
         if (crossed == MuteStyle.Crossed.LOGO) {
-            picture(canvas, R.drawable.sonos, x, numberY, 37);
-            slash(canvas, x, 16 * dp, 9 * dp);
+            picture(canvas, R.drawable.sonos, x, numberY, SONOS_WIDE);
+            slash(canvas, x, 14 * dp, 8 * dp);
             return;
         }
         if (crossed == MuteStyle.Crossed.ORIGINAL) {
@@ -785,12 +795,12 @@ class PillView extends View {
 
     /** A red line through the number's spot, reaching this far across and up from its middle. */
     private void slash(Canvas canvas, float x, float across, float up) {
-        float y = numberY * dp;
+        float y = numberY * dp, thin = slice >= 0 ? 1 : CROSSED;
         paint.setStrokeCap(Paint.Cap.ROUND);
         // A gap in the pill's color keeps the slash clear of what it crosses.
         for (int i = 0; i < 2; i++) {
             paint.setColor(i == 0 ? background() : SLASH);
-            paint.setStrokeWidth((i == 0 ? 5 : 2.5f) * dp);
+            paint.setStrokeWidth((i == 0 ? 5 : 2.5f) * thin * dp);
             canvas.drawLine(x - across, y + up, x + across, y - up, paint);
         }
         paint.setStrokeCap(Paint.Cap.BUTT);
@@ -830,7 +840,7 @@ class PillView extends View {
     private void drawIcon(Canvas canvas, float x) {
         switch (icon()) {
             case SONOS:
-                picture(canvas, R.drawable.sonos, x, iconY(), 37);
+                picture(canvas, R.drawable.sonos, x, iconY(), SONOS_WIDE);
                 break;
             case SONOS_TEXT:
                 line(canvas, "Sonos", iconY(), 12);
@@ -860,8 +870,8 @@ class PillView extends View {
     private void drawFormat(Canvas canvas, float x) {
         if (format.full) {
             boolean atmos = format.text.equals("Atmos"); // Dolby draws this one as a single logo
-            picture(canvas, atmos ? R.drawable.dolby_atmos : R.drawable.dolby_word, x, atmos ? 102 : 98.5f, 41);
-            if (!atmos) line(canvas, format.text, 111, 6.6f);
+            picture(canvas, atmos ? R.drawable.dolby_atmos : R.drawable.dolby_word, x, atmos ? 102 : 99, DOLBY_WIDE);
+            if (!atmos) line(canvas, format.text, 110, 6.2f);
             return;
         }
         if (format.dolby) {

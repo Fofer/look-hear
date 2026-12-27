@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds arc-volume-number.apk with the Android command-line tools (no Gradle).
+# Builds look-hear.apk with the Android command-line tools (no Gradle).
 set -euo pipefail
 cd "$(dirname "$0")"
 SDK=${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools}
@@ -14,6 +14,6 @@ rm -rf build; mkdir -p build/classes
 "$BT/zipalign" -f 4 build/base.apk build/aligned.apk
 # Keep signing.jks: Android only accepts updates signed with the same key.
 [ -f signing.jks ] || "$JAVA_HOME/bin/keytool" -genkeypair -keystore signing.jks -storepass android -keypass android \
-  -alias arcvolume -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=ARC Volume Number" 2>/dev/null
-"$BT/apksigner" sign --ks signing.jks --ks-pass pass:android --out arc-volume-number.apk build/aligned.apk
-"$BT/apksigner" verify arc-volume-number.apk && ls -l arc-volume-number.apk
+  -alias arcvolume -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Look Hear" 2>/dev/null
+"$BT/apksigner" sign --ks signing.jks --ks-pass pass:android --out look-hear.apk build/aligned.apk
+"$BT/apksigner" verify look-hear.apk && ls -l look-hear.apk
