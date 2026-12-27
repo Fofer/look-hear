@@ -23,7 +23,7 @@ class PourView extends View {
         super(context);
         dp = getResources().getDisplayMetrics().density;
         grains = new Grains(dp, true);
-        plume = new SmokeScene.Plume(dp);
+        plume = new SmokeScene.Plume(dp, PillView.HEIGHT_DP);
     }
 
     void drain(Pour pour, int[] colors, long ms) {

@@ -16,8 +16,8 @@ final class SimpleScene extends Sketch {
     private boolean popped;
     private float balloonY = Float.NaN;
 
-    SimpleScene(float dp, Pour kind) {
-        super(dp, 80, 290);
+    SimpleScene(float dp, int high, Pour kind) {
+        super(dp, high, 80);
         this.kind = kind;
         for (int i = 0; i < stars.length; i++) stars[i] = new float[] {between(0, W), between(0, H), between(0.4f, 1.1f), between(0, 6)};
         for (int i = 0; i < snow.length; i++) snow[i] = new float[] {between(0, W), between(0, H), between(8, 20)};
@@ -126,7 +126,7 @@ final class SimpleScene extends Sketch {
         }
         c.drawPath(path, p);
         int[] petals = {0xFFFF8FB4, 0xFFFFD166, 0xFFC79BFF};
-        for (int i = 0; i < 20; i++) {
+        for (int i = 0; i < H / 13.5f; i++) {
             float y = H - 20 - i * 13.5f, grown = clamp((y - top) / 26), x = stem(y);
             if (grown <= 0) continue;
             int side = i % 2 == 1 ? 1 : -1;
@@ -217,16 +217,18 @@ final class SimpleScene extends Sketch {
             s[1] = (s[1] + s[2] * dt) % H;
             c.drawCircle(s[0] + 3 * sin(clock + s[2]), s[1], 1.1f, fill(0x80FFFFFF));
         }
+        int bulbs = Math.round(27 * H / 290);
+        float turns = 17 * H / 290;
         path.reset();
         for (int i = 0; i <= 100; i++) {
-            float f = i / 100f, x = 40 + 30 * sin(f * 17), y = H - 12 - f * (H - 26);
+            float f = i / 100f, x = 40 + 30 * sin(f * turns), y = H - 12 - f * (H - 26);
             if (i == 0) path.moveTo(x, y);
             else path.lineTo(x, y);
         }
         c.drawPath(path, line(0xFF2F6B45, 2.2f));
-        for (int i = 0; i < 27; i++) {
-            float f = (i + 0.4f) / 27, x = 40 + 30 * sin(f * 17), y = H - 12 - f * (H - 26);
-            float on = muted ? 0 : clamp((level - f) * 27 + 0.6f) * (0.72f + 0.28f * sin(clock * 3.2f + i * 2.1f)), k = 0.24f + 0.76f * on;
+        for (int i = 0; i < bulbs; i++) {
+            float f = (i + 0.4f) / bulbs, x = 40 + 30 * sin(f * turns), y = H - 12 - f * (H - 26);
+            float on = muted ? 0 : clamp((level - f) * bulbs + 0.6f) * (0.72f + 0.28f * sin(clock * 3.2f + i * 2.1f)), k = 0.24f + 0.76f * on;
             int q = BULBS[i % 5];
             if (on > 0.03f) glow(c, x, y + 5, 19, q, 0.75f * on);
             c.drawRect(x - 2, y - 1, x + 2, y + 3, fill(0xFF22402F));

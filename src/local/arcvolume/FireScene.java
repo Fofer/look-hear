@@ -10,8 +10,9 @@ import java.util.List;
 
 /** A log fire: an even bed of flames as high as the volume. It simmers, and only roars from about half way up. */
 final class FireScene extends Scene {
-    private static final int W = 54, H = 196; // a bit over one pixel to a dp
+    private static final int W = 54; // a bit over one pixel to a dp
     private static final float LOGS = 17, BASE = 5; // how high the logs and the foot of the flames are, in dp
+    private final int H = Math.round(high * 196f / 174);
     private final int[] pixels = new int[W * H];
     private final Bitmap back = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888), front = back.copy(back.getConfig(), true);
     private boolean turn; // they take turns being redrawn, which is plenty for a fire
@@ -23,7 +24,7 @@ final class FireScene extends Scene {
     private float rise = between(0, 50), roar, alive = 1, due;
     private boolean lit = true;
 
-    FireScene(float dp) { super(dp); }
+    FireScene(float dp, int high) { super(dp, high); }
 
     @Override void react(boolean louder, float to) {
         lit = to > 0;
@@ -102,8 +103,8 @@ final class FireScene extends Scene {
     }
 
     private void burn(Bitmap picture, float level, float wild, float seed) {
-        float dot = PillView.HEIGHT_DP / (float) H; // dp in a pixel
-        float reach = Math.max(2.5f, level * PillView.HEIGHT_DP - BASE) * alive * (1 + 0.08f * roar * wild);
+        float dot = high / (float) H; // dp in a pixel
+        float reach = Math.max(2.5f, level * high - BASE) * alive * (1 + 0.08f * roar * wild);
         reach *= 1 + 0.5f * clamp((level - 0.8f) / 0.18f); // near the top it fills the pill
         // The top moves up and down by this much. It's kept small, to show what the volume is.
         float uneven = Math.min(reach * 0.4f, 6 + 9 * wild);

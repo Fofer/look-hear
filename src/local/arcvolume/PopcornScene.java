@@ -27,15 +27,15 @@ final class PopcornScene extends Sketch {
         int kind;
     }
 
-    PopcornScene(Context context, float dp) {
-        super(dp, 110, 400);
+    PopcornScene(Context context, float dp, int high) {
+        super(dp, high, 110);
         if (corn == null) {
             corn = load(context, R.drawable.corn);
             shadows = load(context, R.drawable.corn_shadow);
             machine = load(context, R.drawable.machine);
             kettle = load(context, R.drawable.kettle);
         }
-        for (int r = 0; r < 34; r++) {
+        for (int r = 0; r < (int) (H / 12.4f) + 2; r++) {
             for (int i = 0; i < 6; i++) {
                 Piece p = new Piece();
                 p.x = i * 22 + (r % 2 == 1 ? 11 : 0) - 2 + between(-5, 5);
@@ -95,8 +95,13 @@ final class PopcornScene extends Sketch {
 
     @Override void sketch(Canvas c, float level, float dt) {
         float top = H * (1 - level);
-        box.set(0, 0, W, H);
-        c.drawBitmap(machine, null, box, fill(0xFFFFFFFF));
+        int sign = 52; // pixels, which aren't stretched in a taller pill
+        from.set(0, sign, machine.getWidth(), machine.getHeight());
+        box.set(0, 35, W, H);
+        c.drawBitmap(machine, from, box, fill(0xFFFFFFFF));
+        from.set(0, 0, machine.getWidth(), sign);
+        box.set(0, 0, W, 35);
+        c.drawBitmap(machine, from, box, fill(0xFFFFFFFF));
         c.save();
         c.clipRect(0, 35, W, H);
         glow(c, 55, 40, 95, 0xFFBE5A, 0.34f * (muted ? 0.4f : 0.92f + 0.08f * sin(clock * 2)));

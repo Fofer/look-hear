@@ -7,14 +7,15 @@ import java.util.List;
 
 /** Smoke that's blown in from the top and hangs in the pill, up to the volume. Quieter lets some out again. */
 final class SmokeScene extends Scene {
-    private static final int W = PillView.WIDTH_DP, H = PillView.HEIGHT_DP;
+    private static final int W = PillView.WIDTH_DP;
     private static final int PALE = 0xFFC9CED6;
+    private final int H = high;
     private final int[] pixels = new int[W * H];
     private final Bitmap picture = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
     private final List<float[]> puffs = new ArrayList<>(); // x, y, across, down, age, life, in or out
     private float blowing, leaving, due, stirred, churn = between(0, 1);
 
-    SmokeScene(float dp) { super(dp); }
+    SmokeScene(float dp, int high) { super(dp, high); }
 
     @Override void react(boolean louder, float to) {
         blowing = louder ? 0.75f : 0; // seconds
@@ -98,7 +99,7 @@ final class SmokeScene extends Scene {
         private final List<float[]> puffs = new ArrayList<>(); // x, y, across, up, age, life
         private float wait, left, due;
 
-        Plume(float dp) { super(dp); }
+        Plume(float dp, int high) { super(dp, high); }
 
         void run(long ms) {
             if (left <= 0) wait = 0.16f; // until it gets to the top

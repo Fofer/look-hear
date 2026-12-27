@@ -110,7 +110,9 @@ public class VolumeNumberService extends AccessibilityService {
     static void saveAlways(Context c, boolean always) { Style.prefs(c).edit().putBoolean("always", always).apply(); }
 
     /** The TV already draws its own number for its built-in speakers. */
-    private boolean isArcActive() {
+    private boolean isArcActive() { return isArcActive(audio); }
+
+    static boolean isArcActive(AudioManager audio) {
         // Before Android 13 there's no way to ask what's in use, only what's connected.
         List<AudioDeviceInfo> devices = Build.VERSION.SDK_INT >= 33 ? audio.getAudioDevicesForAttributes(MEDIA)
                 : Arrays.asList(audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS));

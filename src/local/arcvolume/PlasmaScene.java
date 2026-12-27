@@ -17,8 +17,8 @@ final class PlasmaScene extends Sketch {
     private final Canvas onHaze = canvasOn(haze);
     private float on = 1;
 
-    PlasmaScene(float dp) {
-        super(dp, 110, 400);
+    PlasmaScene(float dp, int high) {
+        super(dp, high, 110);
         for (int i = 0; i < arcs.length; i++) arcs[i] = new float[] {between(0, 9), between(0.1f, 0.9f), 0, 0.5f, 0};
     }
 

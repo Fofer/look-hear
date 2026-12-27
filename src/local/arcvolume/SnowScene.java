@@ -13,8 +13,8 @@ final class SnowScene extends Scene {
     private final Path drift = new Path();
     private float storm;
 
-    SnowScene(float dp) {
-        super(dp);
+    SnowScene(float dp, int high) {
+        super(dp, high);
         for (int i = 0; i < POINTS; i++) bumps[i] = next[i] = between(-1.5f, 1.5f);
         for (int i = 0; i < ALWAYS; i++) flakes.add(flake(between(0, h * 0.7f), 0, between(8, 14) * dp, 1));
     }

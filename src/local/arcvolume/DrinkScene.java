@@ -22,8 +22,8 @@ final class DrinkScene extends Scene {
     private final float[][] trails = new float[7][3]; // across, width, length
     private float foam, foaming, tilt, tilting, waves, phase, due, wet, wetTop, last;
 
-    DrinkScene(float dp, Pour drink) {
-        super(dp);
+    DrinkScene(float dp, int high, Pour drink) {
+        super(dp, high);
         steams = drink == Pour.COFFEE;
         legs = drink == Pour.WINE;
         switch (drink) {

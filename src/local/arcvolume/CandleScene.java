@@ -26,8 +26,8 @@ final class CandleScene extends Scene {
     private boolean lit = true, first = true;
     private float last;
 
-    CandleScene(float dp) {
-        super(dp);
+    CandleScene(float dp, int high) {
+        super(dp, high);
         reshape();
         System.arraycopy(nextRim, 0, rim, 0, POINTS);
         System.arraycopy(nextBack, 0, back, 0, POINTS);

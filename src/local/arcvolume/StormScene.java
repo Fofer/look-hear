@@ -10,8 +10,9 @@ import java.util.List;
 
 /** Rain that fills the pill. It gets darker and stormier with the volume, and clears up when it's muted. */
 final class StormScene extends Sketch {
-    private static final int PW = 55, PH = 200, DROPS = 230;
+    private static final int PW = 55, DROPS = 230;
     private static Bitmap bead;
+    private final int PH = Math.round(H / 2);
     private final int[] pixels = new int[PW * PH];
     private final Bitmap sky = Bitmap.createBitmap(PW, PH, Bitmap.Config.ARGB_8888);
     private final List<Path> bolts = new ArrayList<>();
@@ -22,8 +23,8 @@ final class StormScene extends Sketch {
     private final float[][] beads = new float[26][]; // x, y, size, speed
     private float flash, again, clear, boltX = 55;
 
-    StormScene(float dp) {
-        super(dp, 110, 400);
+    StormScene(float dp, int high) {
+        super(dp, high, 110);
         for (int i = 0; i < DROPS; i++) {
             x[i] = between(-10, W + 30);
             y[i] = between(0, H);

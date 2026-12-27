@@ -33,10 +33,12 @@ enum Pour {
     BALLOON("Balloon"),
     LIGHTS("Holiday lights"),
     TOWER("Block tower"),
-    BLOCKS("Falling blocks");
+    BLOCKS("Falling blocks"),
+    TUBE_MAN("Tube man"),
+    THERMOMETER("Thermometer");
 
     static final Pour[] POURS = {COLOR, SAND, WATER, SODA, COFFEE, BEER, CHAMPAGNE, WINE, MERCURY, SNOW}, 
-            SCENES = {LAVA, CANDLE, FIRE, SMOKE, STORM, AQUARIUM, PLASMA, POPCORN, FIREWORKS, ROCKET, VINE, BALLOON, LIGHTS, TOWER, BLOCKS};
+            SCENES = {LAVA, CANDLE, FIRE, SMOKE, STORM, AQUARIUM, PLASMA, POPCORN, FIREWORKS, ROCKET, VINE, BALLOON, LIGHTS, TOWER, BLOCKS, TUBE_MAN, THERMOMETER};
 
     /** Mostly tans, with some white and a few black specks. */
     static final int[] SAND_GRAINS = {0xFFD9BE8C, 0xFFC8A873, 0xFFB8925A, 0xFFE3CFA4, 0xFFA67F4B, 0xFFCDB07E,

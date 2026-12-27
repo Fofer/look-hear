@@ -10,14 +10,15 @@ import java.util.List;
 
 /** Fish in water as high as the volume. More of them come out as it rises, and when it's muted they're left on the sand. */
 final class AquariumScene extends Sketch {
-    private static final int PW = 55, PH = 200, STRIPS = 16;
+    private static final int PW = 55, STRIPS = 16;
     private static final float PI = (float) Math.PI;
-    /** The top of the sand in the picture, every 5 units. */
+    /** The top of the sand in the picture, every 5 units, in a scene of 400. */
     private static final float[] SAND = {380.79f, 381.52f, 381.78f, 381.53f, 380.97f, 380.43f, 379.79f, 378.58f, 377.34f, 376.58f, 375.71f,
             374.82f, 374.13f, 373.53f, 373.31f, 373.17f, 373.03f, 373.12f, 373.83f, 374.99f, 376.17f, 377.38f, 378.67f};
     private static final float[][] WEEDS = {{8, 120}, {13, 165}, {19, 95}, {24, 70}, {86, 80}, {91, 140}, {97, 175}, {102, 105}, {58, 34}}; // where, how tall
     private static Bitmap[] kinds;
     private static Bitmap sand;
+    private final int PH = Math.round(H / 2);
     private final int[] pixels = new int[PW * PH];
     private final Bitmap water = Bitmap.createBitmap(PW, PH, Bitmap.Config.ARGB_8888);
     private final float[] mesh = new float[(STRIPS + 1) * 4];
@@ -39,8 +40,8 @@ final class AquariumScene extends Sketch {
         }
     }
 
-    AquariumScene(Context context, float dp) {
-        super(dp, 110, 400);
+    AquariumScene(Context context, float dp, int high) {
+        super(dp, high, 110);
         if (kinds == null) {
             Bitmap all = load(context, R.drawable.fish);
             sand = load(context, R.drawable.sand);
@@ -50,10 +51,10 @@ final class AquariumScene extends Sketch {
         for (int i = 0; i < each.length; i++) fish.add(new Fish((int) each[i][0], each[i][1], each[i][2], i % 2 == 0 ? -1 : 1));
     }
 
-    private static float sand(float x) {
+    private float sand(float x) {
         float at = limit(x / 5, 0, SAND.length - 1.001f);
         int i = (int) at;
-        return mix(SAND[i], SAND[i + 1], at - i);
+        return mix(SAND[i], SAND[i + 1], at - i) + H - 400;
     }
 
     private float swims(Fish f, float top) {
@@ -74,7 +75,7 @@ final class AquariumScene extends Sketch {
         drawWater(top);
         box.set(0, 0, W, H);
         c.drawBitmap(water, null, box, fill(0xFFFFFFFF));
-        box.set(0, 340, W, H);
+        box.set(0, H - 60, W, H);
         c.drawBitmap(sand, null, box, fill(0xFFFFFFFF));
         if (level > 0.05f) ripples(c);
         weeds(c, top);
@@ -144,7 +145,7 @@ final class AquariumScene extends Sketch {
         path.lineTo(W, H);
         c.clipPath(path);
         for (int x = 0; x < W; x += 3) {
-            for (int y = 369; y < H; y += 3) {
+            for (float y = H - 31; y < H; y += 3) {
                 float a = Math.abs(noise(x / 120f + clock * 0.03f, y / 60f + clock * 0.02f) - 0.5f);
                 float b = Math.abs(noise(x / 110f - clock * 0.025f, y / 55f + 0.4f) - 0.5f), q = (float) Math.exp(-(a + b) * 24);
                 if (q > 0.12f) c.drawRect(x, y, x + 3, y + 3, light(fill(alpha(q * 0.4f, 0xFFF5D2))));

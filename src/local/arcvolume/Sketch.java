@@ -28,13 +28,13 @@ abstract class Sketch extends Scene {
     private float waiting = 1;
     private boolean started;
 
-    Sketch(float dp, float wide, float high) { this(dp, wide, high, 1.25f); } // the pill can be larger
+    Sketch(float dp, int high, float wide) { this(dp, high, wide, 1.25f); } // the pill can be larger
 
-    /** Sharp is how many pixels it has to one of the pill's. */
-    Sketch(float dp, float wide, float high, float sharp) {
-        super(dp);
+    /** It's this many units wide. Sharp is how many pixels it has to one of the pill's. */
+    Sketch(float dp, int high, float wide, float sharp) {
+        super(dp, high);
         W = wide;
-        H = high;
+        H = wide * h / w;
         across = Math.round(w * sharp);
         tall = Math.round(h * sharp);
         picture = Bitmap.createBitmap(across, tall, Bitmap.Config.ARGB_8888);
@@ -148,7 +148,10 @@ abstract class Sketch extends Scene {
     }
 
     /** A soft light. */
-    final void glow(Canvas c, float x, float y, float r, int color, float strong) {
+    final void glow(Canvas c, float x, float y, float r, int color, float strong) { glow(c, x - r, y - r, x + r, y + r, color, strong); }
+
+    /** One stretched to fill this. */
+    final void glow(Canvas c, float left, float top, float right, float bottom, int color, float strong) {
         if (strong < 0.01f) return;
         if (glow == null) {
             Bitmap b = Bitmap.createBitmap(64, 64, Bitmap.Config.ALPHA_8);
@@ -158,7 +161,7 @@ abstract class Sketch extends Scene {
             new Canvas(b).drawRect(0, 0, 64, 64, p);
             glow = b;
         }
-        box.set(x - r, y - r, x + r, y + r);
+        box.set(left, top, right, bottom);
         c.drawBitmap(glow, null, box, light(fill(alpha(strong, color))));
     }
 

@@ -31,8 +31,8 @@ final class FireworksScene extends Sketch {
         boolean willow, twinkles;
     }
 
-    FireworksScene(float dp) {
-        super(dp, 110, 400, 1);
+    FireworksScene(float dp, int high) {
+        super(dp, high, 110, 1);
         for (int i = 0; i < stars.length; i++) stars[i] = new float[] {between(0, W), between(0, H * 0.9f), between(0.6f, 1.1f), between(0, 6)};
         for (int i = 0; i < 14; i++) {
             float x = i * 8.2f - 2, up = between(8, 30), wide = between(6, 11);

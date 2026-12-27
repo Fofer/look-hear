@@ -6,15 +6,16 @@ import android.graphics.Color;
 
 /** A lamp full of glowing liquid, whose wax rises as high as the volume, in the theme's color. */
 final class LavaScene extends Scene {
-    private static final int W = PillView.WIDTH_DP, H = PillView.HEIGHT_DP, BLOBS = 9;
+    private static final int W = PillView.WIDTH_DP, BLOBS = 9;
+    private final int H = high;
     private final int[] pixels = new int[W * H];
     private final Bitmap picture = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
     private final float[] swing = new float[BLOBS], side = new float[BLOBS], size = new float[BLOBS],
             pace = new float[BLOBS], x = new float[BLOBS], y = new float[BLOBS], strong = new float[BLOBS], there = new float[BLOBS];
     private float heat;
 
-    LavaScene(float dp) {
-        super(dp);
+    LavaScene(float dp, int high) {
+        super(dp, high);
         for (int i = 0; i < BLOBS; i++) {
             swing[i] = between(0, 6);
             side[i] = between(-13, 13);

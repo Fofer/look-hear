@@ -714,7 +714,9 @@ public class SettingsActivity extends Activity {
         Theme now = previewTheme ? theme : Theme.now(theme, lightByDay);
         to.pill.setTheme(now, tints[now.ordinal()]);
         to.pill.setWarnAt(warns ? warning.volume : 0);
-        to.setSize(larger, false);
+        boolean tv = always && !VolumeNumberService.isArcActive(getSystemService(AudioManager.class));
+        to.setSize(larger, tv);
+        Icon icon = tv ? this.icon.withoutSoundSystem() : this.icon;
         to.pill.setCircle(icon.circled(this, pour != Pour.NONE));
         to.pill.setLook(icon, format.apply(previewStereo ? Format.STEREO : sample, stereo),
                 allowed.and(new Modes(live.night || previewModes.night, live.speech || previewModes.speech)));

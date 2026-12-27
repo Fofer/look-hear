@@ -7,8 +7,9 @@ import java.util.List;
 
 /** Liquid metal. It has no color of its own, so what shows is a room with a window, bent by its surface. */
 final class MercuryScene extends Scene {
-    private static final int W = 2 * PillView.WIDTH_DP, H = 2 * PillView.HEIGHT_DP, ROOM = 256;
+    private static final int W = 2 * PillView.WIDTH_DP, ROOM = 256;
     private static float[] room;
+    private final int H = 2 * high;
     private final int[] pixels = new int[W * H];
     private final Bitmap picture = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
     private final float[] rowAcross = new float[H], rowDown = new float[H], columnDown = new float[W], edge = new float[W];
@@ -18,8 +19,8 @@ final class MercuryScene extends Scene {
     private final List<float[]> crumbs = new ArrayList<>(); // tiny drops that stay on the glass: x, y, size
     private float speed, stirred = 0.1f, last, tilt, tilting;
 
-    MercuryScene(float dp) {
-        super(dp);
+    MercuryScene(float dp, int high) {
+        super(dp, high);
         if (room == null) room = furnish();
         float a = random.nextFloat(), b = random.nextFloat();
         for (int y = 0, at = 0; y < H; y++) {

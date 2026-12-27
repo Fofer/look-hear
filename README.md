@@ -18,7 +18,7 @@ Some TVs show a volume number for their own speakers but not for a soundbar on H
 - Comes in two sizes.
 - Can warn you when it's loud, from a volume you choose, going from gold to red as it gets louder.
 - Can glow, in ten colors, and grow or shrink when the volume changes. The number can grow on its own too.
-- Can pour in more color, sand, water, soda, coffee, beer, champagne, red wine or mercury when it gets louder, which drains to the bottom of the screen when it gets quieter. Or it can be a snow globe, a lava lamp, a melting candle, a fireplace, smoke, a storm, an aquarium, a plasma globe, a popcorn machine, fireworks, a rocket, a vine, a balloon, holiday lights, a tower of blocks or falling blocks. They can also take turns, in order or at random, changing at most every 15 minutes; hold OK on one to leave it out.
+- Can pour in more color, sand, water, soda, coffee, beer, champagne, red wine or mercury when it gets louder, which drains to the bottom of the screen when it gets quieter. Or it can be a snow globe, a lava lamp, a melting candle, a fireplace, smoke, a storm, an aquarium, a plasma globe, a popcorn machine, fireworks, a rocket, a vine, a balloon, holiday lights, a tower of blocks, falling blocks, an inflatable tube man or a thermometer. They can also take turns, in order or at random, changing at most every 15 minutes; hold OK on one to leave it out.
 - Can rise off the screen and cast a faint light below it when the volume changes, or sink in like a pressed button.
 - Goes back to a plain look with **Reset to defaults**.
 - Shows mute as a word in any of ten colors, a zero, or a crossed-out number, speaker or logo.
@@ -35,7 +35,7 @@ Built for and tested on two setups:
 - It needs Android 9 or newer.
 - The size and position of the pill match those two. Other TVs draw theirs differently, so it probably won't line up.
 - On the Sony, the TV's own bar at the bottom left isn't covered.
-- It shows only while a sound system is in use, unless you turn on **Show on any speakers**. The pill is larger on the TV's own speakers, to cover the taller bar the Hisense shows then. On a TV that puts its own volume display somewhere else, you'd then see both.
+- It shows only while a sound system is in use, unless you turn on **Show on any speakers**. The pill is taller on the TV's own speakers, to cover the taller bar the Hisense shows then. **Larger pill** makes it wider too. On a TV that puts its own volume display somewhere else, you'd then see both.
 - The volume number doesn't depend on Sonos, but the TV has to know the soundbar's volume.
 - The sound format, Night Sound and Speech Enhancement need a Sonos soundbar on the same network.
 - With more than one TV on Sonos, each TV finds its own by matching the volume. There's nothing to choose. If two have the same volume, it waits until one changes.

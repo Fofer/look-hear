@@ -33,8 +33,8 @@ final class BlocksScene extends Sketch {
         float score = Float.MAX_VALUE, fallen, takes;
     }
 
-    BlocksScene(float dp) {
-        super(dp, 110, 400);
+    BlocksScene(float dp, int high) {
+        super(dp, high, 110);
         for (int k = 0; k < 7; k++) {
             for (int turn = 0; turn < 4; turn++) TURNED[k][turn] = turned(SHAPES[k], turn);
             int size = Math.max(8, Math.round(side * across / W)), c = COLORS[k];

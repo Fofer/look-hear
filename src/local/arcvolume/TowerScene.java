@@ -9,9 +9,10 @@ import java.util.List;
 
 /** A tower of wooden blocks as high as the volume. Muting pulls one out badly, and it all comes down. */
 final class TowerScene extends Sketch {
-    private static final float FLOOR = 387, THICK = 16, PI = (float) Math.PI;
-    private static final int LAYERS = 24;
+    private static final float THICK = 16, PI = (float) Math.PI;
     private static Bitmap sides, ends;
+    private final float FLOOR = H - 12;
+    private final int LAYERS = (int) (FLOOR / THICK);
     private final Bitmap wall;
     private final List<Block> blocks = new ArrayList<>(), loose = new ArrayList<>();
     private final Rect from = new Rect();
@@ -28,8 +29,8 @@ final class TowerScene extends Sketch {
         float x, y, angle, vx, vy, spin;
     }
 
-    TowerScene(Context context, float dp) {
-        super(dp, 110, 400);
+    TowerScene(Context context, float dp, int high) {
+        super(dp, high, 110);
         if (sides == null) {
             sides = load(context, R.drawable.wood);
             ends = load(context, R.drawable.wood_ends);

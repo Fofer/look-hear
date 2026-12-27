@@ -38,9 +38,10 @@ class PillHost extends FrameLayout {
     private Pour pour = Pour.NONE;
     private float volume = -1; // the last one it reacted to
     private static final float LARGER = 1.25f;
-    private static final float TV_SPEAKERS = 275f / PillView.HEIGHT_DP; // just over the TV's own, which is taller then
+    private static final int TV_TALL_DP = 275; // just over the TV's own for its built-in speakers
+    private static final float TV_LARGER = TV_TALL_DP / (float) PillView.HEIGHT_DP;
     /** The real pill's window, with room for the larger size. It's as tall as the screen, for what drains out. */
-    static final int WINDOW_WIDTH_DP = Math.round(WIDTH_DP * TV_SPEAKERS), WINDOW_HEIGHT_DP = Math.round(HEIGHT_DP * TV_SPEAKERS);
+    static final int WINDOW_WIDTH_DP = Math.round(WIDTH_DP * TV_LARGER);
 
     private Resize resize = Resize.NONE;
     private Move move = Move.NONE;
@@ -50,6 +51,7 @@ class PillHost extends FrameLayout {
         @Override public void run() { moveTo(0); }
     };
     private float size = 1;
+    private int tall = PillView.HEIGHT_DP;
 
     PillHost(Context context) {
         super(context);
@@ -82,9 +84,20 @@ class PillHost extends FrameLayout {
         Style.prefs(c).edit().putBoolean("larger", on).apply();
     }
 
-    /** Comes before setEffects(), which applies it. */
-    /** @param tvSpeakers whether it has to cover the taller pill the Hisense shows for its own speakers */
-    void setSize(boolean larger, boolean tvSpeakers) { size = tvSpeakers ? TV_SPEAKERS : larger ? LARGER : 1; }
+    /**
+     * Comes before setEffects(), which applies it. For the TV's own speakers it has to cover the taller pill the
+     * Hisense shows then. It's stretched to that height, or if it's larger, scaled up to it.
+     */
+    void setSize(boolean larger, boolean tvSpeakers) {
+        size = !larger ? 1 : tvSpeakers ? TV_LARGER : LARGER;
+        int to = tvSpeakers && !larger ? TV_TALL_DP : PillView.HEIGHT_DP;
+        if (to == tall) return;
+        int more = Math.round(to * getResources().getDisplayMetrics().density) - Math.round(tall * getResources().getDisplayMetrics().density);
+        tall = to;
+        pill.setTall(to);
+        for (int i = 0; i < moving.getChildCount(); i++) moving.getChildAt(i).getLayoutParams().height += more;
+        moving.requestLayout();
+    }
 
     void setEffects(boolean glows, Tint light, Move move, Resize resize, boolean numberGrows,
             Pour pour) {

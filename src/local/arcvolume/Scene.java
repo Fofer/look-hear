@@ -14,6 +14,7 @@ import java.util.Random;
 /** A moving picture that fills the pill up to the volume, in place of the theme's level. */
 abstract class Scene {
     final float dp, w, h;
+    final int high; // in dp
     final Random random = new Random();
     final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     final RectF box = new RectF();
@@ -22,30 +23,33 @@ abstract class Scene {
     float goal; // the level it's on its way to
     float clock = 50 * random.nextFloat(); // seconds
 
-    Scene(float dp) {
+    Scene(float dp, int high) {
         this.dp = dp;
+        this.high = high;
         w = PillView.WIDTH_DP * dp;
-        h = PillView.HEIGHT_DP * dp;
+        h = high * dp;
     }
 
-    static Scene of(Pour pour, Context context) {
+    static Scene of(Pour pour, Context context, int high) {
         float dp = context.getResources().getDisplayMetrics().density;
         switch (pour) {
-            case LAVA: return new LavaScene(dp);
-            case SODA: case COFFEE: case BEER: case CHAMPAGNE: case WINE: return new DrinkScene(dp, pour);
-            case MERCURY: return new MercuryScene(dp);
-            case SNOW: return new SnowScene(dp);
-            case CANDLE: return new CandleScene(dp);
-            case FIRE: return new FireScene(dp);
-            case SMOKE: return new SmokeScene(dp);
-            case STORM: return new StormScene(dp);
-            case AQUARIUM: return new AquariumScene(context, dp);
-            case PLASMA: return new PlasmaScene(dp);
-            case POPCORN: return new PopcornScene(context, dp);
-            case FIREWORKS: return new FireworksScene(dp);
-            case TOWER: return new TowerScene(context, dp);
-            case BLOCKS: return new BlocksScene(dp);
-            case ROCKET: case VINE: case BALLOON: case LIGHTS: return new SimpleScene(dp, pour);
+            case LAVA: return new LavaScene(dp, high);
+            case SODA: case COFFEE: case BEER: case CHAMPAGNE: case WINE: return new DrinkScene(dp, high, pour);
+            case MERCURY: return new MercuryScene(dp, high);
+            case SNOW: return new SnowScene(dp, high);
+            case CANDLE: return new CandleScene(dp, high);
+            case FIRE: return new FireScene(dp, high);
+            case SMOKE: return new SmokeScene(dp, high);
+            case STORM: return new StormScene(dp, high);
+            case AQUARIUM: return new AquariumScene(context, dp, high);
+            case PLASMA: return new PlasmaScene(dp, high);
+            case POPCORN: return new PopcornScene(context, dp, high);
+            case FIREWORKS: return new FireworksScene(dp, high);
+            case TOWER: return new TowerScene(context, dp, high);
+            case BLOCKS: return new BlocksScene(dp, high);
+            case THERMOMETER: return new ThermometerScene(dp, high);
+            case TUBE_MAN: return new TubeManScene(dp, high);
+            case ROCKET: case VINE: case BALLOON: case LIGHTS: return new SimpleScene(dp, high, pour);
             default: return null;
         }
     }
@@ -194,7 +198,7 @@ abstract class Scene {
             if (pour == this.pour && color == this.color) return;
             this.pour = pour;
             this.color = color;
-            Scene scene = of(pour, getContext());
+            Scene scene = of(pour, getContext(), PillView.HEIGHT_DP);
             scene.goal = 0.5f;
             still = Bitmap.createBitmap(Math.round(scene.w), Math.round(scene.h), Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(still);

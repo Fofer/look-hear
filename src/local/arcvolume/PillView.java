@@ -64,7 +64,7 @@ class PillView extends View {
     private Scene scene; // if one draws it
     private long lastScene;
     private final Grains pouring;
-    private final Tubes tubes; // instead, for an outline
+    private Tubes tubes; // instead, for an outline
     private long drainsUntil, landsAt;
     private boolean splashes; // once it lands
     private boolean stirred; // since it was last settled
@@ -84,6 +84,7 @@ class PillView extends View {
 
     /** The middle of the slice to show, in dp from the pill's top, or -1 for the whole pill. */
     private final float slice;
+    private int tall = HEIGHT_DP;
 
     PillView(Context context) { this(context, -1); }
 
@@ -92,10 +93,27 @@ class PillView extends View {
         this.slice = slice;
         dp = getResources().getDisplayMetrics().density;
         pouring = new Grains(dp, false);
-        tubes = new Tubes(dp, WIDTH_DP * dp, HEIGHT_DP * dp, EDGE / 2 * dp);
+        tubes = tubes();
         paint.setTextAlign(Paint.Align.CENTER);
         paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
     }
+
+    private Tubes tubes() { return new Tubes(dp, WIDTH_DP * dp, tall * dp, EDGE / 2 * dp); }
+
+    /** How high it is, in dp. */
+    void setTall(int tall) {
+        if (tall == this.tall) return;
+        this.tall = tall;
+        pouring.stop();
+        tubes = tubes();
+        texture = null;
+        numberY = formatShift = modesY = meterTop = meterBottom = Float.NaN; // no sliding there
+        if (scene != null) scene = Scene.of(pour, getContext(), tall);
+        requestLayout();
+    }
+
+    /** The middle of the icon. */
+    private float iconY() { return ICON_Y + tall - HEIGHT_DP; }
 
     // Small pictures of one part of the pill, for the settings list.
     static PillView volumeSlice(Context c) { return new PillView(c, NUMBER_Y); }
@@ -146,7 +164,7 @@ class PillView extends View {
     void setPour(Pour pour) {
         if (pour == this.pour) return;
         this.pour = pour;
-        scene = Scene.of(pour, getContext());
+        scene = Scene.of(pour, getContext(), tall);
         theme = scene != null ? Theme.FILL : chosen;
         pouring.stop();
         tubes.stop();
@@ -201,11 +219,11 @@ class PillView extends View {
     }
 
     /** The height where an outline's lit part starts. */
-    private float outlineLevel() { return HEIGHT_DP * dp * (style.fill ? 1 - Math.max(0, shown) : 1); }
+    private float outlineLevel() { return tall * dp * (style.fill ? 1 - Math.max(0, shown) : 1); }
 
     /** How far it is from where it pours in down to where it lands. */
     private float drop() {
-        float h = HEIGHT_DP * dp, level = Math.max(0, shown);
+        float h = tall * dp, level = Math.max(0, shown);
         if (metered()) return Float.isNaN(meterTop) ? 60 * dp : (meterBottom - meterTop) * (1 - level) * dp;
         return style.fill || scene != null ? h * (1 - level) : h;
     }
@@ -243,7 +261,7 @@ class PillView extends View {
             if (Math.abs(tilting) < 25) tilting += (random.nextBoolean() ? 1 : -1) * (18 + 34 * random.nextFloat());
             if (!in || bubbles.size() >= 12) return;
             if (bubbles.isEmpty()) bornAt = SystemClock.uptimeMillis();
-            float w = WIDTH_DP * dp, h = HEIGHT_DP * dp, top = h * (1 - shown);
+            float w = WIDTH_DP * dp, h = tall * dp, top = h * (1 - shown);
             for (int i = 3 + random.nextInt(4); i > 0; i--) {
                 bubbles.add(new float[] {w * (0.3f + 0.4f * random.nextFloat()), top + (h - top) * (0.3f + 0.5f * random.nextFloat()),
                         (0.5f + 1.1f * random.nextFloat() * random.nextFloat()) * dp, 16 + 22 * random.nextFloat(),
@@ -524,7 +542,7 @@ class PillView extends View {
     @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
         capsule.reset();
         texture = null;
-        capsule.addRoundRect(0, 0, w, slice < 0 ? h : HEIGHT_DP * dp, w / 2f, w / 2f, Path.Direction.CW);
+        capsule.addRoundRect(0, 0, w, slice < 0 ? h : tall * dp, w / 2f, w / 2f, Path.Direction.CW);
     }
 
     @Override protected void onDraw(Canvas canvas) {
@@ -532,7 +550,7 @@ class PillView extends View {
         int w = getWidth(), h = getHeight();
         if (slice >= 0) {
             canvas.translate(0, h / 2f - slice * dp);
-            h = Math.round(HEIGHT_DP * dp);
+            h = Math.round(tall * dp);
         }
         float left = target - shown;
         boolean landed = SystemClock.uptimeMillis() >= landsAt;
@@ -570,7 +588,7 @@ class PillView extends View {
         }
         if (circled()) {
             paint.setColor(button());
-            canvas.drawCircle(w / 2f, ICON_Y * dp, 18 * dp, paint);
+            canvas.drawCircle(w / 2f, iconY() * dp, 18 * dp, paint);
         }
         paint.setColor(theme.ink);
         drawIcon(canvas, w / 2f);
@@ -610,7 +628,7 @@ class PillView extends View {
         Icon icon = icon();
         // Share the free space, from the pill's top down to the icon or the pill's end.
         float top = theme == Theme.METER ? 8 : 12;
-        float bottom = icon == Icon.NONE ? 164 : icon == Icon.SONOS || icon == Icon.SONOS_TEXT ? 143 : ICON_Y - (circled() ? 18 : 14);
+        float bottom = icon == Icon.NONE ? tall - 10 : iconY() - (icon == Icon.SONOS || icon == Icon.SONOS_TEXT ? 6 : circled() ? 18 : 14);
         float number = silenced() ? crossed == MuteStyle.Crossed.LOGO ? 18 : 26 : numbered() ? numberSize() * 0.72f : 0, mode = modes.any() ? MODE_SIZE : 0;
         float formatTop = formatTop(), tall = formatted ? formatBottom() - formatTop : 0;
         boolean metered = metered();
@@ -755,7 +773,7 @@ class PillView extends View {
             canvas.save();
             canvas.translate(x, numberY * dp);
             canvas.scale(1.25f * scale, 1.25f * scale);
-            canvas.translate(0, -ICON_Y * dp);
+            canvas.translate(0, -iconY() * dp);
             paint.setColor(theme.ink);
             drawOriginal(canvas, 0, background());
             canvas.restore();
@@ -780,7 +798,7 @@ class PillView extends View {
 
     /** Draws the original speaker or the soundbar, with real holes for what's behind it to show through. */
     private void drawOpen(Canvas canvas, float x, boolean bar) {
-        float y = ICON_Y * dp;
+        float y = iconY() * dp;
         Path p = new Path();
         p.setFillType(Path.FillType.EVEN_ODD);
         if (bar) {
@@ -799,7 +817,7 @@ class PillView extends View {
 
     /** A copy of the TV's own speaker icon, with its cones in the color behind it. */
     private void drawOriginal(Canvas canvas, float x, int behind) {
-        float y = ICON_Y * dp;
+        float y = iconY() * dp;
         canvas.drawRoundRect(x - 8 * dp, y - 10 * dp, x + 8 * dp, y + 10 * dp, 2 * dp, 2 * dp, paint);
         paint.setColor(behind);
         canvas.drawCircle(x, y - 5.3f * dp, 1.7f * dp, paint);
@@ -812,20 +830,20 @@ class PillView extends View {
     private void drawIcon(Canvas canvas, float x) {
         switch (icon()) {
             case SONOS:
-                picture(canvas, R.drawable.sonos, x, ICON_Y, 37);
+                picture(canvas, R.drawable.sonos, x, iconY(), 37);
                 break;
             case SONOS_TEXT:
-                line(canvas, "Sonos", ICON_Y, 12);
+                line(canvas, "Sonos", iconY(), 12);
                 break;
             case WAVES:
-                picture(canvas, muted ? R.drawable.speaker_muted : R.drawable.speaker, x, ICON_Y, 24);
+                picture(canvas, muted ? R.drawable.speaker_muted : R.drawable.speaker, x, iconY(), 24);
                 break;
             case SOUNDBAR:
                 if (!circled()) {
                     drawOpen(canvas, x, true);
                     break;
                 }
-                float mid = ICON_Y * dp;
+                float mid = iconY() * dp;
                 canvas.drawRoundRect(x - 14 * dp, mid - 3.5f * dp, x + 14 * dp, mid + 3.5f * dp,
                         3.5f * dp, 3.5f * dp, paint);
                 paint.setColor(button());
