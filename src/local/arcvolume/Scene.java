@@ -2,8 +2,10 @@ package local.arcvolume;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
@@ -19,7 +21,8 @@ abstract class Scene {
     final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     final RectF box = new RectF();
     private static Bitmap puff;
-    boolean muted; // these two are set before it's drawn
+    boolean muted; // these three are set before it's drawn
+    float clear = 6; // how much of the top the number needs, in dp
     float goal; // the level it's on its way to
     float clock = 50 * random.nextFloat(); // seconds
 
@@ -47,6 +50,7 @@ abstract class Scene {
             case FIREWORKS: return new FireworksScene(dp, high);
             case TOWER: return new TowerScene(context, dp, high);
             case BLOCKS: return new BlocksScene(dp, high);
+            case CHASE: return new ChaseScene(dp, high);
             case THERMOMETER: return new ThermometerScene(dp, high);
             case TUBE_MAN: return new TubeManScene(dp, high);
             case ROCKET: case VINE: case BALLOON: case LIGHTS: return new SimpleScene(dp, high, pour);
@@ -191,6 +195,7 @@ abstract class Scene {
         private Pour pour;
         private int color;
         private Bitmap still;
+        private BitmapShader shader;
 
         Thumbnail(Context context) { super(context); }
 
@@ -198,6 +203,11 @@ abstract class Scene {
             if (pour == this.pour && color == this.color) return;
             this.pour = pour;
             this.color = color;
+            shader = null;
+            if (pour == Pour.CHASE) { // it's drawn sideways here
+                invalidate();
+                return;
+            }
             Scene scene = of(pour, getContext(), PillView.HEIGHT_DP);
             scene.goal = 0.5f;
             still = Bitmap.createBitmap(Math.round(scene.w), Math.round(scene.h), Bitmap.Config.ARGB_8888);
@@ -209,11 +219,52 @@ abstract class Scene {
             invalidate();
         }
 
+        /** What to show of it: the middle, from 0 at the top to 1, and how much of the pill's height, in dp. */
+        private float[] framing() {
+            switch (pour) {
+                case LAVA: return new float[] {0.65f, 48};
+                case CANDLE: return new float[] {0.56f, 48};
+                case FIRE: return new float[] {0.7f, 60};
+                case SMOKE: return new float[] {0.68f, 60};
+                case STORM: return new float[] {0.47f, 48};
+                case AQUARIUM: return new float[] {0.71f, 58};
+                case PLASMA: return new float[] {0.73f, 78};
+                case POPCORN: return new float[] {0.49f, 34};
+                case FIREWORKS: return new float[] {0.52f, 40};
+                case ROCKET: return new float[] {0.54f, 56};
+                case VINE: return new float[] {0.64f, 44};
+                case BALLOON: return new float[] {0.49f, 46};
+                case LIGHTS: return new float[] {0.72f, 62};
+                case TOWER: return new float[] {0.6f, 50};
+                case BLOCKS: return new float[] {0.6f, 48};
+                case TUBE_MAN: return new float[] {0.56f, 36};
+                case THERMOMETER: return new float[] {0.8f, 58};
+                default: return new float[] {0.523f, 29}; // around the surface
+            }
+        }
+
+        /** Whether the sides are filled in with its reflection, and not with the color at its edges. */
+        private boolean mirrored() {
+            return pour != Pour.LAVA && pour != Pour.TUBE_MAN && pour != Pour.PLASMA && pour != Pour.ROCKET && pour != Pour.BALLOON && pour != Pour.THERMOMETER && pour != Pour.TOWER;
+        }
+
         @Override protected void onDraw(Canvas canvas) {
+            if (pour == Pour.CHASE) {
+                ChaseScene.picture(canvas, getWidth(), getHeight());
+                return;
+            }
             if (still == null) return;
-            // Mostly what's around the surface.
-            float up = pour == Pour.CANDLE ? 0.42f : pour == Pour.FIRE ? 0.62f : 0.44f;
-            canvas.drawBitmap(still, 0, -up * still.getHeight(), paint);
+            if (shader == null) {
+                shader = new BitmapShader(still, mirrored() ? Shader.TileMode.MIRROR : Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                float[] show = framing();
+                float size = getHeight() / (show[1] / PillView.HEIGHT_DP * still.getHeight());
+                Matrix m = new Matrix();
+                m.setScale(size, size);
+                m.postTranslate((getWidth() - still.getWidth() * size) / 2, getHeight() / 2f - show[0] * still.getHeight() * size);
+                shader.setLocalMatrix(m);
+            }
+            paint.setShader(shader);
+            canvas.drawRect(0, 0, getWidth(), getHeight(), paint);
         }
     }
 }

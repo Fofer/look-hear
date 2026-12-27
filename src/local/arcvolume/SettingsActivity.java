@@ -2,6 +2,8 @@ package local.arcvolume;
 
 import android.app.Activity;
 import android.graphics.Paint;
+import android.content.Context;
+import android.graphics.Canvas;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.media.AudioManager;
@@ -64,6 +66,12 @@ public class SettingsActivity extends Activity {
     private Rotation.Thumbnail rotationPicture;
     private TextView rotationTitle, animationsHeader, themeHeader;
     private Tint.Dots rotationDots;
+    private LinearLayout anyRow; // show on any speakers
+    private Switch anySwitch;
+    private Rotation.RowsThumbnail rowsPicture; // which rows take turns
+    private LinearLayout rowsRow;
+    private TextView rowsTitle;
+    private Tint.Dots rowsDots;
     private final LinearLayout[] themeRows = new LinearLayout[Theme.values().length];
     private PourView.Thumbnail pourPicture;
     private Scene.Thumbnail pourScene, scenePicture;
@@ -93,6 +101,36 @@ public class SettingsActivity extends Activity {
     private SoundSystem.Finder sounds;
 
     /** One row. choose() previews it in memory; click() makes the change that gets saved. */
+    /** What the preview acts out on an animation's row, as the volume may not change with nothing playing. Below 0 is muted. */
+    private static final int[] ACT = {45, 75, 50, 20, 60, -1};
+    private static final long ACT_MS = 1900;
+    private int acting = -1; // which of those it's at, if any
+    private final Runnable nextAct = new Runnable() {
+        @Override public void run() {
+            acting = (acting + 1) % ACT.length;
+            if (VolumeNumberService.host == null) { // or the real one is in its place
+                float level = setVolume(host);
+                host.react(level, level > acted);
+                acted = level;
+            }
+            host.postDelayed(this, ACT_MS);
+        }
+    };
+    private float acted;
+
+    private void act() {
+        if (host == null) return;
+        stopActing();
+        acting = 0;
+        acted = ACT[0] / 100f;
+        host.postDelayed(nextAct, 900);
+    }
+
+    private void stopActing() {
+        acting = -1;
+        if (host != null) host.removeCallbacks(nextAct);
+    }
+
     private abstract class Row {
         TextView mark;
         abstract boolean chosen();
@@ -109,20 +147,26 @@ public class SettingsActivity extends Activity {
         Looks(Pour[] looks) { this.looks = looks; }
         abstract Pour at();
         abstract void move(Pour to);
-        @Override boolean chosen() { return rotation != Rotation.SINGLE || pour.in(looks); }
+        @Override boolean chosen() { return rotation.turns() ? Rotation.Rows.load(SettingsActivity.this).has(looks[0]) : pour.in(looks); }
         @Override void choose() {
-            if (rotation != Rotation.SINGLE) pour = at();
-            else if (!chosen()) pour = looks[0];
+            if (rotation.turns() || !chosen()) pour = at();
+            act();
         }
         @Override void click() {
-            pour = (rotation == Rotation.SINGLE ? pour : at()).next(looks);
-            if (rotation == Rotation.SINGLE) return;
+            act();
+            boolean first = !rotation.turns() && (rotation == Rotation.OFF || !pour.in(looks)); // it isn't in use yet
+            pour = first ? at() : (rotation.turns() ? at() : pour).next(looks);
             if (pour == Pour.NONE) pour = looks[0];
             move(pour);
+            if (!rotation.turns()) {
+                rotation = Rotation.SINGLE;
+                return;
+            }
             if (!hidden.contains(pour)) Rotation.start(SettingsActivity.this, pour); // so the next change of volume shows it
         }
+        @Override void left() { stopActing(); }
         @Override boolean hold() {
-            if (rotation == Rotation.SINGLE) return false;
+            if (!rotation.turns()) return false;
             Rotation.toggleHidden(SettingsActivity.this, at());
             return true;
         }
@@ -169,9 +213,18 @@ public class SettingsActivity extends Activity {
             picture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
             picture.setSample(Style.FILL_NUMBER, false);
             LinearLayout v = add(left, t.title, picture, new Row() {
-                @Override boolean chosen() { return theme == t; }
-                @Override void choose() { theme = t; previewTheme = true; }
+                @Override boolean chosen() { return theme == t && !covered(); }
+                @Override void choose() {
+                    theme = t;
+                    previewTheme = true;
+                    if (covered()) pour = Pour.NONE; // or there'd be nothing to see
+                }
                 @Override void click() {
+                    if (covered()) { // OK brings the theme back, in the color it had
+                        choose();
+                        rotation = Rotation.OFF;
+                        return;
+                    }
                     // If it's already chosen, OK moves on to the next color.
                     int i = t.ordinal();
                     if (theme == t) tints[i] = tints[i].next(Tint.choices(t));
@@ -192,11 +245,6 @@ public class SettingsActivity extends Activity {
             @Override void choose() { larger = true; }
             @Override void click() { larger = !larger; }
         });
-        add(left, "Show on any speakers", PillHost.anySpeakersThumbnail(this), new Row() {
-            @Override boolean chosen() { return always; }
-            @Override void choose() { always = true; }
-            @Override void click() { always = !always; }
-        });
         animationsHeader = header(middle, "Animations");
         rotationPicture = new Rotation.Thumbnail(this);
         LinearLayout rotationRow = add(middle, "", rotationPicture, new Row() {
@@ -206,10 +254,24 @@ public class SettingsActivity extends Activity {
                 follow();
                 rotation = rotation.next();
                 pour = rotation.current(SettingsActivity.this);
+                if (rotation == Rotation.SINGLE && pour == Pour.NONE) pour = sceneAt;
             }
         });
         rotationTitle = (TextView) rotationRow.getChildAt(1);
         rotationDots = addDots(rotationRow, Rotation.values());
+        rowsPicture = new Rotation.RowsThumbnail(this);
+        rowsRow = add(middle, "", rowsPicture, new Row() {
+            @Override boolean chosen() { return false; } // its dots show it
+            @Override void choose() { }
+            @Override void click() {
+                Rotation.Rows.load(SettingsActivity.this).next(SettingsActivity.this).save(SettingsActivity.this);
+                pour = rotation.current(SettingsActivity.this);
+                if (pour.in(Pour.SCENES)) sceneAt = pour;
+                if (pour.in(Pour.POURS)) pourAt = pour;
+            }
+        });
+        rowsTitle = (TextView) rowsRow.getChildAt(1);
+        rowsDots = addDots(rowsRow, Rotation.Rows.values());
         scenePicture = new Scene.Thumbnail(this);
         motionPicture = Scene.motionThumbnail(this);
         FrameLayout scenes = new FrameLayout(this);
@@ -232,6 +294,8 @@ public class SettingsActivity extends Activity {
         });
         pourTitle = (TextView) pourRow.getChildAt(1);
         pourDots = addDots(pourRow, Pour.POURS);
+        middle.removeView(rotationRow); // last, after what it's about
+        middle.addView(rotationRow);
         header(middle, "Volume");
         for (final Style s : Style.values()) {
             PillView picture = PillView.volumeSlice(this);
@@ -396,6 +460,27 @@ public class SettingsActivity extends Activity {
         // Centered under the preview.
         under.setMargins(0, 0, dp(VolumeNumberService.rightDp() + (PillView.WIDTH_DP - RESET_DP) / 2), dp(14));
         screen.addView(corner, under);
+        // This one is about all of it, so it's level with the name, like a switch.
+        LinearLayout top = column();
+        anyRow = add(top, "Show on any speakers", PillHost.anySpeakersThumbnail(this), new Row() {
+            @Override boolean chosen() { return always; }
+            @Override void choose() { always = true; }
+            @Override void click() { always = !always; }
+        });
+        anyRow.removeViewAt(2); // a switch in place of the check mark
+        anyRow.getChildAt(1).setLayoutParams(new LinearLayout.LayoutParams(-2, -2));
+        anySwitch = new Switch(this);
+        LinearLayout.LayoutParams beside = new LinearLayout.LayoutParams(dp(26), dp(15));
+        beside.leftMargin = dp(12);
+        anyRow.addView(anySwitch, beside);
+        FrameLayout.LayoutParams over = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.RIGHT);
+        over.rightMargin = dp(VolumeNumberService.rightDp());
+        screen.addView(top, over);
+        main.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                top.setTranslationY(Math.max(dp(4), t + name.getTop() + (name.getHeight() - top.getMeasuredHeight()) / 2f));
+            }
+        });
         setContentView(screen);
         mark();
         show();
@@ -404,6 +489,7 @@ public class SettingsActivity extends Activity {
 
     @Override protected void onPause() {
         screen = null;
+        stopActing();
         super.onPause();
     }
 
@@ -468,9 +554,19 @@ public class SettingsActivity extends Activity {
         muteTint = Tint.loadMute(this);
     }
 
+    /** Whether the animations have their own colors, so the theme can't be seen. Plain colors, sand and water go with any theme. */
+    private boolean covers(Rotation rotation, Pour pour) {
+        if (!rotation.turns()) return pour.scene();
+        Set<Pour> out = Rotation.hidden(this);
+        for (Pour p : Pour.values()) if (p.scene() && !out.contains(p)) return true;
+        return false;
+    }
+
+    private boolean covered() { return covers(rotation, pour); }
+
     /** The two rows start looking through from the look that was chosen. */
     private void follow() {
-        if (rotation != Rotation.SINGLE) return;
+        if (rotation.turns()) return;
         if (pour.in(Pour.SCENES)) sceneAt = pour;
         if (pour.in(Pour.POURS)) pourAt = pour;
     }
@@ -638,7 +734,7 @@ public class SettingsActivity extends Activity {
         // Only what's chosen shows its colors.
         for (Theme t : Theme.values()) {
             dots[t.ordinal()].choose(tints[t.ordinal()]);
-            dots[t.ordinal()].setVisibility(t == theme ? View.VISIBLE : View.INVISIBLE);
+            dots[t.ordinal()].setVisibility(t == theme && !covered() ? View.VISIBLE : View.INVISIBLE);
         }
         for (Icon i : Icon.values()) {
             Tint.Dots v = circleDots[i.ordinal()];
@@ -652,7 +748,7 @@ public class SettingsActivity extends Activity {
         crossedDots.setVisibility(muteStyle == MuteStyle.CROSSED ? View.VISIBLE : View.INVISIBLE);
         warningWedge.set(warning);
         warningWedge.setVisibility(warns ? View.VISIBLE : View.INVISIBLE);
-        boolean all = rotation != Rotation.SINGLE;
+        boolean all = rotation.turns();
         hidden = Rotation.hidden(this);
         for (Tint.Dots v : new Tint.Dots[] {pourDots, sceneDots}) v.setHidden(all ? hidden : EnumSet.noneOf(Pour.class));
         pourDots.choose(all ? pourAt : pour);
@@ -660,6 +756,8 @@ public class SettingsActivity extends Activity {
         sceneDots.choose(all ? sceneAt : pour);
         sceneDots.setVisibility(all || pour.in(Pour.SCENES) ? View.VISIBLE : View.INVISIBLE);
         rotationDots.choose(rotation);
+        anySwitch.set(always);
+        rowsDots.choose(Rotation.Rows.load(this));
         moveDots.choose(move);
         moveDots.setVisibility(move != Move.NONE ? View.VISIBLE : View.INVISIBLE);
         sizeDots.choose(resize);
@@ -682,9 +780,9 @@ public class SettingsActivity extends Activity {
         pressPicture.setVisibility(move == Move.PRESS ? View.VISIBLE : View.INVISIBLE);
         Theme now = previewTheme ? theme : Theme.now(theme, lightByDay);
         // Named after what's chosen, not what's only being previewed, which would look chosen.
-        Pour saved = Pour.load(this);
         Rotation turns = Rotation.load(this);
-        boolean all = turns != Rotation.SINGLE, pours = all || saved.in(Pour.POURS), scenes = all || saved.in(Pour.SCENES);
+        Pour saved = turns.current(this);
+        boolean all = turns.turns(), pours = all || saved.in(Pour.POURS), scenes = all || saved.in(Pour.SCENES);
         Pour poured = all ? pourAt : pours ? saved : Pour.COLOR, scene = all ? sceneAt : saved;
         int color = tints[now.ordinal()].top;
         if (poured.scene()) pourScene.set(poured, color); else pourPicture.set(poured, color);
@@ -700,9 +798,15 @@ public class SettingsActivity extends Activity {
         strike(sceneTitle, all && out.contains(scene));
         rotationPicture.set(turns);
         rotationTitle.setText(turns.title);
+        Rotation.Rows rows = Rotation.Rows.load(this);
+        rowsPicture.set(rows);
+        rowsTitle.setText(rows.title);
+        rowsRow.setAlpha(all ? 1 : 0.4f);
+        rowsRow.setFocusable(all);
+        rowsRow.setClickable(all);
         animationsHeader.setText(all ? "Animations \u2013 hold OK to hide one" : "Animations");
-        boolean own = !all && saved.scene(); // it has its own colors
-        themeHeader.setText(own ? "Theme (set by the animation)" : "Theme");
+        boolean own = covers(turns, saved);
+        themeHeader.setText(own ? "Theme \u2013 OK turns off the animation" : "Theme");
         for (LinearLayout row : themeRows) row.setAlpha(own && !row.hasFocus() ? 0.4f : 1);
         boolean grows = Style.load(this).number; // or there's nothing to grow
         growRow.setAlpha(grows ? 1 : 0.4f);
@@ -742,6 +846,11 @@ public class SettingsActivity extends Activity {
 
     /** Puts the TV's volume on a pill, and returns it from 0 to 1. */
     private float setVolume(PillHost to) {
+        if (to == host && acting >= 0) {
+            boolean mutes = ACT[acting] < 0;
+            to.pill.set(shownStyle, mutes ? 60 : ACT[acting], 100, mutes);
+            return mutes ? 0 : ACT[acting] / 100f;
+        }
         AudioManager audio = getSystemService(AudioManager.class);
         boolean muted = audio.isStreamMute(AudioManager.STREAM_MUSIC);
         int volume = muted ? VolumeNumberService.lastVolume : audio.getStreamVolume(AudioManager.STREAM_MUSIC);
@@ -777,5 +886,26 @@ public class SettingsActivity extends Activity {
 
     private int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    /** On to the right, off to the left. */
+    private static final class Switch extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private boolean on;
+
+        Switch(Context context) { super(context); }
+
+        void set(boolean on) {
+            this.on = on;
+            invalidate();
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            float w = getWidth(), h = getHeight(), r = h / 2;
+            paint.setColor(on ? 0xFF1E8E3E : 0xFF80868B);
+            canvas.drawRoundRect(0, 0, w, h, r, r, paint);
+            paint.setColor(0xFFFFFFFF);
+            canvas.drawCircle(on ? w - r : r, r, r * 0.74f, paint);
+        }
     }
 }

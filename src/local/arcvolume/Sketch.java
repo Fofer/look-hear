@@ -25,6 +25,7 @@ abstract class Sketch extends Scene {
     float up, down; // 1 when the volume has just gone up or down, then fading
     private final Bitmap picture;
     private final Canvas canvas;
+    float every = FRAME; // how long each picture stays, at least
     private float waiting = 1;
     private boolean started;
 
@@ -60,7 +61,7 @@ abstract class Sketch extends Scene {
 
     @Override final void paint(Canvas to, float level, float time, int color, boolean plain) {
         waiting += time;
-        if (waiting >= FRAME || !started) {
+        if (waiting >= every || !started) {
             float dt = Math.min(0.05f, waiting);
             waiting = 0;
             if (!started) start(level);

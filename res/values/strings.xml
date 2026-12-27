@@ -1,5 +1,6 @@
 <resources>
     <string name="app_name">Look Hear</string>
+    <string name="service_name">Look Hear: On-Screen Volume Display Enhancer</string>
     <string name="tagline">The On-Screen Volume Display Enhancer</string>
     <string name="description">The On-Screen Volume Display Enhancer. Shows the soundbar\'s volume inside the TV\'s volume pill. It can also ask a Sonos soundbar on your home network for its sound format and sound settings. It cannot read the screen or see button presses.</string>
 </resources>

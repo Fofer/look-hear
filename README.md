@@ -22,14 +22,16 @@ Some TVs show a volume number for their own speakers but not for a soundbar on H
 - Comes in two sizes.
 - Can warn you when it's loud, from a volume you choose, going from gold to red as it gets louder.
 - Can glow, in ten colors, and grow or shrink when the volume changes. The number can grow on its own too.
-- Can pour in more color, sand, water, soda, coffee, beer, champagne, red wine or mercury when it gets louder, which drains to the bottom of the screen when it gets quieter. Or it can be a snow globe, a lava lamp, a melting candle, a fireplace, smoke, a storm, an aquarium, a plasma globe, a popcorn machine, fireworks, a rocket, a vine, a balloon, holiday lights, a tower of blocks, falling blocks, an inflatable tube man or a thermometer. They can also take turns, in order or at random, changing at most every 15 minutes; hold OK on one to leave it out.
+- Can pour in more color, sand, water, soda, coffee, beer, champagne, red wine or mercury when it gets louder, which drains to the bottom of the screen when it gets quieter. Or it can be a snow globe, a lava lamp, a melting candle, a fireplace, smoke, a storm, an aquarium, a plasma globe, a popcorn machine, fireworks, a rocket, a vine, a balloon, holiday lights, a tower of blocks, falling blocks, an inflatable tube man, a thermometer or an arcade-style dot chase.
+- Can have the animations take turns, in order or at random, changing at most every 15 minutes. Use only scenes, only pours or both, and hold OK on one to leave it out.
+- Acts out the volume in the settings while you're on an animation, so you can see it move with nothing playing. Choose **Off** to go back to your theme.
 - Can rise off the screen and cast a faint light below it when the volume changes, or sink in like a pressed button.
 - Goes back to a plain look with **Reset to defaults**.
 - Shows mute as a word in any of ten colors, a zero, or a crossed-out number, speaker or logo.
 
 ### The animations
 
-![All 27 animations at volume 70, from pouring color to a thermometer](docs/animations.png)
+![All 28 animations at volume 70, from pouring color to a dot chase](docs/animations.png)
 
 ### The settings
 
@@ -116,7 +118,7 @@ It should say `Success`. If it says there's more than one device, add the TV's a
 
 ### 4. Switch it on
 
-In the TV's **Accessibility** settings, choose **Look Hear** and turn it on. Change the volume, and the number should appear.
+In the TV's **Accessibility** settings, choose **Look Hear: On-Screen Volume Display Enhancer** and turn it on. Change the volume, and the number should appear.
 
 To change how it looks, open **Look Hear** from the TV's apps.
 
@@ -193,4 +195,4 @@ The first build makes a signing key, `signing.jks`. Keep it safe and private: An
 
 Sonos doesn't document the sound format value, so a Sonos update could break that part. Its meanings come from the [SoCo](https://github.com/SoCo/SoCo) project.
 
-This is an unofficial personal project. It isn't affiliated with or endorsed by Sonos, Dolby, Hisense or Google. Their names and logos are trademarks of their owners.
+This is an unofficial personal project. It isn't affiliated with or endorsed by Sonos, Dolby, Hisense or Google. Their names and logos are trademarks of their owners. The dot chase is a homage to 1980s arcade games, and isn't affiliated with or endorsed by Bandai Namco.

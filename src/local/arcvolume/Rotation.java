@@ -13,8 +13,9 @@ import java.util.List;
 import java.util.Random;
 import java.util.Set;
 
-/** Whether one look stays, or they all take turns. */
+/** Whether there are no animations, one stays, or they all take turns. */
 enum Rotation {
+    OFF("Off"),
     SINGLE("Single"),
     ORDER("All, in order"),
     RANDOM("All, random");
@@ -27,6 +28,9 @@ enum Rotation {
     Rotation(String title) { this.title = title; }
 
     Rotation next() { return values()[(ordinal() + 1) % values().length]; }
+
+    /** Whether they take turns. */
+    boolean turns() { return this == ORDER || this == RANDOM; }
 
     /** Every look, in the order they take turns. */
     private static List<Pour> all() {
@@ -65,7 +69,7 @@ enum Rotation {
     static Pour[] comingUp(Context c) {
         Rotation r = load(c);
         Pour now = r.current(c);
-        if (r == SINGLE) return new Pour[] {now};
+        if (!r.turns()) return new Pour[] {now};
         Set<Pour> hidden = hidden(c);
         if (r != RANDOM) upcoming = following(now, hidden);
         else if (upcoming == Pour.NONE || upcoming == now || hidden.contains(upcoming)) upcoming = r.turn(now, hidden, STAYS_MS, ALONE_MS, new Random());
@@ -75,7 +79,7 @@ enum Rotation {
     /** The pill is opening, which is the only time the look may change. */
     static void opening(Context c, long alone) {
         Rotation r = load(c);
-        if (r == SINGLE) return;
+        if (!r.turns()) return;
         SharedPreferences p = Style.prefs(c);
         Pour now = saved(c), next = r.turn(now, hidden(c), System.currentTimeMillis() - p.getLong("turnAt", 0), alone, new Random());
         if (next == now) return;
@@ -90,6 +94,7 @@ enum Rotation {
 
     /** The look to draw now. */
     Pour current(Context c) {
+        if (this == OFF) return Pour.NONE;
         if (this == SINGLE) return Pour.load(c);
         Pour now = saved(c);
         Set<Pour> hidden = hidden(c);
@@ -104,8 +109,52 @@ enum Rotation {
         }
     }
 
-    /** The looks that don't get a turn. */
+    /** Which rows take turns. */
+    enum Rows {
+        BOTH("Scenes and pours"),
+        SCENES("Only scenes"),
+        POURS("Only pours");
+
+        final String title;
+
+        Rows(String title) { this.title = title; }
+
+        boolean has(Pour look) { return this == BOTH || look.in(this == SCENES ? Pour.SCENES : Pour.POURS); }
+
+        static Rows load(Context c) {
+            try {
+                return valueOf(Style.prefs(c).getString("rows", BOTH.name()));
+            } catch (IllegalArgumentException e) {
+                return BOTH;
+            }
+        }
+
+        void save(Context c) { Style.prefs(c).edit().putString("rows", name()).apply(); }
+
+        /** The next one with anything left to show. */
+        Rows next(Context c) {
+            Rows next = this;
+            do next = values()[(next.ordinal() + 1) % values().length]; while (next.empty(c));
+            return next;
+        }
+
+        private boolean empty(Context c) {
+            Set<Pour> out = leftOut(c);
+            for (Pour p : all()) if (has(p) && !out.contains(p)) return false;
+            return true;
+        }
+    }
+
+    /** The looks that don't get a turn, on their own or with their whole row. */
     static Set<Pour> hidden(Context c) {
+        Set<Pour> hidden = leftOut(c);
+        Rows rows = Rows.load(c);
+        for (Pour p : all()) if (!rows.has(p)) hidden.add(p);
+        return hidden;
+    }
+
+    /** The ones left out one by one. */
+    private static Set<Pour> leftOut(Context c) {
         Set<Pour> hidden = EnumSet.noneOf(Pour.class);
         for (String name : Style.prefs(c).getStringSet("hidden", new HashSet<String>())) {
             try {
@@ -119,29 +168,80 @@ enum Rotation {
 
     /** Hides a look or brings it back. The last one can't be hidden. */
     static void toggleHidden(Context c, Pour look) {
-        Set<Pour> hidden = hidden(c);
-        if (!hidden.remove(look)) hidden.add(look);
-        if (hidden.size() >= all().size()) return;
+        Set<Pour> hidden = leftOut(c);
+        Rows rows = Rows.load(c);
+        if (!rows.has(look)) { // its whole row is left out, so this brings that back
+            Rows.BOTH.save(c);
+            hidden.remove(look);
+        } else {
+            if (!hidden.remove(look)) hidden.add(look);
+            boolean any = false;
+            for (Pour p : all()) any |= rows.has(p) && !hidden.contains(p);
+            if (!any) return;
+        }
         Set<String> names = new HashSet<>();
         for (Pour p : hidden) names.add(p.name());
         Style.prefs(c).edit().putStringSet("hidden", names).apply();
     }
 
     static Rotation load(Context c) {
+        Rotation r;
         try {
-            return valueOf(Style.prefs(c).getString("rotation", SINGLE.name()));
+            r = valueOf(Style.prefs(c).getString("rotation", SINGLE.name()));
         } catch (IllegalArgumentException e) {
-            return SINGLE;
+            r = SINGLE;
         }
+        return r == SINGLE && Pour.load(c) == Pour.NONE ? OFF : r; // before 2.48 that was the only way to turn them off
     }
 
     void save(Context c) { Style.prefs(c).edit().putString("rotation", name()).apply(); }
 
-    /** One pill, an arrow, or crossing arrows. */
+    /** A star for the scenes and a drop for the pours, dim when they're left out. */
+    static class RowsThumbnail extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path path = new Path();
+        private Rows rows = Rows.BOTH;
+
+        RowsThumbnail(Context context) { super(context); }
+
+        void set(Rows rows) {
+            this.rows = rows;
+            invalidate();
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            float dp = getResources().getDisplayMetrics().density;
+            canvas.save();
+            canvas.translate(getWidth() / 2f, getHeight() / 2f);
+            canvas.scale(dp, dp);
+            path.reset();
+            for (int i = 0; i < 10; i++) {
+                double turn = Math.PI * i / 5;
+                float r = i % 2 == 0 ? 8 : 3.6f, x = -10 + r * (float) Math.sin(turn), y = 0.5f - r * (float) Math.cos(turn);
+                if (i == 0) path.moveTo(x, y);
+                else path.lineTo(x, y);
+            }
+            path.close();
+            paint.setColor(Theme.FILL.ink);
+            paint.setAlpha(rows == Rows.POURS ? 70 : 255);
+            canvas.drawPath(path, paint);
+            path.reset();
+            path.moveTo(10, -8);
+            path.cubicTo(12, -4, 15.5f, -1, 15.5f, 2.5f);
+            path.cubicTo(15.5f, 9.5f, 4.5f, 9.5f, 4.5f, 2.5f);
+            path.cubicTo(4.5f, -1, 8, -4, 10, -8);
+            path.close();
+            paint.setAlpha(rows == Rows.SCENES ? 70 : 255);
+            canvas.drawPath(path, paint);
+            canvas.restore(); // the rim is drawn after this
+        }
+    }
+
+    /** A crossed-out pill, one pill, an arrow, or crossing arrows. */
     static class Thumbnail extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path path = new Path();
-        private Rotation rotation = SINGLE;
+        private Rotation rotation = OFF;
 
         Thumbnail(Context context) { super(context); }
 
@@ -161,8 +261,12 @@ enum Rotation {
             canvas.scale(dp, dp);
             paint.setStrokeWidth(1.6f);
             path.reset();
-            if (rotation == SINGLE) {
+            if (!rotation.turns()) {
                 path.addRoundRect(-4, -8, 4, 8, 4, 4, Path.Direction.CW);
+                if (rotation == OFF) {
+                    path.moveTo(-9, 8);
+                    path.lineTo(9, -8);
+                }
             } else if (rotation == ORDER) {
                 path.moveTo(-12, 0);
                 path.lineTo(12, 0);

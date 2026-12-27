@@ -27,7 +27,7 @@ enum Icon {
     }
 
     /** Can have a circle behind it. */
-    boolean round() { return this == ORIGINAL || this == WAVES || this == SOUNDBAR; }
+    boolean round() { return this == ORIGINAL || this == WAVES || this == SOUNDBAR || this == SONOS; }
 
     /** With a circle or not. There's a choice for animations of its own, as it hides part of them. */
     boolean circled(Context c, boolean animated) {

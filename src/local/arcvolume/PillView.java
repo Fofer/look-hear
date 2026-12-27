@@ -3,6 +3,7 @@ package local.arcvolume;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
+import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
@@ -13,9 +14,12 @@ import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.SystemClock;
+import android.text.TextUtils;
 import android.view.View;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 /** Draws the whole pill, over the TV's own one or in the settings preview. */
@@ -29,7 +33,7 @@ class PillView extends View {
     // Positions inside the pill, in dp from its top.
     private static final float NUMBER_Y = 87, ICON_Y = 149;
     // Where the number goes to leave even gaps around a sound format below it.
-    private static final float RAISED_NUMBER_Y = 64;
+    private static final float RAISED_NUMBER_Y = 64, NUMBER_ON_TOP_Y = 25;
     // With mode icons, everything moves closer to fit them in.
     private static final float NUMBER_WITH_MODES_Y = 72, NUMBER_WITH_BOTH_Y = 61, FORMAT_SHIFT = -6;
     private static final float MODES_Y = 104, MODES_BELOW_FORMAT_Y = 121, MODE_SIZE = 11;
@@ -64,6 +68,7 @@ class PillView extends View {
     private float target, shown = -1;
     private Pour pour = Pour.NONE;
     private Scene scene; // if one draws it
+    private float topped = 6; // where what's kept at the top ends, in dp
     private long lastScene;
     private final Grains pouring;
     private Tubes tubes; // instead, for an outline
@@ -143,6 +148,9 @@ class PillView extends View {
         numberGrows = on;
         invalidate();
     }
+
+    /** How tall the number is in the arcade game. */
+    private float arcadeSize() { return (numberGrows ? numberSize() : 24) * 0.46f; }
 
     private float numberSize() {
         if (slice >= 0) return 16;
@@ -585,6 +593,7 @@ class PillView extends View {
             canvas.clipPath(capsule);
             scene.muted = muted;
             scene.goal = target;
+            scene.clear = topped;
             scene.draw(canvas, shown, sceneTime(), levelTop(), colored() || loud());
             canvas.restore();
             lastScene = SystemClock.uptimeMillis();
@@ -638,7 +647,7 @@ class PillView extends View {
         Icon icon = icon();
         // Share the free space, from the pill's top down to the icon or the pill's end.
         float top = theme == Theme.METER ? 8 : 12;
-        float bottom = icon == Icon.NONE ? tall - 10 : iconY() - (icon == Icon.SONOS || icon == Icon.SONOS_TEXT ? 6 : circled() ? 18 : 14);
+        float bottom = icon == Icon.NONE ? tall - 10 : iconY() - (circled() ? 18 : icon == Icon.SONOS || icon == Icon.SONOS_TEXT ? 6 : 14);
         float number = silenced() ? crossed == MuteStyle.Crossed.LOGO ? 16 : 26 * CROSSED : numbered() ? numberSize() * 0.72f : 0, mode = modes.any() ? MODE_SIZE : 0;
         float formatTop = formatTop(), tall = formatted ? formatBottom() - formatTop : 0;
         boolean metered = metered();
@@ -647,7 +656,10 @@ class PillView extends View {
         // A meter takes up whatever the gaps don't need.
         float gap = metered ? METER_GAP : room / (count + 1);
         float meter = metered ? room - gap * (count + 1) : 0;
-        float y = top + gap;
+        boolean onTop = pour == Pour.CHASE; // all of it, so it never covers him
+        if (onTop) gap = 5;
+        if (onTop && !muted && numbered()) number = arcadeSize();
+        float y = !onTop ? top + gap : numbered() ? NUMBER_ON_TOP_Y - number / 2 : 18;
         numberSpot = formatSpot = modesSpot = Float.NaN;
         if (numbered()) {
             numberSpot = y + number / 2;
@@ -662,7 +674,11 @@ class PillView extends View {
             formatSpot = y - formatTop;
             y += tall + gap;
         }
-        if (modes.any()) modesSpot = y + mode / 2;
+        if (modes.any()) {
+            modesSpot = y + mode / 2;
+            y += mode + gap;
+        }
+        topped = count > 0 ? y - 3 : 6;
     }
 
     // The edges of what drawFormat draws, in dp from the pill's top.
@@ -757,6 +773,11 @@ class PillView extends View {
             drawSilenced(canvas, x);
             return;
         }
+        if (pour == Pour.CHASE && slice < 0 && !muted && TextUtils.isDigitsOnly(text)) {
+            paint.setColor(0xFFFFFFFF); // it's on black in every theme
+            ChaseScene.number(canvas, text, x, numberY * dp, arcadeSize() * dp, 34 * dp, paint);
+            return;
+        }
         float size = numberSize(), room = (WIDTH_DP - (numberGrows && !muted ? 8 : 10)) * dp;
         paint.setTextSize(size * dp);
         float wide = paint.measureText(text);
@@ -820,7 +841,7 @@ class PillView extends View {
             p.addCircle(x, y + 3 * dp, 4.05f * dp, Path.Direction.CW);
             p.addCircle(x, y + 3 * dp, 2.75f * dp, Path.Direction.CW);
         }
-        if (scene != null) paint.setShadowLayer(2 * dp, 0, 0.5f * dp, 0xD0000000); // like the text's
+        if (shaded()) paint.setShadowLayer(2 * dp, 0, 0.5f * dp, 0xD0000000); // like the text's
         canvas.drawPath(p, paint);
         paint.clearShadowLayer();
     }
@@ -891,6 +912,9 @@ class PillView extends View {
     /** Seconds since the scene was last drawn. */
     private float sceneTime() { return Math.min(50, SystemClock.uptimeMillis() - lastScene) / 1000f; }
 
+    /** Whether what's written needs a shadow to stand out. The arcade game is black there already. */
+    private boolean shaded() { return scene != null && pour != Pour.CHASE; }
+
     /** Text centred on a height, both in dp. */
     private void line(Canvas canvas, String s, float y, float size) {
         line(canvas, s, getWidth() / 2f, y, size);
@@ -899,27 +923,53 @@ class PillView extends View {
     private void line(Canvas canvas, String s, float x, float y, float size) {
         paint.setColor(theme.ink);
         paint.setTextSize(size * dp);
-        if (scene != null) paint.setShadowLayer(2 * dp, 0, 0.5f * dp, 0xD0000000); // whatever is behind it
+        if (shaded()) paint.setShadowLayer(2 * dp, 0, 0.5f * dp, 0xD0000000); // whatever is behind it
         canvas.drawText(s, x, y * dp - (paint.ascent() + paint.descent()) / 2f, paint);
         paint.clearShadowLayer();
     }
 
-    private void picture(Canvas canvas, int id, float x, float y, float size) {
-        Drawable d = getContext().getDrawable(id).mutate();
-        int half = Math.round(size * dp / 2), cx = Math.round(x), cy = Math.round(y * dp);
-        int tall = half * d.getIntrinsicHeight() / d.getIntrinsicWidth();
-        if (scene != null) { // a soft shadow, like the text's
+    /** An icon or a logo, and its shadow. They're kept, and at twice the size, as the pill can be stretched. */
+    private static final class Stamp {
+        final Bitmap shape, shadow;
+        final int left, top; // from the shape's corner to its shadow's
+
+        Stamp(Context c, int id, int wide, int tall, float dp) {
+            Drawable d = c.getDrawable(id).mutate();
+            shape = Bitmap.createBitmap(wide, tall, Bitmap.Config.ALPHA_8);
             d.setTint(0xFF000000);
-            d.setAlpha(45);
-            for (int i = 0; i < 8; i++) {
-                int across = Math.round((float) Math.cos(i * Math.PI / 4) * 0.9f * dp), down = Math.round(((float) Math.sin(i * Math.PI / 4) * 0.9f + 0.4f) * dp);
-                d.setBounds(cx - half + across, cy - tall + down, cx + half + across, cy + tall + down);
-                d.draw(canvas);
-            }
-            d.setAlpha(255);
+            d.setBounds(0, 0, wide, tall);
+            d.draw(new Canvas(shape));
+            Paint soft = new Paint();
+            soft.setMaskFilter(new BlurMaskFilter(FINE * 1.8f * dp, BlurMaskFilter.Blur.NORMAL));
+            int[] corner = new int[2];
+            shadow = shape.extractAlpha(soft, corner);
+            left = corner[0];
+            top = corner[1];
         }
-        d.setTint(theme.ink);
-        d.setBounds(cx - half, cy - tall, cx + half, cy + tall);
-        d.draw(canvas);
+    }
+
+    private static final int FINE = 2;
+    private final Map<Long, Stamp> stamps = new HashMap<>();
+    private final Paint stamping = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+
+    private void picture(Canvas canvas, int id, float x, float y, float size) {
+        int wide = 2 * Math.round(size * dp / 2) * FINE;
+        long key = (long) id << 16 | wide;
+        Stamp s = stamps.get(key);
+        if (s == null) {
+            Drawable d = getContext().getDrawable(id);
+            if (stamps.size() > 12) stamps.clear(); // a growing one has many sizes
+            stamps.put(key, s = new Stamp(getContext(), id, wide, Math.max(1, wide * d.getIntrinsicHeight() / d.getIntrinsicWidth()), dp));
+        }
+        canvas.save();
+        canvas.translate(Math.round(x) - wide / 2f / FINE, Math.round(y * dp) - Math.round(s.shape.getHeight() / 2f / FINE));
+        canvas.scale(1f / FINE, 1f / FINE);
+        if (shaded() && !(circled() && y == iconY())) { // a soft shadow, like the text's
+            stamping.setColor(0xB0000000);
+            canvas.drawBitmap(s.shadow, s.left, s.top + FINE * 0.5f * dp, stamping);
+        }
+        stamping.setColor(theme.ink);
+        canvas.drawBitmap(s.shape, 0, 0, stamping);
+        canvas.restore();
     }
 }
