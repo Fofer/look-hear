@@ -78,9 +78,9 @@ final class MercuryScene extends Scene {
     private static int in(int i) { return Math.max(0, Math.min(ROOM - 1, i)); }
 
     @Override void react(boolean louder, float to) {
+        if (louder) return; // nothing moves until what's poured lands
         stirred = Math.min(1, stirred + 0.35f);
         slosh();
-        if (louder) return;
         for (int i = 2 + random.nextInt(3); i > 0 && beads.size() < 9; i--) { // left behind on the glass
             beads.add(new float[] {between(0.12f, 0.88f) * w, last + between(1, 7) * dp, between(0.8f, 2.3f) * dp, between(0.1f, 0.9f), 0});
         }
