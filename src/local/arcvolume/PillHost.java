@@ -38,9 +38,9 @@ class PillHost extends FrameLayout {
     private Pour pour = Pour.NONE;
     private float volume = -1; // the last one it reacted to
     private static final float LARGER = 1.25f;
-    private static final float TV_SPEAKERS = 190f / PillView.HEIGHT_DP; // the height of the TV's own
+    private static final float TV_SPEAKERS = 275f / PillView.HEIGHT_DP; // just over the TV's own, which is taller then
     /** The real pill's window, with room for the larger size. It's as tall as the screen, for what drains out. */
-    static final int WINDOW_WIDTH_DP = Math.round(WIDTH_DP * LARGER), WINDOW_HEIGHT_DP = Math.round(HEIGHT_DP * LARGER);
+    static final int WINDOW_WIDTH_DP = Math.round(WIDTH_DP * TV_SPEAKERS), WINDOW_HEIGHT_DP = Math.round(HEIGHT_DP * TV_SPEAKERS);
 
     private Resize resize = Resize.NONE;
     private Move move = Move.NONE;
@@ -84,7 +84,7 @@ class PillHost extends FrameLayout {
 
     /** Comes before setEffects(), which applies it. */
     /** @param tvSpeakers whether it has to cover the taller pill the Hisense shows for its own speakers */
-    void setSize(boolean larger, boolean tvSpeakers) { size = larger ? LARGER : tvSpeakers ? TV_SPEAKERS : 1; }
+    void setSize(boolean larger, boolean tvSpeakers) { size = tvSpeakers ? TV_SPEAKERS : larger ? LARGER : 1; }
 
     void setEffects(boolean glows, Tint light, Move move, Resize resize, boolean numberGrows,
             Pour pour) {

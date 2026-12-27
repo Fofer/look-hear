@@ -35,7 +35,7 @@ Built for and tested on two setups:
 - It needs Android 9 or newer.
 - The size and position of the pill match those two. Other TVs draw theirs differently, so it probably won't line up.
 - On the Sony, the TV's own bar at the bottom left isn't covered.
-- It shows only while a sound system is in use, unless you turn on **Show on any speakers**. On a TV that puts its own volume display somewhere else, you'd then see both.
+- It shows only while a sound system is in use, unless you turn on **Show on any speakers**. The pill is larger on the TV's own speakers, to cover the taller bar the Hisense shows then. On a TV that puts its own volume display somewhere else, you'd then see both.
 - The volume number doesn't depend on Sonos, but the TV has to know the soundbar's volume.
 - The sound format, Night Sound and Speech Enhancement need a Sonos soundbar on the same network.
 - With more than one TV on Sonos, each TV finds its own by matching the volume. There's nothing to choose. If two have the same volume, it waits until one changes.
