@@ -43,7 +43,13 @@ enum Tint {
     /** The colors a theme comes in. The first is its plain one. */
     static Tint[] choices(Theme theme) {
         if (theme == Theme.LIGHT) return new Tint[] {WHITE, GRAY}; // white over gray, or the reverse
+        if (theme == Theme.POCKET) return new Tint[] {LIME, GRAY}; // the two kinds of screen
         Tint[] colors = Arrays.copyOfRange(values(), 1, values().length);
+        if (theme == Theme.BLOCKS) { // green first, as they were
+            colors[0] = GREEN;
+            colors[Arrays.asList(values()).indexOf(GREEN) - 1] = WHITE;
+            return colors;
+        }
         colors[0] = theme == Theme.FILL ? GRAY : WHITE; // white would hide the text on a fill
         return colors;
     }

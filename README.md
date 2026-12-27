@@ -8,7 +8,7 @@ Some TVs show a volume number for their own speakers but not for a soundbar on H
 
 ![A short preview: the volume number, then pills with fish, a tube man, fireworks, drinks and popcorn](docs/preview.webp)
 
-<img src="docs/themes.png" width="550" alt="The four themes, Fill, Meter, Outline and Light, showing the volume with Dolby Atmos, DTS 5.1 and Dolby Digital Plus 5.1">
+<img src="docs/themes.png" width="700" alt="The six themes: Fill, Meter, Outline, Light, Blocks and Pocket screen, showing the volume and sound formats such as Dolby Atmos">
 
 ## What it does
 
@@ -17,12 +17,12 @@ Some TVs show a volume number for their own speakers but not for a soundbar on H
 - Shows an icon when Night Sound or Speech Enhancement is on.
 - Spaces everything to suit what you've chosen to show.
 - Lets you choose the icon at the bottom of the pill, with or without a circle behind it.
-- Has four themes: Fill, Meter, Outline and Light. Fill, Meter and Outline come in ten colors, and Light can be reversed: press OK again for the next one.
+- Has six themes: Fill, Meter, Outline, Light, and two in 8-bit style, Blocks and Pocket screen. Most come in ten colors, Light can be reversed, and Pocket screen comes in green or gray: press OK again for the next one.
 - Can switch to Light by day (7 am to 7 pm) and a dark theme at night.
 - Comes in two sizes.
 - Can warn you when it's loud, from a volume you choose, going from gold to red as it gets louder.
 - Can glow, in ten colors, and grow or shrink when the volume changes. The number can grow on its own too.
-- Can pour in more color, sand, water, soda, coffee, beer, champagne, red wine or mercury when it gets louder, which drains to the bottom of the screen when it gets quieter. Or it can be a snow globe, a lava lamp, a melting candle, a fireplace, smoke, a storm, an aquarium, a plasma globe, a popcorn machine, fireworks, a rocket, a vine, a balloon, holiday lights, a tower of blocks, falling blocks, an inflatable tube man, a thermometer or an arcade-style dot chase.
+- Can pour in more color, sand, water, soda, coffee, beer, champagne, red wine or mercury when it gets louder, which drains to the bottom of the screen when it gets quieter. Or it can be a snow globe, a lava lamp, a melting candle, a fireplace, smoke, a storm, an aquarium, a plasma globe, a popcorn machine, fireworks, a rocket, a vine, a balloon, holiday lights, a tower of blocks, falling blocks, an inflatable tube man, a thermometer or an 8-bit race car, which crashes when you mute it.
 - Can have the animations take turns, in order or at random, changing at most every 15 minutes. Use only scenes, only pours or both, and hold OK on one to leave it out.
 - Acts out the volume in the settings while you're on an animation, so you can see it move with nothing playing. Choose **Off** to go back to your theme.
 - Can rise off the screen and cast a faint light below it when the volume changes, or sink in like a pressed button.
@@ -31,7 +31,7 @@ Some TVs show a volume number for their own speakers but not for a soundbar on H
 
 ### The animations
 
-![All 28 animations at volume 70, from pouring color to a dot chase](docs/animations.png)
+![All 28 animations at volume 70, from pouring color to a race car](docs/animations.png)
 
 ### The settings
 
@@ -195,4 +195,4 @@ The first build makes a signing key, `signing.jks`. Keep it safe and private: An
 
 Sonos doesn't document the sound format value, so a Sonos update could break that part. Its meanings come from the [SoCo](https://github.com/SoCo/SoCo) project.
 
-This is an unofficial personal project. It isn't affiliated with or endorsed by Sonos, Dolby, Hisense or Google. Their names and logos are trademarks of their owners. The dot chase is a homage to 1980s arcade games, and isn't affiliated with or endorsed by Bandai Namco.
+This is an unofficial personal project. It isn't affiliated with or endorsed by Sonos, Dolby, Hisense or Google. Their names and logos are trademarks of their owners.

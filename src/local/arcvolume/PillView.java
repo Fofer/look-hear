@@ -45,6 +45,7 @@ class PillView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path capsule = new Path();
     private final float dp;
+    private static final float CELL = 2; // an 8-bit look's pixels, in dp
     private static final float CROSSED = 0.85f; // so the red line doesn't take over the pill
     private static final float DOLBY_WIDE = 34, SONOS_WIDE = 31; // clear of the shading on the curved looks
     private Theme theme = Theme.FILL, chosen = theme; // a scene takes the place of the chosen one
@@ -135,6 +136,7 @@ class PillView extends View {
         chosen = theme;
         this.theme = scene != null ? Theme.FILL : theme;
         this.tint = tint;
+        shape();
         invalidate();
     }
 
@@ -149,8 +151,9 @@ class PillView extends View {
         invalidate();
     }
 
-    /** How tall the number is in the arcade game. */
-    private float arcadeSize() { return (numberGrows ? numberSize() : 24) * 0.46f; }
+    /** Whether the number is in pixels, and how tall it is then. */
+    private boolean pixelated() { return theme.pixels() || pour == Pour.RACE; }
+    private float pixelsTall() { return pour == Pour.RACE ? (numberGrows && !muted ? numberSize() : 24) * 0.63f : numberSize() * 0.72f; }
 
     private float numberSize() {
         if (slice >= 0) return 16;
@@ -178,6 +181,7 @@ class PillView extends View {
         // Only the real pill uses up what was prepared for it, not the settings.
         scene = getContext() instanceof VolumeNumberService ? Backstage.take(pour, getContext(), tall) : Scene.of(pour, getContext(), tall);
         theme = scene != null ? Theme.FILL : chosen;
+        shape();
         pouring.stop();
         tubes.stop();
         drainsUntil = landsAt = 0;
@@ -241,7 +245,7 @@ class PillView extends View {
     }
 
     /** Whether it runs out of the pill's bottom, or its top if it's smoke. A meter doesn't reach that far, so its level just drops. */
-    boolean drainsOut() { return scene != null ? pour.in(Pour.POURS) || pour == Pour.SMOKE : theme != Theme.METER; }
+    boolean drainsOut() { return scene != null ? pour.in(Pour.POURS) || pour == Pour.SMOKE : !theme.column(); }
 
     /** Where the level was before, for a pill that's only just opening. */
     void startFrom(float level) { shown = level; }
@@ -452,7 +456,7 @@ class PillView extends View {
 
     private void drawPour(Canvas canvas, int w, int h) {
         if (metered()) {
-            float half = METER_WIDTH / 2 * dp;
+            float half = (theme.pixels() ? 5 : METER_WIDTH / 2) * dp;
             pouring.draw(canvas, w / 2f, meterTop * dp,
                     (meterBottom - (meterBottom - meterTop) * shown) * dp, half * 0.7f);
         } else {
@@ -475,22 +479,23 @@ class PillView extends View {
 
     // The color of the fill, meter or outline.
     private int levelTop() {
-        return loud() ? heat().top : material() ? pour.color(true, theme == Theme.LIGHT) : tint.top;
+        return loud() ? heat().top : material() ? pour.color(true, theme == Theme.LIGHT) : theme == Theme.POCKET ? 0xFF56693A : tint.top;
     }
     private int levelBottom() {
-        return loud() ? heat().bottom : material() ? pour.color(false, theme == Theme.LIGHT) : tint.bottom;
+        return loud() ? heat().bottom : material() ? pour.color(false, theme == Theme.LIGHT) : theme == Theme.POCKET ? theme.ink : tint.bottom;
     }
 
     /** Whether the whole pill is in the color chosen for the word Mute. */
     private boolean colored() { return muted && muteStyle == MuteStyle.WORD && muteTint != Tint.GRAY; }
 
-    private int mutePill() { return theme == Theme.LIGHT ? muteTint.lightMutePill : muteTint.mutePill; }
+    private int mutePill() { return theme.pale() ? muteTint.lightMutePill : muteTint.mutePill; }
 
     /** What's behind everything else. */
     private int background() {
         if (colored()) return mutePill();
-        if (loud()) return theme == Theme.LIGHT ? heat().lightPill : heat().pill;
+        if (loud()) return theme.pale() ? heat().lightPill : heat().pill;
         if (theme == Theme.FILL && tint == Tint.GRAY) return Theme.TILE;
+        if (theme == Theme.POCKET && tint == Tint.GRAY) return 0xFFBDC2C6;
         return reversed() ? LIGHT_FILL : theme.pill;
     }
 
@@ -512,18 +517,18 @@ class PillView extends View {
     private int button() {
         if (colored()) { // a shade away from the pill
             int c = mutePill();
-            return theme == Theme.LIGHT
+            return theme.pale()
                     ? Color.rgb((Color.red(c) * 3 + 255) / 4, (Color.green(c) * 3 + 255) / 4, (Color.blue(c) * 3 + 255) / 4)
                     : Color.rgb(Color.red(c) * 3 / 4, Color.green(c) * 3 / 4, Color.blue(c) * 3 / 4);
         }
-        if (loud()) return theme == Theme.LIGHT ? heat().lightButton : heat().button;
-        return theme.button;
+        if (loud()) return theme.pale() ? heat().lightButton : heat().button;
+        return theme == Theme.POCKET && tint == Tint.GRAY ? 0xFFA6ABB0 : theme.button;
     }
 
     /** Being muted is always written out, even if the volume isn't. */
     private boolean numbered() { return style.number || muted; }
 
-    private boolean metered() { return theme == Theme.METER && style.fill && !colored(); }
+    private boolean metered() { return theme.column() && style.fill && !colored(); }
 
 
     /** While muted, volume is what it was before, or -1 if that's not known. */
@@ -558,9 +563,35 @@ class PillView extends View {
     }
 
     @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
-        capsule.reset();
         texture = null;
-        capsule.addRoundRect(0, 0, w, slice < 0 ? h : tall * dp, w / 2f, w / 2f, Path.Direction.CW);
+        shape();
+    }
+
+    /** The pill's outline. */
+    private void shape() {
+        float w = getWidth(), h = slice < 0 ? getHeight() : tall * dp;
+        capsule.reset();
+        if (w <= 0) return;
+        if (theme == Theme.POCKET) Pixels.box(capsule, w, h, 0, CELL * dp, 3);
+        else if (pixelated()) Pixels.pill(capsule, w, h, 0, CELL * dp);
+        else capsule.addRoundRect(0, 0, w, h, w / 2f, w / 2f, Path.Direction.CW);
+    }
+
+    /** The stepped border of an 8-bit theme, with the pill's color inside it. */
+    private void drawFrame(Canvas canvas, int w, int h) {
+        boolean pocket = theme == Theme.POCKET;
+        paint.setColor(pocket ? theme.ink : theme.pill);
+        canvas.drawPath(capsule, paint);
+        if (!pocket) {
+            Pixels.pill(surface, w, h, CELL * dp, CELL * dp);
+            paint.setColor(muted ? 0xFF8A8F9C : levelTop());
+            canvas.drawPath(surface, paint);
+            Pixels.pill(surface, w, h, 3 * CELL * dp, CELL * dp);
+        } else {
+            Pixels.box(surface, w, h, 2 * CELL * dp, CELL * dp, 2);
+        }
+        paint.setColor(background());
+        canvas.drawPath(surface, paint);
     }
 
     @Override protected void onDraw(Canvas canvas) {
@@ -586,20 +617,26 @@ class PillView extends View {
         } else {
             shown = target;
         }
-        paint.setColor(background());
-        canvas.drawPath(capsule, paint);
+        if (theme.pixels()) {
+            drawFrame(canvas, w, h);
+        } else {
+            paint.setColor(background());
+            canvas.drawPath(capsule, paint);
+        }
         if (scene != null) {
             canvas.save();
             canvas.clipPath(capsule);
             scene.muted = muted;
             scene.goal = target;
             scene.clear = topped;
+            Icon below = icon();
+            scene.foot = below == Icon.NONE ? 5 : tall - iconY() + (circled() ? 20 : below == Icon.SONOS || below == Icon.SONOS_TEXT ? 8 : 13);
             scene.draw(canvas, shown, sceneTime(), levelTop(), colored() || loud());
             canvas.restore();
             lastScene = SystemClock.uptimeMillis();
             postInvalidateOnAnimation();
         } else if (theme == Theme.OUTLINE && !colored()) drawEdge(canvas, w, h);
-        else if (!colored() && style.fill && theme != Theme.METER) drawFill(canvas, w, h);
+        else if (!colored() && style.fill && !theme.column()) drawFill(canvas, w, h);
         if (pouring.running() && !metered()) drawPour(canvas, w, h);
         if (tubes.running()) {
             tubes.draw(canvas, outlineLevel());
@@ -646,7 +683,7 @@ class PillView extends View {
         }
         Icon icon = icon();
         // Share the free space, from the pill's top down to the icon or the pill's end.
-        float top = theme == Theme.METER ? 8 : 12;
+        float top = theme == Theme.METER ? 8 : theme == Theme.POCKET ? 6 : 12;
         float bottom = icon == Icon.NONE ? tall - 10 : iconY() - (circled() ? 18 : icon == Icon.SONOS || icon == Icon.SONOS_TEXT ? 6 : 14);
         float number = silenced() ? crossed == MuteStyle.Crossed.LOGO ? 16 : 26 * CROSSED : numbered() ? numberSize() * 0.72f : 0, mode = modes.any() ? MODE_SIZE : 0;
         float formatTop = formatTop(), tall = formatted ? formatBottom() - formatTop : 0;
@@ -656,9 +693,9 @@ class PillView extends View {
         // A meter takes up whatever the gaps don't need.
         float gap = metered ? METER_GAP : room / (count + 1);
         float meter = metered ? room - gap * (count + 1) : 0;
-        boolean onTop = pour == Pour.CHASE; // all of it, so it never covers him
+        boolean onTop = pour == Pour.RACE; // all of it, so it never covers the car
         if (onTop) gap = 5;
-        if (onTop && !muted && numbered()) number = arcadeSize();
+        if (onTop && !silenced() && numbered()) number = pixelsTall();
         float y = !onTop ? top + gap : numbered() ? NUMBER_ON_TOP_Y - number / 2 : 18;
         numberSpot = formatSpot = modesSpot = Float.NaN;
         if (numbered()) {
@@ -756,6 +793,10 @@ class PillView extends View {
     }
 
     private void drawMeter(Canvas canvas, float x) {
+        if (theme.pixels()) {
+            drawColumn(canvas, x);
+            return;
+        }
         float half = METER_WIDTH / 2 * dp, top = meterTop * dp, bottom = meterBottom * dp;
         paint.setColor(TRACK);
         canvas.drawRoundRect(x - half, top, x + half, bottom, half, half, paint);
@@ -767,15 +808,57 @@ class PillView extends View {
         paint.setShader(null);
     }
 
+    /** The level of an 8-bit theme: a stack of blocks, or a striped bar in a frame. */
+    private void drawColumn(Canvas canvas, float x) {
+        boolean small = slice >= 0;
+        float half = (small ? 5 : 12) * dp, top = Math.round(meterTop * dp), bottom = Math.round(meterBottom * dp), line = small ? dp : CELL * dp;
+        paint.setAntiAlias(false);
+        if (theme == Theme.BLOCKS) {
+            int count = Math.max(3, Math.min(small ? 4 : 99, Math.round((bottom - top) / (10 * dp))));
+            float each = (bottom - top + line) / count;
+            int lit = shown <= 0 ? 0 : Math.max(1, Math.round(shown * count));
+            for (int i = 0; i < count; i++) {
+                float to = Math.round(bottom - i * each), from = Math.round(bottom - (i + 1) * each + line);
+                paint.setColor(i < lit ? Tint.mix(levelBottom(), 0xFF000000, 0.15f) : theme.button);
+                canvas.drawRect(x - half, from, x + half, to, paint);
+                if (i >= lit) continue;
+                float edge = Math.min(line, (to - from) / 3);
+                paint.setColor(levelTop());
+                canvas.drawRect(x - half, from, x + half, to - edge, paint);
+                paint.setColor(Tint.mix(levelTop(), 0xFFFFFFFF, 0.6f)); // it's lit from above
+                canvas.drawRect(x - half, from, x + half - edge, from + edge, paint);
+            }
+        } else {
+            half += small ? 0 : 2 * dp;
+            paint.setColor(theme.ink);
+            canvas.drawRect(x - half, top, x + half, bottom, paint);
+            paint.setColor(background());
+            canvas.drawRect(x - half + line, top + line, x + half - line, bottom - line, paint);
+            float in = small ? line : 2 * line, room = bottom - top - 2 * in;
+            float from = Math.round((bottom - in - room * shown) / line) * line;
+            if (shown > 0) {
+                paint.setColor(levelTop());
+                canvas.drawRect(x - half + in, Math.max(top + in, from), x + half - in, bottom - in, paint);
+                paint.setColor(levelBottom());
+                for (float y = Math.max(top + in, from); y < bottom - in; y += 2 * line) {
+                    canvas.drawRect(x - half + in, y, x + half - in, Math.min(bottom - in, y + line), paint);
+                }
+            }
+        }
+        paint.setAntiAlias(true);
+    }
+
     /** The number, shrunk if it's too wide, like 100 or Mute. */
     private void drawNumber(Canvas canvas, float x) {
         if (silenced()) {
             drawSilenced(canvas, x);
             return;
         }
-        if (pour == Pour.CHASE && slice < 0 && !muted && TextUtils.isDigitsOnly(text)) {
-            paint.setColor(0xFFFFFFFF); // it's on black in every theme
-            ChaseScene.number(canvas, text, x, numberY * dp, arcadeSize() * dp, 34 * dp, paint);
+        if (pixelated() && Pixels.knows(text)) {
+            paint.setColor(pour == Pour.RACE ? 0xFFFFFFFF : theme.ink); // the road is as dark in every theme
+            float tall = slice >= 0 ? 12 : pixelsTall();
+            float wide = Pixels.write(canvas, text, x, numberY * dp, tall * dp, (slice >= 0 ? 24 : pour == Pour.RACE ? 28 : 34) * dp, paint);
+            if (muted && muteStyle == MuteStyle.CROSSED && !text.equals("Mute")) slash(canvas, x, wide / 2 + 2 * dp, tall * 0.6f * dp);
             return;
         }
         float size = numberSize(), room = (WIDTH_DP - (numberGrows && !muted ? 8 : 10)) * dp;
@@ -912,8 +995,8 @@ class PillView extends View {
     /** Seconds since the scene was last drawn. */
     private float sceneTime() { return Math.min(50, SystemClock.uptimeMillis() - lastScene) / 1000f; }
 
-    /** Whether what's written needs a shadow to stand out. The arcade game is black there already. */
-    private boolean shaded() { return scene != null && pour != Pour.CHASE; }
+    /** Whether what's written needs a shadow to stand out. */
+    private boolean shaded() { return scene != null; }
 
     /** Text centred on a height, both in dp. */
     private void line(Canvas canvas, String s, float y, float size) {

@@ -66,8 +66,11 @@ public class SettingsActivity extends Activity {
     private Rotation.Thumbnail rotationPicture;
     private TextView rotationTitle, animationsHeader, themeHeader;
     private Tint.Dots rotationDots;
-    private LinearLayout anyRow; // show on any speakers
-    private Switch anySwitch;
+    private LinearLayout anyRow, largerRow; // the switches at the top
+    private Switch anySwitch, largerSwitch;
+    // The rows that don't matter while the last choice of their section, Hide, is chosen.
+    private final LinearLayout[] iconRows = new LinearLayout[Icon.values().length - 1], formatRows = new LinearLayout[FormatStyle.values().length - 1];
+    private LinearLayout stereoRow;
     private Rotation.RowsThumbnail rowsPicture; // which rows take turns
     private LinearLayout rowsRow;
     private TextView rowsTitle;
@@ -240,11 +243,6 @@ public class SettingsActivity extends Activity {
             @Override void choose() { lightByDay = true; }
             @Override void click() { lightByDay = !lightByDay; }
         });
-        add(left, "Larger pill", PillHost.largerThumbnail(this), new Row() {
-            @Override boolean chosen() { return larger; }
-            @Override void choose() { larger = true; }
-            @Override void click() { larger = !larger; }
-        });
         animationsHeader = header(middle, "Animations");
         rotationPicture = new Rotation.Thumbnail(this);
         LinearLayout rotationRow = add(middle, "", rotationPicture, new Row() {
@@ -395,19 +393,21 @@ public class SettingsActivity extends Activity {
         for (final FormatStyle f : FormatStyle.values()) {
             PillView picture = PillView.formatSlice(this);
             picture.setLook(Icon.NONE, f.apply(sample, true), Modes.NONE);
-            add(right, f.title, picture, new Row() {
+            LinearLayout row = add(right, f.title, picture, new Row() {
                 @Override boolean chosen() { return format == f; }
                 @Override void choose() { format = f; }
             });
+            if (f != FormatStyle.HIDE) formatRows[f.ordinal()] = row;
         }
         header(right, "Plain stereo or mono");
         for (final boolean on : new boolean[] {true, false}) {
             PillView picture = PillView.formatSlice(this);
             picture.setLook(Icon.NONE, on ? Format.STEREO : Format.NONE, Modes.NONE);
-            add(right, on ? "Label it" : "Hide", picture, new Row() {
+            LinearLayout row = add(right, on ? "Label it" : "Hide", picture, new Row() {
                 @Override boolean chosen() { return stereo == on; }
                 @Override void choose() { stereo = on; previewStereo = true; }
             });
+            if (on) stereoRow = row;
         }
         header(right, "Show an icon when it's on");
         for (final boolean night : new boolean[] {true, false}) {
@@ -440,6 +440,7 @@ public class SettingsActivity extends Activity {
                 }
             });
             iconPictures[i.ordinal()] = picture;
+            if (i != Icon.NONE) iconRows[i.ordinal()] = row;
             if (i.round()) circleDots[i.ordinal()] = addDots(row, Icon.Circle.values());
         }
 
@@ -460,19 +461,23 @@ public class SettingsActivity extends Activity {
         // Centered under the preview.
         under.setMargins(0, 0, dp(VolumeNumberService.rightDp() + (PillView.WIDTH_DP - RESET_DP) / 2), dp(14));
         screen.addView(corner, under);
-        // This one is about all of it, so it's level with the name, like a switch.
-        LinearLayout top = column();
+        // These are about all of it, so they're level with the name, as switches.
+        LinearLayout top = new LinearLayout(this);
+        largerRow = add(top, "Larger pill", PillHost.largerThumbnail(this), new Row() {
+            @Override boolean chosen() { return larger; }
+            @Override void choose() { larger = true; }
+            @Override void click() { larger = !larger; }
+        });
+        largerSwitch = addSwitch(largerRow);
         anyRow = add(top, "Show on any speakers", PillHost.anySpeakersThumbnail(this), new Row() {
             @Override boolean chosen() { return always; }
             @Override void choose() { always = true; }
             @Override void click() { always = !always; }
         });
-        anyRow.removeViewAt(2); // a switch in place of the check mark
-        anyRow.getChildAt(1).setLayoutParams(new LinearLayout.LayoutParams(-2, -2));
-        anySwitch = new Switch(this);
-        LinearLayout.LayoutParams beside = new LinearLayout.LayoutParams(dp(26), dp(15));
-        beside.leftMargin = dp(12);
-        anyRow.addView(anySwitch, beside);
+        anySwitch = addSwitch(anyRow);
+        anyRow.setId(View.generateViewId());
+        right.getChildAt(1).setNextFocusUpId(anyRow.getId()); // it's right above that column
+        ((LinearLayout.LayoutParams) anyRow.getLayoutParams()).leftMargin = dp(8);
         FrameLayout.LayoutParams over = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.RIGHT);
         over.rightMargin = dp(VolumeNumberService.rightDp());
         screen.addView(top, over);
@@ -729,6 +734,22 @@ public class SettingsActivity extends Activity {
         return v;
     }
 
+    /** Puts a switch in place of the check mark. */
+    private Switch addSwitch(LinearLayout row) {
+        row.removeViewAt(2);
+        row.getChildAt(1).setLayoutParams(new LinearLayout.LayoutParams(-2, -2));
+        Switch v = new Switch(this);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(26), dp(15));
+        p.leftMargin = dp(12);
+        row.addView(v, p);
+        return v;
+    }
+
+    /** Grays out rows that don't matter now. They can still be picked, and look normal while they're highlighted. */
+    private static void dim(boolean dim, LinearLayout... all) {
+        for (LinearLayout row : all) row.setAlpha(dim && !row.hasFocus() ? 0.4f : 1);
+    }
+
     private void mark() {
         for (Row r : rows) r.mark.setVisibility(r.chosen() ? View.VISIBLE : View.INVISIBLE);
         // Only what's chosen shows its colors.
@@ -757,6 +778,7 @@ public class SettingsActivity extends Activity {
         sceneDots.setVisibility(all || pour.in(Pour.SCENES) ? View.VISIBLE : View.INVISIBLE);
         rotationDots.choose(rotation);
         anySwitch.set(always);
+        largerSwitch.set(larger);
         rowsDots.choose(Rotation.Rows.load(this));
         moveDots.choose(move);
         moveDots.setVisibility(move != Move.NONE ? View.VISIBLE : View.INVISIBLE);
@@ -807,7 +829,11 @@ public class SettingsActivity extends Activity {
         animationsHeader.setText(all ? "Animations \u2013 hold OK to hide one" : "Animations");
         boolean own = covers(turns, saved);
         themeHeader.setText(own ? "Theme \u2013 OK turns off the animation" : "Theme");
-        for (LinearLayout row : themeRows) row.setAlpha(own && !row.hasFocus() ? 0.4f : 1);
+        dim(own, themeRows);
+        // What's saved counts, not what's only being previewed.
+        dim(Icon.load(this) == Icon.NONE, iconRows);
+        dim(FormatStyle.load(this) == FormatStyle.HIDE, formatRows);
+        dim(!FormatStyle.labelsStereo(this), stereoRow);
         boolean grows = Style.load(this).number; // or there's nothing to grow
         growRow.setAlpha(grows ? 1 : 0.4f);
         growRow.setFocusable(grows);

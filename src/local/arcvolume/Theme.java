@@ -8,7 +8,9 @@ enum Theme {
     FILL("Fill", 0xFF1E1F22, 0xFFF8F9FA, 0xFF424347, 24),
     METER("Meter", 0xFF1E1F22, 0xFFF8F9FA, 0xFF424347, 20),
     OUTLINE("Outline", 0xFF1E1F22, 0xFFF8F9FA, 0xFF424347, 26),
-    LIGHT("Light", 0xFFC3C8D1, 0xFF1E1F22, 0xFFD9DDE3, 24);
+    LIGHT("Light", 0xFFC3C8D1, 0xFF1E1F22, 0xFFD9DDE3, 24),
+    BLOCKS("Blocks", 0xFF0B0C14, 0xFFFFFFFF, 0xFF262A3A, 28),
+    POCKET("Pocket screen", 0xFFC3CF8A, 0xFF2F3B22, 0xFFAEBB78, 28);
 
     static final int TILE = 0xFF303134; // behind the thumbnails, and the pill when its fill is gray
 
@@ -23,6 +25,14 @@ enum Theme {
         this.button = button;
         this.numberSize = numberSize;
     }
+
+    boolean pixels() { return this == BLOCKS || this == POCKET; }
+
+    /** Whether it has dark writing on a pale pill. */
+    boolean pale() { return this == LIGHT || this == POCKET; }
+
+    /** Whether the level is a column of its own, in the space the rest leaves. */
+    boolean column() { return this == METER || pixels(); }
 
     static Theme load(Context c) {
         try {

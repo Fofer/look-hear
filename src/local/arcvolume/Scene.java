@@ -21,8 +21,9 @@ abstract class Scene {
     final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     final RectF box = new RectF();
     private static Bitmap puff;
-    boolean muted; // these three are set before it's drawn
+    boolean muted; // these four are set before it's drawn
     float clear = 6; // how much of the top the number needs, in dp
+    float foot = 5; // and how much of the bottom the icon does
     float goal; // the level it's on its way to
     float clock = 50 * random.nextFloat(); // seconds
 
@@ -50,7 +51,7 @@ abstract class Scene {
             case FIREWORKS: return new FireworksScene(dp, high);
             case TOWER: return new TowerScene(context, dp, high);
             case BLOCKS: return new BlocksScene(dp, high);
-            case CHASE: return new ChaseScene(dp, high);
+            case RACE: return new RaceScene(dp, high);
             case THERMOMETER: return new ThermometerScene(dp, high);
             case TUBE_MAN: return new TubeManScene(dp, high);
             case ROCKET: case VINE: case BALLOON: case LIGHTS: return new SimpleScene(dp, high, pour);
@@ -204,7 +205,7 @@ abstract class Scene {
             this.pour = pour;
             this.color = color;
             shader = null;
-            if (pour == Pour.CHASE) { // it's drawn sideways here
+            if (pour == Pour.RACE) { // it's drawn sideways here
                 invalidate();
                 return;
             }
@@ -249,8 +250,8 @@ abstract class Scene {
         }
 
         @Override protected void onDraw(Canvas canvas) {
-            if (pour == Pour.CHASE) {
-                ChaseScene.picture(canvas, getWidth(), getHeight());
+            if (pour == Pour.RACE) {
+                RaceScene.picture(canvas, getWidth(), getHeight());
                 return;
             }
             if (still == null) return;

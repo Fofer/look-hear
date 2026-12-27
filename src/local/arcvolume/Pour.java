@@ -36,10 +36,10 @@ enum Pour {
     BLOCKS("Falling blocks"),
     TUBE_MAN("Tube man"),
     THERMOMETER("Thermometer"),
-    CHASE("Dot chase");
+    RACE("Race car");
 
     static final Pour[] POURS = {COLOR, SAND, WATER, SODA, COFFEE, BEER, CHAMPAGNE, WINE, MERCURY, SNOW}, 
-            SCENES = {LAVA, CANDLE, FIRE, SMOKE, STORM, AQUARIUM, PLASMA, POPCORN, FIREWORKS, ROCKET, VINE, BALLOON, LIGHTS, TOWER, BLOCKS, TUBE_MAN, THERMOMETER, CHASE};
+            SCENES = {LAVA, CANDLE, FIRE, SMOKE, STORM, AQUARIUM, PLASMA, POPCORN, FIREWORKS, ROCKET, VINE, BALLOON, LIGHTS, TOWER, BLOCKS, TUBE_MAN, THERMOMETER, RACE};
 
     /** Mostly tans, with some white and a few black specks. */
     static final int[] SAND_GRAINS = {0xFFD9BE8C, 0xFFC8A873, 0xFFB8925A, 0xFFE3CFA4, 0xFFA67F4B, 0xFFCDB07E,
@@ -123,7 +123,8 @@ enum Pour {
     static Pour load(Context c) {
         boolean sand = Style.prefs(c).getBoolean("sand", false); // 2.28 had only the colored one
         try {
-            return valueOf(Style.prefs(c).getString("pour", (sand ? COLOR : NONE).name()));
+            String name = Style.prefs(c).getString("pour", (sand ? COLOR : NONE).name());
+            return name.equals("CHASE") ? RACE : valueOf(name); // it took that one's place in 2.53
         } catch (IllegalArgumentException e) {
             return NONE;
         }
