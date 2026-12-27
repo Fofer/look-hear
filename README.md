@@ -6,9 +6,9 @@ Shows your soundbar's volume inside the TV's own volume pill on Google TV, along
 
 Some TVs show a volume number for their own speakers but not for a soundbar on HDMI ARC or eARC. This small app fills that gap. It used to be called ARC Volume Number.
 
-![A short preview: the volume number, then pills with fish, a tube man, fireworks, drinks and popcorn](docs/preview.webp)
+![A short preview: the volume number, then pills with fish, a tube man, fireworks, drinks and popcorn](https://files.catbox.moe/wy4xwr.webp)
 
-<img src="docs/themes.png" width="700" alt="The six themes: Fill, Meter, Outline, Light, Blocks and Pocket screen, showing the volume and sound formats such as Dolby Atmos">
+<img src="https://files.catbox.moe/kea2ur.png" width="700" alt="The six themes: Fill, Meter, Outline, Light, Blocks and Pocket screen, showing the volume and sound formats such as Dolby Atmos">
 
 ## What it does
 
@@ -31,11 +31,11 @@ Some TVs show a volume number for their own speakers but not for a soundbar on H
 
 ### The animations
 
-![All 28 animations at volume 70, from pouring color to a race car](docs/animations.png)
+![All 28 animations at volume 70, from pouring color to a race car](https://files.catbox.moe/ze7iaw.png)
 
 ### The settings
 
-![The settings screen, with a live preview of the pill on the right](docs/settings.png)
+![The settings screen, with a live preview of the pill on the right](https://files.catbox.moe/4niand.png)
 
 ## What it works with
 
