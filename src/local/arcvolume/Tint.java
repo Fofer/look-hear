@@ -91,7 +91,7 @@ enum Tint {
 
     /** A row of dots, one per color or other choice, with the chosen one bigger. */
     static final class Dots extends View {
-        private final int step;
+        private final float step;
         private final Enum<?>[] all;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private Enum<?> chosen;
@@ -99,10 +99,10 @@ enum Tint {
         Dots(Context context, Enum<?>[] all) {
             super(context);
             this.all = all;
-            step = all.length == 7 ? 8 : 9; // leaves room for long names
+            step = all[0] instanceof Pour && all.length > 6 ? 5.5f : 9; // leaves room for long names
         }
 
-        int widthDp() { return step * all.length; }
+        int widthDp() { return Math.round(step * all.length); }
 
         void choose(Enum<?> choice) {
             chosen = choice;
@@ -114,7 +114,7 @@ enum Tint {
             for (int i = 0; i < all.length; i++) {
                 Tint t = all[i] instanceof Tint ? (Tint) all[i] : GRAY;
                 int color = all[i] instanceof LoudWarning ? ((LoudWarning) all[i]).bottom : t.bottom;
-                float x = (i + 0.5f) * step * dp, r = (all[i] == chosen ? 5 : 3) * dp;
+                float x = (i + 0.5f) * step * dp, r = (all[i] == chosen ? 5 : 3) * (step < 9 ? 0.64f : 1) * dp;
                 if (t == WHITE) { // a rim, to show up on the highlighted row
                     paint.setColor(0xFF80868B);
                     canvas.drawCircle(x, y, r, paint);

@@ -29,12 +29,12 @@ abstract class Scene {
     static Scene of(Pour pour, float dp) {
         switch (pour) {
             case LAVA: return new LavaScene(dp);
-            case SODA: return new DrinkScene(dp, false);
-            case COFFEE: return new DrinkScene(dp, true);
+            case SODA: case COFFEE: case BEER: case CHAMPAGNE: case WINE: return new DrinkScene(dp, pour);
             case MERCURY: return new MercuryScene(dp);
             case SNOW: return new SnowScene(dp);
             case CANDLE: return new CandleScene(dp);
             case FIRE: return new FireScene(dp);
+            case SMOKE: return new SmokeScene(dp);
             default: return null;
         }
     }
@@ -151,6 +151,25 @@ abstract class Scene {
 
     static int alpha(float a, int color) { return Math.round(255 * clamp(a)) << 24 | color & 0xFFFFFF; }
 
+    /** A picture of something moving, for the settings list while none of the animations is on. */
+    static View motionThumbnail(Context context) {
+        final float dp = context.getResources().getDisplayMetrics().density;
+        return new View(context) {
+            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+            @Override protected void onDraw(Canvas canvas) {
+                float x = getWidth() / 2f, y = getHeight() / 2f;
+                for (int i = 0; i < 4; i++) { // a ball, with where it just was behind it
+                    float at = x + (-10.5f + 6.5f * i) * dp, r = (4.2f + 1.1f * i) * dp;
+                    paint.setColor(Theme.TILE);
+                    canvas.drawCircle(at, y, r + 1.2f * dp, paint);
+                    paint.setColor(alpha(new float[] {0.16f, 0.32f, 0.55f, 1}[i], Theme.FILL.ink));
+                    canvas.drawCircle(at, y, r, paint);
+                }
+            }
+        };
+    }
+
     /** A still of one, for the settings list. */
     static final class Thumbnail extends View {
         private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -178,7 +197,7 @@ abstract class Scene {
         @Override protected void onDraw(Canvas canvas) {
             if (still == null) return;
             // Mostly what's around the surface.
-            float up = pour == Pour.CANDLE ? 0.42f : pour == Pour.LAVA || pour == Pour.FIRE ? 0.62f : 0.44f;
+            float up = pour == Pour.CANDLE ? 0.42f : pour == Pour.FIRE ? 0.62f : 0.44f;
             canvas.drawBitmap(still, 0, -up * still.getHeight(), paint);
         }
     }

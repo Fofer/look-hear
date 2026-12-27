@@ -7,32 +7,46 @@ import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Shader;
+import android.os.SystemClock;
 import android.view.View;
 import java.util.Random;
 
-/** What runs out of the pill, down to the bottom of the screen. It's the pill's size, but draws below itself. */
+/** What runs out of the pill, down to the bottom of the screen, or up if it's smoke. It's the pill's size, but draws outside itself. */
 class PourView extends View {
     private final Grains grains;
     private final int[] spot = new int[2];
     private final float dp;
+    private final SmokeScene.Plume plume;
+    private long last;
 
     PourView(Context context) {
         super(context);
         dp = getResources().getDisplayMetrics().density;
         grains = new Grains(dp);
+        plume = new SmokeScene.Plume(dp);
     }
 
     void drain(Pour pour, int[] colors, long ms) {
-        grains.run(pour, colors, ms);
+        if (pour == Pour.SMOKE) {
+            if (!plume.running()) last = SystemClock.uptimeMillis();
+            plume.run(ms);
+        } else grains.run(pour, colors, ms);
         invalidate();
     }
 
     void stop() {
         grains.stop();
+        plume.stop();
         invalidate();
     }
 
     @Override protected void onDraw(Canvas canvas) {
+        if (plume.running()) {
+            long now = SystemClock.uptimeMillis();
+            plume.draw(canvas, 0, Math.min(50, now - last) / 1000f, 0, false);
+            last = now;
+            postInvalidateOnAnimation();
+        }
         if (!grains.running()) return;
         getLocationInWindow(spot);
         float bottom = (getRootView().getHeight() - spot[1]) / ((View) getParent()).getScaleY();

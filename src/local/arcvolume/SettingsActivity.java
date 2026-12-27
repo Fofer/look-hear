@@ -55,6 +55,7 @@ public class SettingsActivity extends Activity {
     private Pour pour;
     private PourView.Thumbnail pourPicture;
     private Scene.Thumbnail pourScene, animationPicture;
+    private View motionPicture;
     private TextView pourTitle, animationTitle;
     private Tint.Dots pourDots, animationDots;
     private MuteStyle muteStyle;
@@ -197,7 +198,7 @@ public class SettingsActivity extends Activity {
         FrameLayout pours = new FrameLayout(this);
         pours.addView(pourPicture);
         pours.addView(pourScene);
-        LinearLayout pourRow = add(middle, Pour.COLOR.title, pours, new Row() {
+        LinearLayout pourRow = add(middle, "Pour", pours, new Row() {
             @Override boolean chosen() { return pour.in(Pour.POURS); }
             @Override void choose() { if (!chosen()) pour = Pour.COLOR; }
             @Override void click() { pour = pour.next(Pour.POURS); }
@@ -205,7 +206,11 @@ public class SettingsActivity extends Activity {
         pourTitle = (TextView) pourRow.getChildAt(1);
         pourDots = addDots(pourRow, Pour.POURS);
         animationPicture = new Scene.Thumbnail(this);
-        LinearLayout animationRow = add(middle, Pour.LAVA.title, animationPicture, new Row() {
+        motionPicture = Scene.motionThumbnail(this);
+        FrameLayout animations = new FrameLayout(this);
+        animations.addView(motionPicture);
+        animations.addView(animationPicture);
+        LinearLayout animationRow = add(middle, "Animation", animations, new Row() {
             @Override boolean chosen() { return pour.in(Pour.ANIMATIONS); }
             @Override void choose() { if (!chosen()) pour = Pour.LAVA; }
             @Override void click() { pour = pour.next(Pour.ANIMATIONS); }
@@ -568,14 +573,19 @@ public class SettingsActivity extends Activity {
         raisePicture.setVisibility(move == Move.PRESS ? View.INVISIBLE : View.VISIBLE);
         pressPicture.setVisibility(move == Move.PRESS ? View.VISIBLE : View.INVISIBLE);
         Theme now = previewTheme ? theme : Theme.now(theme, lightByDay);
-        Pour poured = pour.in(Pour.POURS) ? pour : Pour.COLOR, animation = pour.in(Pour.ANIMATIONS) ? pour : Pour.LAVA;
+        // Named after what's chosen, not what's only being previewed, which would look chosen.
+        Pour saved = Pour.load(this);
+        boolean pours = saved.in(Pour.POURS), animates = saved.in(Pour.ANIMATIONS);
+        Pour poured = pours ? saved : Pour.COLOR;
         int color = tints[now.ordinal()].top;
         if (poured.scene()) pourScene.set(poured, color); else pourPicture.set(poured, color);
         pourScene.setVisibility(poured.scene() ? View.VISIBLE : View.INVISIBLE);
         pourPicture.setVisibility(poured.scene() ? View.INVISIBLE : View.VISIBLE);
-        pourTitle.setText(poured.title);
-        animationPicture.set(animation, color);
-        animationTitle.setText(animation.title);
+        pourTitle.setText(pours ? poured.title : "Pour");
+        if (animates) animationPicture.set(saved, color);
+        animationPicture.setVisibility(animates ? View.VISIBLE : View.INVISIBLE);
+        motionPicture.setVisibility(animates ? View.INVISIBLE : View.VISIBLE);
+        animationTitle.setText(animates ? saved.title : "Animation");
         sizePicture.setShrinks(resize == Resize.SHRINK);
         shownStyle = style;
         draw(host);

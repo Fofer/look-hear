@@ -4,7 +4,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 
-/** Wax that melts together and apart, in the theme's color. */
+/** A lamp full of glowing liquid, whose wax rises as high as the volume, in the theme's color. */
 final class LavaScene extends Scene {
     private static final int W = PillView.WIDTH_DP, H = PillView.HEIGHT_DP, BLOBS = 9;
     private final int[] pixels = new int[W * H];
@@ -34,30 +34,28 @@ final class LavaScene extends Scene {
     @Override void paint(Canvas canvas, float level, float time, int color, boolean plain) {
         heat *= (float) Math.exp(-0.45f * time);
         float top = H * (1 - level), tall = H - top;
-        if (tall < 1) return;
-        float many = 2.5f + level * 11;
+        float many = 3.5f + level * 10;
         for (int i = 0; i < BLOBS; i++) {
-            swing[i] += time * pace[i] * (1 + 2.4f * heat);
+            swing[i] += time * 1.5f * pace[i] * (1 + 2.4f * heat);
             // New ones swell up, and old ones melt away.
             float goal = clamp(many - i);
             there[i] = there[i] < 0 ? goal : there[i] + (goal - there[i]) * Math.min(1, 1.6f * time);
             float r = size[i] * Math.min(1, tall / 34 + 0.2f) * there[i];
             x[i] = W / 2f + side[i] * (float) Math.cos(swing[i] * 0.37f + side[i]);
-            y[i] = top + r * 0.8f + (tall - r) * (0.5f + 0.5f * (float) Math.cos(swing[i]));
+            // Every third one stays near the level, to show where it is, and the rest go all the way down and up.
+            float room = i % 3 == 0 ? Math.min(tall, r + 16) : tall;
+            y[i] = top + r + Math.max(0, room - r) * (0.5f + 0.5f * (float) Math.cos(swing[i]));
             strong[i] = r * r;
         }
         float red = Color.red(color), green = Color.green(color), blue = Color.blue(color);
         for (int py = 0, at = 0; py < H; py++) {
-            float deep = clamp((py - top) / tall); // the bulb is at the bottom
+            float deep = py / (float) H; // the bulb is at the bottom
+            boolean clear = py < top - 34; // no wax gets this high
+            float near = clamp((py - top + 34) / 26);
             for (int px = 0; px < W; px++, at++) {
-                float cover = clamp(py - top + 0.5f - 0.7f * sin(px * 0.13f + clock * 0.9f));
-                if (cover <= 0) {
-                    pixels[at] = 0;
-                    continue;
-                }
                 float under = py - H - 4;
                 float field = 90 / (under * under + 18), gx = 0, gy = -field * 0.05f;
-                for (int i = 0; i < BLOBS; i++) {
+                for (int i = 0; i < BLOBS && !clear; i++) {
                     if (strong[i] < 0.1f) continue;
                     float dx = px + 0.5f - x[i], dy = (py + 0.5f - y[i]) * 0.86f, far = 1 / (dx * dx + dy * dy + 2.5f);
                     float f = strong[i] * far;
@@ -71,9 +69,9 @@ final class LavaScene extends Scene {
                 float shine = Math.max(0, (-0.55f * gx - 0.83f * gy) / steep);
                 float light = 0.42f + 0.26f * deep + 0.5f * core + 0.4f * edge * Math.max(0, gy / steep) * deep;
                 float white = 0.12f * core * core + 0.55f * (float) Math.pow(shine, 7) * edge * core;
-                float dim = 0.2f + 0.24f * deep + 0.12f * clamp(field); // the liquid, glowing near the wax
+                float dim = 0.17f + 0.2f * deep + 0.12f * near * clamp(field); // the liquid, glowing near the wax
                 float rim = 1 - 0.55f * (float) Math.pow(Math.abs(px + 0.5f - W / 2f) / (W / 2f), 4);
-                pixels[at] = Math.round(255 * cover) << 24 | mix(red, wax, light, white, dim, rim) << 16
+                pixels[at] = Math.round(255 * (plain ? 0.45f + 0.55f * wax : 1)) << 24 | mix(red, wax, light, white, dim, rim) << 16
                         | mix(green, wax, light, white, dim, rim) << 8 | mix(blue, wax, light, white, dim, rim);
             }
         }
@@ -81,7 +79,7 @@ final class LavaScene extends Scene {
         box.set(0, 0, w, h);
         paint.setColor(0xFF000000);
         canvas.drawBitmap(picture, null, box, paint);
-        glass(canvas, top * dp);
+        glass(canvas, 0);
     }
 
     private static int mix(float part, float wax, float light, float white, float dim, float rim) {

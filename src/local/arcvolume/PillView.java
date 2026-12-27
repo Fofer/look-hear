@@ -172,6 +172,9 @@ class PillView extends View {
             } else if (pour == Pour.SNOW) {
                 if (!splashes && now > landsAt + 800) landsAt = now + 450; // the first flakes take a moment
                 splashes = true;
+            } else if (pour == Pour.SMOKE) {
+                if (!splashes && now > landsAt + 800) landsAt = now + 330; // it's blown in from the top
+                splashes = true;
             }
             invalidate();
             return;
@@ -206,8 +209,8 @@ class PillView extends View {
         return style.fill || scene != null ? h * (1 - level) : h;
     }
 
-    /** Whether it runs out of the pill's bottom. A meter doesn't reach that far, so its level just drops. */
-    boolean drainsOut() { return scene != null ? pour.in(Pour.POURS) : theme != Theme.METER; }
+    /** Whether it runs out of the pill's bottom, or its top if it's smoke. A meter doesn't reach that far, so its level just drops. */
+    boolean drainsOut() { return scene != null ? pour.in(Pour.POURS) || pour == Pour.SMOKE : theme != Theme.METER; }
 
     /** Where the level was before, for a pill that's only just opening. */
     void startFrom(float level) { shown = level; }

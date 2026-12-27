@@ -10,17 +10,21 @@ import java.util.Random;
 enum Pour {
     NONE("Pour color"), // what the first press of OK gives
     COLOR("Pour color"), // sand in the theme's color
-    SAND("Pour like sand"),
-    WATER("Pour like water"),
+    SAND("Pour sand"),
+    WATER("Pour water"),
     SODA("Pour soda"),
     COFFEE("Pour coffee"),
+    BEER("Pour beer"),
+    CHAMPAGNE("Pour bubbly"),
+    WINE("Pour red wine"),
     MERCURY("Pour mercury"),
     SNOW("Snow globe"),
     LAVA("Lava lamp"), // these last ones don't pour, so they have their own row in the settings
     CANDLE("Candle"),
-    FIRE("Fireplace");
+    FIRE("Fireplace"),
+    SMOKE("Smoke");
 
-    static final Pour[] POURS = {COLOR, SAND, WATER, SODA, COFFEE, MERCURY, SNOW}, ANIMATIONS = {LAVA, CANDLE, FIRE};
+    static final Pour[] POURS = {COLOR, SAND, WATER, SODA, COFFEE, BEER, CHAMPAGNE, WINE, MERCURY, SNOW}, ANIMATIONS = {LAVA, CANDLE, FIRE, SMOKE};
 
     /** Mostly tans, with some white and a few black specks. */
     static final int[] SAND_GRAINS = {0xFFD9BE8C, 0xFFC8A873, 0xFFB8925A, 0xFFE3CFA4, 0xFFA67F4B, 0xFFCDB07E,
@@ -38,7 +42,9 @@ enum Pour {
 
     boolean in(Pour[] of) { return Arrays.asList(of).contains(this); }
 
-    boolean liquid() { return this == WATER || this == SODA || this == COFFEE || this == MERCURY; }
+    boolean liquid() { return this == WATER || drink() || this == MERCURY; }
+
+    boolean drink() { return ordinal() >= SODA.ordinal() && ordinal() <= WINE.ordinal(); }
 
     /** Whether a Scene draws it. */
     boolean scene() { return ordinal() >= SODA.ordinal(); }
@@ -48,6 +54,9 @@ enum Pour {
         switch (this) {
             case SODA: return new int[] {0xE0461A08, 0xC08A4316, 0x90FFCF96, 0xE0A8683A};
             case COFFEE: return new int[] {0xFF1F0F07, 0xF0482812, 0x80E0B080, 0xF0684020};
+            case BEER: return new int[] {0xD0A8620F, 0xD0EBA52E, 0xC0FFF0B8, 0xE0F3CB74};
+            case CHAMPAGNE: return new int[] {0x909C7C34, 0xA0E6CE86, 0xD8FFFBE6, 0xC8F6E7B4};
+            case WINE: return new int[] {0xFF2E040D, 0xF06C0D20, 0x90F08A98, 0xF08A1A30};
             case MERCURY: return new int[] {0xFF3F454C, 0xFF9BA3AB, 0xFFFFFFFF, 0xFFC3CAD1};
             default: return new int[] {0x5A5F8E9C, 0x70CFE6EC, 0xC8FFFFFF, 0xB0E3F2F6};
         }

@@ -8,14 +8,15 @@ import android.graphics.Shader;
 import java.util.ArrayList;
 import java.util.List;
 
-/** A log fire: a few weak flames when it's quiet, and a roaring one when it's loud. */
+/** A log fire: an even bed of flames as high as the volume. It simmers, and only roars from about half way up. */
 final class FireScene extends Scene {
     private static final int W = 54, H = 196; // a bit over one pixel to a dp
-    private static final float LOGS = 17; // how high the logs are, in dp
+    private static final float LOGS = 17, BASE = 5; // how high the logs and the foot of the flames are, in dp
     private final int[] pixels = new int[W * H];
     private final Bitmap back = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888), front = back.copy(back.getConfig(), true);
     private boolean turn; // they take turns being redrawn, which is plenty for a fire
     private final float[] tongue = new float[W];
+    private float[] below = new float[W], row = new float[W]; // how strongly the last line of pixels burned, and this one
     private final List<float[]> sparks = new ArrayList<>(); // x, y, across, up, age, life
     private final Path log = new Path();
     private final float lean = between(-1, 1);
@@ -28,8 +29,14 @@ final class FireScene extends Scene {
         lit = to > 0;
         if (louder) {
             roar = 1;
-            for (int i = 0; i < 12; i++) spark(to);
+            for (int i = 0; i < 1 + 14 * wild(to); i++) spark(to);
         }
+    }
+
+    /** From 0, simmering, to 1, roaring. */
+    private static float wild(float level) {
+        float x = clamp((level - 0.45f) / 0.5f);
+        return x * x * (3 - 2 * x);
     }
 
     private void spark(float level) {
@@ -47,23 +54,24 @@ final class FireScene extends Scene {
         turn = !turn;
         roar *= (float) Math.exp(-1.4f * time);
         alive += ((lit ? 1 : 0) - alive) * Math.min(1, (lit ? 4 : 2.5f) * time);
-        rise += time * (0.62f + 0.75f * level + 0.35f * roar);
+        float wild = wild(level);
+        rise += time * (0.85f + 0.55f * level + 0.6f * wild + 0.3f * roar * (0.3f + 0.7f * wild));
         float flicker = 0.86f + 0.28f * noise(clock * 0.9f, 0.3f);
-        float strong = alive * flicker * (0.35f + 0.65f * level + 0.3f * roar);
+        float strong = alive * flicker * (0.15f + 0.85f * level + 0.2f * roar * wild);
         if (!plain) { // the back of the fireplace
             down(0, h, new int[] {0xFF0C0A0A, 0xFF17100D, 0xFF2A170E}, new float[] {0, 0.55f, 1});
             canvas.drawRect(0, 0, w, h, paint);
             paint.setShader(null);
         }
-        puff(canvas, w / 2, h - 18 * dp, 48 * dp, (30 + 130 * level) * dp, alpha(0.5f * strong, 0xFFFF6A1E));
+        puff(canvas, w / 2, h - 18 * dp, 48 * dp, (30 + 130 * level) * dp, alpha(0.36f * strong, 0xFFFF5A16));
         drawLog(canvas, 0.02f, 0.98f, h - 11 * dp, 5.5f, 3 * lean, 1);
-        drawFlames(canvas, back, turn, level, 0.8f, 0);
+        drawFlames(canvas, back, turn, level, wild, 0);
         drawLog(canvas, -0.12f, 0.8f, h - 4 * dp, 6, -2.5f, 2);
         drawLog(canvas, 0.45f, 1.15f, h - 6 * dp, 5, 5, 3);
         puff(canvas, w * 0.5f, h - 9 * dp, 26 * dp, 7 * dp, alpha(0.5f * (0.25f + strong), 0xFFFF7A22));
-        drawFlames(canvas, front, !turn, level * 0.55f, 0.5f, 0.47f);
+        drawFlames(canvas, front, !turn, level * 0.5f, wild, 0.47f);
 
-        due += time * (2 + 16 * level * level + 14 * roar) * alive;
+        due += time * (0.3f + 2 * level + 16 * wild + 10 * roar * wild) * alive;
         for (; due >= 1; due--) spark(level);
         for (int i = sparks.size() - 1; i >= 0; i--) {
             float[] s = sparks.get(i);
@@ -84,47 +92,61 @@ final class FireScene extends Scene {
         paint.setShader(null);
     }
 
-    /** Noise that streams upward, thinning out with height until only tongues of it are left. */
-    private void drawFlames(Canvas canvas, Bitmap picture, boolean anew, float level, float solid, float seed) {
+    /** Flames that stay in one piece, with an even top that gets more ragged the wilder it is. */
+    private void drawFlames(Canvas canvas, Bitmap picture, boolean anew, float level, float wild, float seed) {
         if (alive < 0.02f) return;
-        if (anew) burn(picture, level, solid, seed);
+        if (anew) burn(picture, level, wild, seed);
         box.set(0, 0, w, h);
         paint.setColor(0xFF000000);
         canvas.drawBitmap(picture, null, box, paint);
     }
 
-    private void burn(Bitmap picture, float level, float solid, float seed) {
+    private void burn(Bitmap picture, float level, float wild, float seed) {
         float dot = PillView.HEIGHT_DP / (float) H; // dp in a pixel
-        // On average the tips reach the volume, and single tongues go beyond.
-        float reach = Math.max(9, level * PillView.HEIGHT_DP - 8) * (1 + 0.22f * roar) * alive;
+        float reach = Math.max(2.5f, level * PillView.HEIGHT_DP - BASE) * alive * (1 + 0.08f * roar * wild);
+        reach *= 1 + 0.5f * clamp((level - 0.8f) / 0.18f); // near the top it fills the pill
+        // The top moves up and down by this much. It's kept small, to show what the volume is.
+        float uneven = Math.min(reach * 0.4f, 6 + 9 * wild);
         for (int x = 0; x < W; x++) {
-            float a = (x + 0.5f) / W * 2 - 1;
-            tongue[x] = reach * (0.5f + 1.05f * noise(a * 0.32f + seed + clock * 0.06f, rise * 0.3f + seed)) * (1.08f - 0.45f * a * a);
+            float a = x / (float) W;
+            float lick = noise(a * 0.42f + seed + clock * 0.03f, rise * 0.55f + seed) - 0.5f;
+            tongue[x] = Math.max(1.5f, reach * 1.06f + 2 * uneven * lick);
+            below[x] = 9;
         }
-        float fine = 0.55f + 0.35f * Math.min(1, 30 / reach); // small flames have small wrinkles
-        for (int y = 0, at = 0; y < H; y++) {
-            float up = (H - y - 0.5f) * dot - 6;
-            for (int x = 0; x < W; x++, at++) {
-                float t = up / tongue[x];
-                if (t > 1.3f) {
+        float ragged = 0.34f + 0.2f * wild, soft = 5 - 1.8f * wild;
+        for (int y = H - 1; y >= 0; y--) { // upward, as each flame has to grow out of what's below it
+            float up = (H - y - 0.5f) * dot - BASE;
+            for (int x = 0, at = y * W; x < W; x++, at++) {
+                float t = Math.max(0, up) / tongue[x];
+                // Flames next to it help, which keeps them from ending in straight lines.
+                float under = 0.5f * below[x] + 0.25f * (below[Math.max(0, x - 1)] + below[Math.min(W - 1, x + 1)]);
+                if (t > 1.35f || under <= 0.04f) {
                     pixels[at] = 0;
+                    row[x] = 0;
                     continue;
                 }
                 float u = x * dot / 48;
-                float bent = 0.13f * (noise(u * 0.7f + seed, up / 90 - rise * 0.55f) - 0.5f) * Math.min(1, Math.max(0, up) / 12);
-                float n = noise((u + bent) * fine + seed, up / 150 * fine - rise * 0.62f);
-                float m = noise((u + bent * 1.6f) * fine * 2.3f + 0.31f, up / 70 * fine - rise * 1.15f + seed);
-                float heat = 1.12f - Math.max(0, t) + (n - 0.5f) * 1.9f * (0.35f + Math.max(0, t)) + (m - 0.5f) * 0.75f;
-                heat *= clamp((up + 5) / 7);
-                float body = clamp((heat - 0.22f) * 2.6f);
+                float bent = 0.1f * (noise(u * 0.7f + seed, up / 110 - rise * 0.55f) - 0.5f) * Math.min(1, Math.max(0, up) / 14);
+                float n = noise((u + bent) * 0.75f + seed, up / 170 - rise * 0.6f);
+                float m = noise((u + bent * 1.6f) * 1.5f + 0.31f, up / 90 - rise * 1.45f + seed);
+                float edge = 1 - t + ((n - 0.5f) * 1.3f + (m - 0.5f) * 0.7f) * ragged * Math.min(1, 1.4f * t);
+                edge = Math.min(edge, under + 0.015f); // nothing burns by itself in the air
+                row[x] = Math.max(0, edge);
+                float body = clamp(edge * soft) * clamp((up + 5) / 6);
                 if (body <= 0) {
                     pixels[at] = 0;
                     continue;
                 }
-                float hot = clamp((heat - 0.34f) * 1.25f);
-                float r = 150 + 105 * clamp(hot * 3), g = 22 + 190 * clamp(hot * 1.45f - 0.08f) + 32 * clamp(hot * 2 - 1.1f), b = 4 + 175 * (float) Math.pow(clamp(hot * 1.15f - 0.25f), 2);
-                pixels[at] = Math.round(255 * body * body * (solid + (1 - solid) * hot)) << 24 | (int) r << 16 | (int) Math.min(250, g) << 8 | (int) b;
+                // Dark red at the tips and between the flames, through orange, to yellow only where it's hottest.
+                float hot = 0.24f + 0.56f * clamp(edge) + (n - 0.5f) * 0.75f + (m - 0.5f) * 0.6f;
+                hot = clamp(hot * (0.58f + 0.42f * clamp((m - 0.25f) * 3.5f)) * (0.66f + 0.34f * clamp((n - 0.25f) * 4)));
+                float red = 255 * clamp(hot * 2.3f + 0.12f), green = 222 * clamp(hot * 1.4f - 0.2f);
+                float blue = 4 + 130 * (float) Math.pow(clamp(hot * 1.6f - 0.85f), 2);
+                pixels[at] = Math.round(255 * body * (0.55f + 0.45f * clamp(hot * 2.6f))) << 24 | (int) red << 16 | (int) green << 8 | (int) blue;
             }
+            float[] swap = below;
+            below = row;
+            row = swap;
         }
         picture.setPixels(pixels, 0, W, 0, 0, W, H);
     }
