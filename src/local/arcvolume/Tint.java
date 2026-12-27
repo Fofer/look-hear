@@ -6,6 +6,8 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.view.View;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.Set;
 
 /** The color of a theme's fill, meter or outline, of the glow, or of a muted pill. Each remembers its own. */
 enum Tint {
@@ -95,6 +97,7 @@ enum Tint {
         private final Enum<?>[] all;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private Enum<?> chosen;
+        private Set<? extends Enum<?>> hidden = Collections.emptySet();
 
         Dots(Context context, Enum<?>[] all) {
             super(context);
@@ -103,6 +106,12 @@ enum Tint {
         }
 
         int widthDp() { return Math.round(step * all.length); }
+
+        /** These are only outlines. */
+        void setHidden(Set<? extends Enum<?>> hidden) {
+            this.hidden = hidden;
+            invalidate();
+        }
 
         void choose(Enum<?> choice) {
             chosen = choice;
@@ -121,7 +130,13 @@ enum Tint {
                     r -= dp;
                 }
                 paint.setColor(color);
+                if (hidden.contains(all[i])) {
+                    paint.setStyle(Paint.Style.STROKE);
+                    paint.setStrokeWidth(0.8f * dp);
+                    r -= 0.4f * dp;
+                }
                 canvas.drawCircle(x, y, r, paint);
+                paint.setStyle(Paint.Style.FILL);
             }
         }
     }

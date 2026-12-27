@@ -24,7 +24,7 @@ enum Pour {
     FIRE("Fireplace"),
     SMOKE("Smoke");
 
-    static final Pour[] POURS = {COLOR, SAND, WATER, SODA, COFFEE, BEER, CHAMPAGNE, WINE, MERCURY, SNOW}, ANIMATIONS = {LAVA, CANDLE, FIRE, SMOKE};
+    static final Pour[] POURS = {COLOR, SAND, WATER, SODA, COFFEE, BEER, CHAMPAGNE, WINE, MERCURY, SNOW}, SCENES = {LAVA, CANDLE, FIRE, SMOKE};
 
     /** Mostly tans, with some white and a few black specks. */
     static final int[] SAND_GRAINS = {0xFFD9BE8C, 0xFFC8A873, 0xFFB8925A, 0xFFE3CFA4, 0xFFA67F4B, 0xFFCDB07E,

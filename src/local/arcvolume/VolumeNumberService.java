@@ -70,6 +70,7 @@ public class VolumeNumberService extends AccessibilityService {
     private PillView number; // the pill inside host, or null when closed
     static int lastVolume = -1; // from before any muting, or -1 if not known yet
     private float lastLevel = -1; // what the pill last showed, from 0 to 1
+    private long touched = -1; // when the volume last changed
     private SoundSystem.Finder sounds;
     private Format format = Format.NONE;
     private Modes modes = Modes.NONE;
@@ -122,13 +123,16 @@ public class VolumeNumberService extends AccessibilityService {
         String text = style + (muted ? " Mute" : " " + volume);
         if (number != null && text.equals(shown)) return;
         boolean opening = number == null;
+        long now = SystemClock.elapsedRealtime();
         if (opening) {
+            Rotation.opening(this, touched < 0 ? Long.MAX_VALUE : now - touched);
             format = Format.NONE; // never show anything left over from last time
             modes = Modes.NONE;
             nextFormatCheck = 0;
             addNumber();
             checkFormat();
         }
+        touched = now;
         updateLook();
         int max = Math.max(1, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
         if (opening && lastLevel >= 0) host.startFrom(lastLevel);
@@ -148,7 +152,7 @@ public class VolumeNumberService extends AccessibilityService {
         host.setLarger(PillHost.larger(this));
         host.setEffects(GlowView.enabled(this), Tint.loadGlow(this), Move.load(this),
                 Resize.load(this), PillView.numberGrows(this),
-                Pour.load(this));
+                Rotation.load(this).current(this));
         Theme theme = Theme.now(Theme.load(this), Theme.lightByDay(this));
         number.setWarnAt(LoudWarning.enabled(this) ? LoudWarning.load(this).volume : 0);
         number.setMuteStyle(MuteStyle.load(this), MuteStyle.Crossed.load(this), Tint.loadMute(this));
