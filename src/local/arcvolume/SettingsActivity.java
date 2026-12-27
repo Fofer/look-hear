@@ -17,6 +17,7 @@ import java.util.List;
 
 /** Remote-friendly settings; the preview follows the highlighted row. */
 public class SettingsActivity extends Activity {
+    private static final int RESET_DP = 84;
     private static final int TEXT = 0xFFE8EAED, DIM = 0xFF9AA0A6, DARK = 0xFF202124;
 
     private Theme theme;
@@ -53,8 +54,9 @@ public class SettingsActivity extends Activity {
     private boolean growNumber;
     private Pour pour;
     private PourView.Thumbnail pourPicture;
-    private TextView pourTitle;
-    private Tint.Dots pourDots;
+    private Scene.Thumbnail pourScene, animationPicture;
+    private TextView pourTitle, animationTitle;
+    private Tint.Dots pourDots, animationDots;
     private MuteStyle muteStyle;
     private MuteStyle.Crossed crossed;
     private Tint muteTint;
@@ -106,7 +108,6 @@ public class SettingsActivity extends Activity {
         for (LinearLayout list : new LinearLayout[] {left, middle, right}) {
             LinearLayout.LayoutParams third = new LinearLayout.LayoutParams(0, -2, 1);
             if (list != left) third.leftMargin = dp(12);
-            if (list == right) third.height = LinearLayout.LayoutParams.MATCH_PARENT;
             columns.addView(list, third);
         }
         main.addView(columns);
@@ -192,13 +193,26 @@ public class SettingsActivity extends Activity {
             @Override void click() { growNumber = !growNumber; }
         });
         pourPicture = new PourView.Thumbnail(this);
-        LinearLayout pourRow = add(middle, Pour.COLOR.title, pourPicture, new Row() {
-            @Override boolean chosen() { return pour != Pour.NONE; }
-            @Override void choose() { if (pour == Pour.NONE) pour = Pour.COLOR; }
-            @Override void click() { pour = pour.next(); }
+        pourScene = new Scene.Thumbnail(this);
+        FrameLayout pours = new FrameLayout(this);
+        pours.addView(pourPicture);
+        pours.addView(pourScene);
+        LinearLayout pourRow = add(middle, Pour.COLOR.title, pours, new Row() {
+            @Override boolean chosen() { return pour.in(Pour.POURS); }
+            @Override void choose() { if (!chosen()) pour = Pour.COLOR; }
+            @Override void click() { pour = pour.next(Pour.POURS); }
         });
         pourTitle = (TextView) pourRow.getChildAt(1);
-        pourDots = addDots(pourRow, new Pour[] {Pour.COLOR, Pour.SAND, Pour.WATER});
+        pourDots = addDots(pourRow, Pour.POURS);
+        animationPicture = new Scene.Thumbnail(this);
+        LinearLayout animationRow = add(middle, Pour.LAVA.title, animationPicture, new Row() {
+            @Override boolean chosen() { return pour.in(Pour.ANIMATIONS); }
+            @Override void choose() { if (!chosen()) pour = Pour.LAVA; }
+            @Override void click() { pour = pour.next(Pour.ANIMATIONS); }
+        });
+        animationTitle = (TextView) animationRow.getChildAt(1);
+        animationDots = addDots(animationRow, Pour.ANIMATIONS);
+        middle.addView(new View(this), new LinearLayout.LayoutParams(0, dp(12))); // sets the warning apart
         warningPicture = PillView.volumeSlice(this);
         warningPicture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
         LinearLayout warningRow = add(middle, "Warn when loud", warningPicture, new Row() {
@@ -216,13 +230,13 @@ public class SettingsActivity extends Activity {
             }
         });
         warningDots = addDots(warningRow, LoudWarning.values());
-        header(middle, "When it's muted");
+        header(right, "When it's muted");
         for (final MuteStyle m : MuteStyle.values()) {
             PillView picture = PillView.volumeSlice(this);
             picture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
             picture.setMuteStyle(m, crossed, muteTint);
             picture.set(Style.NUMBER, 28, 100, true);
-            LinearLayout row = add(middle, m.title, picture, new Row() {
+            LinearLayout row = add(right, m.title, picture, new Row() {
                 @Override boolean chosen() { return muteStyle == m; }
                 @Override void choose() { muteStyle = m; previewMuted = true; }
                 @Override void click() {
@@ -285,9 +299,6 @@ public class SettingsActivity extends Activity {
             });
         }
 
-        right.addView(new View(this), new LinearLayout.LayoutParams(0, 0, 1)); // keeps this at the bottom
-        addReset(right);
-
         host = new PillHost(this);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
                 dp(PillHost.WIDTH_DP), dp(PillHost.HEIGHT_DP));
@@ -297,7 +308,15 @@ public class SettingsActivity extends Activity {
         root.setClipToPadding(false);
         root.setClipChildren(false); // the larger pill is bigger than its place
         root.addView(host, p);
-        setContentView(root);
+        FrameLayout screen = new FrameLayout(this);
+        screen.addView(root);
+        LinearLayout corner = column();
+        addReset(corner);
+        FrameLayout.LayoutParams under = new FrameLayout.LayoutParams(dp(RESET_DP), -2, Gravity.BOTTOM | Gravity.RIGHT);
+        // Centered under the preview.
+        under.setMargins(0, 0, dp(VolumeNumberService.rightDp() + (PillView.WIDTH_DP - RESET_DP) / 2), dp(14));
+        screen.addView(corner, under);
+        setContentView(screen);
         mark();
         show();
         focus.requestFocus();
@@ -461,7 +480,7 @@ public class SettingsActivity extends Activity {
 
     /** Highlighting it previews the original look; OK twice brings that back. */
     private void addReset(LinearLayout list) {
-        final String text = "Reset to defaults";
+        final String text = "Reset to\ndefaults";
         ImageView arrow = new ImageView(this);
         arrow.setImageResource(R.drawable.reset);
         arrow.setScaleType(ImageView.ScaleType.CENTER);
@@ -480,6 +499,16 @@ public class SettingsActivity extends Activity {
             }
         });
         title[0] = (TextView) row.getChildAt(1);
+        // It's narrow, so the name goes below the picture.
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setGravity(Gravity.CENTER);
+        row.setPadding(0, dp(6), 0, dp(5));
+        row.removeViewAt(2); // it never has a check mark
+        title[0].setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
+        title[0].setPadding(0, dp(3), 0, 0);
+        title[0].setGravity(Gravity.CENTER);
+        title[0].setTextSize(12);
+        title[0].setLines(2);
         row.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (sure[0]) {
@@ -488,7 +517,7 @@ public class SettingsActivity extends Activity {
                     mark();
                     show();
                 }
-                title[0].setText(sure[0] ? "Done" : "Press OK again to reset");
+                title[0].setText(sure[0] ? "Done" : "Press OK\nagain");
                 sure[0] = !sure[0];
             }
         });
@@ -516,7 +545,9 @@ public class SettingsActivity extends Activity {
         warningDots.choose(warning);
         warningDots.setVisibility(warns ? View.VISIBLE : View.INVISIBLE);
         pourDots.choose(pour);
-        pourDots.setVisibility(pour != Pour.NONE ? View.VISIBLE : View.INVISIBLE);
+        pourDots.setVisibility(pour.in(Pour.POURS) ? View.VISIBLE : View.INVISIBLE);
+        animationDots.choose(pour);
+        animationDots.setVisibility(pour.in(Pour.ANIMATIONS) ? View.VISIBLE : View.INVISIBLE);
         moveDots.choose(move);
         moveDots.setVisibility(move != Move.NONE ? View.VISIBLE : View.INVISIBLE);
         sizeDots.choose(resize);
@@ -537,8 +568,14 @@ public class SettingsActivity extends Activity {
         raisePicture.setVisibility(move == Move.PRESS ? View.INVISIBLE : View.VISIBLE);
         pressPicture.setVisibility(move == Move.PRESS ? View.VISIBLE : View.INVISIBLE);
         Theme now = previewTheme ? theme : Theme.now(theme, lightByDay);
-        pourPicture.set(pour, tints[now.ordinal()].top);
-        pourTitle.setText(pour.title);
+        Pour poured = pour.in(Pour.POURS) ? pour : Pour.COLOR, animation = pour.in(Pour.ANIMATIONS) ? pour : Pour.LAVA;
+        int color = tints[now.ordinal()].top;
+        if (poured.scene()) pourScene.set(poured, color); else pourPicture.set(poured, color);
+        pourScene.setVisibility(poured.scene() ? View.VISIBLE : View.INVISIBLE);
+        pourPicture.setVisibility(poured.scene() ? View.INVISIBLE : View.VISIBLE);
+        pourTitle.setText(poured.title);
+        animationPicture.set(animation, color);
+        animationTitle.setText(animation.title);
         sizePicture.setShrinks(resize == Resize.SHRINK);
         shownStyle = style;
         draw(host);

@@ -1,0 +1,185 @@
+package local.arcvolume;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.RadialGradient;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.view.View;
+import java.util.Random;
+
+/** A moving picture that fills the pill up to the volume, in place of the theme's level. */
+abstract class Scene {
+    final float dp, w, h;
+    final Random random = new Random();
+    final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    final RectF box = new RectF();
+    private static Bitmap puff;
+    float clock = 50 * random.nextFloat(); // seconds
+
+    Scene(float dp) {
+        this.dp = dp;
+        w = PillView.WIDTH_DP * dp;
+        h = PillView.HEIGHT_DP * dp;
+    }
+
+    static Scene of(Pour pour, float dp) {
+        switch (pour) {
+            case LAVA: return new LavaScene(dp);
+            case SODA: return new DrinkScene(dp, false);
+            case COFFEE: return new DrinkScene(dp, true);
+            case MERCURY: return new MercuryScene(dp);
+            case SNOW: return new SnowScene(dp);
+            case CANDLE: return new CandleScene(dp);
+            case FIRE: return new FireScene(dp);
+            default: return null;
+        }
+    }
+
+    /** The volume changed, to this level from 0 to 1. */
+    void react(boolean louder, float to) { }
+
+    /** What was poured, or shaken up, arrived. */
+    void land() { }
+
+    /** Moves the level along. */
+    float step(float shown, float target, float time) {
+        float left = target - shown;
+        return Math.abs(left) * h < 0.4f ? target : shown + left * (1 - (float) Math.exp(-5.5f * time));
+    }
+
+    /** How far it reaches above the level. */
+    float above() { return 0; }
+
+    /** Draws it with this much time since the last one. Plain leaves out any backdrop, to show the pill's color. */
+    final void draw(Canvas canvas, float level, float time, int color, boolean plain) {
+        clock += time;
+        paint(canvas, Math.max(0, Math.min(1, level)), time, color, plain);
+        paint.setShader(null);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setAlpha(255);
+    }
+
+    abstract void paint(Canvas canvas, float level, float time, int color, boolean plain);
+
+    float between(float a, float b) { return a + random.nextFloat() * (b - a); }
+
+    float sin(double x) { return (float) Math.sin(x); }
+
+    void down(float top, float bottom, int[] colors, float[] at) {
+        paint.setColor(0xFF000000);
+        paint.setShader(new LinearGradient(0, top, 0, bottom, colors, at, Shader.TileMode.CLAMP));
+    }
+
+    void across(int[] colors, float[] at) {
+        paint.setColor(0xFF000000);
+        paint.setShader(new LinearGradient(0, 0, w, 0, colors, at, Shader.TileMode.CLAMP));
+    }
+
+    /** The round glass in front, from this height down. */
+    void glass(Canvas canvas, float top) {
+        across(new int[] {0x60000000, 0x18FFFFFF, 0x48FFFFFF, 0x0CFFFFFF, 0, 0, 0x14FFFFFF, 0x60000000},
+                new float[] {0, 0.06f, 0.12f, 0.2f, 0.4f, 0.8f, 0.92f, 1});
+        canvas.drawRect(0, top, w, h, paint);
+        paint.setShader(null);
+    }
+
+    /** A soft round spot. */
+    void puff(Canvas canvas, float x, float y, float across, float tall, int color) {
+        if (puff == null) {
+            Bitmap b = Bitmap.createBitmap(64, 64, Bitmap.Config.ALPHA_8);
+            Paint p = new Paint();
+            p.setShader(new RadialGradient(32, 32, 32, new int[] {0xFF000000, 0x9C000000, 0x30000000, 0},
+                    new float[] {0, 0.35f, 0.7f, 1}, Shader.TileMode.CLAMP));
+            new Canvas(b).drawRect(0, 0, 64, 64, p);
+            puff = b;
+        }
+        paint.setShader(null);
+        paint.setColor(color);
+        box.set(x - across, y - tall, x + across, y + tall);
+        canvas.drawBitmap(puff, null, box, paint);
+    }
+
+    private static final int GRID = 256;
+    private static float[] clouds;
+
+    /** Cloudy noise from 0 to 1, repeating every 1. */
+    static float noise(float x, float y) {
+        if (clouds == null) clouds = clouds();
+        float gx = (x - (float) Math.floor(x)) * GRID, gy = (y - (float) Math.floor(y)) * GRID;
+        int ix = (int) gx, iy = (int) gy, right = ix + 1 & GRID - 1, below = (iy + 1 & GRID - 1) * GRID;
+        float fx = gx - ix, fy = gy - iy;
+        ix &= GRID - 1;
+        iy = (iy & GRID - 1) * GRID;
+        float top = clouds[iy + ix] + (clouds[iy + right] - clouds[iy + ix]) * fx;
+        float bottom = clouds[below + ix] + (clouds[below + right] - clouds[below + ix]) * fx;
+        return top + (bottom - top) * fy;
+    }
+
+    private static float[] clouds() {
+        Random random = new Random();
+        float[] sum = new float[GRID * GRID];
+        float strong = 0.5f, least = 9, most = -9;
+        for (int cells = 6; cells <= 96; cells *= 2, strong /= 2) {
+            float[] dots = new float[cells * cells];
+            for (int i = 0; i < dots.length; i++) dots[i] = random.nextFloat();
+            for (int y = 0, at = 0; y < GRID; y++) {
+                float v = y * cells / (float) GRID, fy = v - (int) v;
+                int y0 = (int) v * cells, y1 = ((int) v + 1) % cells * cells;
+                fy = fy * fy * (3 - 2 * fy);
+                for (int x = 0; x < GRID; x++, at++) {
+                    float u = x * cells / (float) GRID, fx = u - (int) u;
+                    int x0 = (int) u, x1 = (x0 + 1) % cells;
+                    fx = fx * fx * (3 - 2 * fx);
+                    float a = dots[y0 + x0] + (dots[y0 + x1] - dots[y0 + x0]) * fx, b = dots[y1 + x0] + (dots[y1 + x1] - dots[y1 + x0]) * fx;
+                    sum[at] += strong * (a + (b - a) * fy);
+                }
+            }
+        }
+        for (float s : sum) {
+            least = Math.min(least, s);
+            most = Math.max(most, s);
+        }
+        for (int i = 0; i < sum.length; i++) sum[i] = (sum[i] - least) / (most - least);
+        return sum;
+    }
+
+    static float clamp(float x) { return Math.max(0, Math.min(1, x)); }
+
+    static int alpha(float a, int color) { return Math.round(255 * clamp(a)) << 24 | color & 0xFFFFFF; }
+
+    /** A still of one, for the settings list. */
+    static final class Thumbnail extends View {
+        private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
+        private Pour pour;
+        private int color;
+        private Bitmap still;
+
+        Thumbnail(Context context) { super(context); }
+
+        void set(Pour pour, int color) {
+            if (pour == this.pour && color == this.color) return;
+            this.pour = pour;
+            this.color = color;
+            float dp = getResources().getDisplayMetrics().density;
+            Scene scene = of(pour, dp);
+            still = Bitmap.createBitmap(Math.round(scene.w), Math.round(scene.h), Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(still);
+            for (int i = 0; i < 24; i++) {
+                still.eraseColor(Theme.TILE);
+                scene.draw(canvas, 0.5f, 0.05f, color, false);
+            }
+            invalidate();
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            if (still == null) return;
+            // Mostly what's around the surface.
+            float up = pour == Pour.CANDLE ? 0.42f : pour == Pour.LAVA || pour == Pour.FIRE ? 0.62f : 0.44f;
+            canvas.drawBitmap(still, 0, -up * still.getHeight(), paint);
+        }
+    }
+}

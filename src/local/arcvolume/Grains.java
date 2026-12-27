@@ -11,7 +11,6 @@ import java.util.Random;
 /** A falling stream of sand or water. No two are quite the same. */
 final class Grains {
     private static final float GRAVITY = 700, START = 50; // dp per second
-    private static final int EDGE = 0x5A5F8E9C, STREAM = 0x70CFE6EC, SHINE = 0xC8FFFFFF, DROP = 0xB0E3F2F6;
 
     private static final class Grain {
         float x, y, across, down, size;
@@ -32,7 +31,8 @@ final class Grains {
     private final float dp;
     private long last, until;
     private float due;
-    private boolean water;
+    private boolean water, melting;
+    private int[] stream = Pour.WATER.stream();
     private int[] colors = {0};
 
     Grains(float dp) {
@@ -42,7 +42,9 @@ final class Grains {
 
     /** Runs for about this long, or longer if it's already running. */
     void run(Pour pour, int[] colors, long ms) {
-        water = pour == Pour.WATER;
+        water = pour.liquid();
+        melting = pour == Pour.SNOW;
+        stream = pour.stream();
         this.colors = colors;
         long now = SystemClock.uptimeMillis();
         ms = Math.round(ms * (0.85f + 0.4f * random.nextFloat()));
@@ -104,14 +106,14 @@ final class Grains {
     private void addSand(float time, float x, float from, float halfWidth) {
         // It comes in slight surges.
         float surge = 1 + 0.35f * (float) Math.sin(last / 90.0) * random.nextFloat();
-        due = flowing() ? due + time * 430 * surge : 0;
+        due = flowing() ? due + time * (melting ? 13 : 430) * surge : 0;
         for (; due >= 1; due--) {
             Grain g = new Grain();
             g.down = START * dp * (0.6f + 0.8f * random.nextFloat());
-            g.x = x + (float) random.nextGaussian() * 0.38f * halfWidth;
+            g.x = x + (float) random.nextGaussian() * (melting ? 2.4f : 0.38f) * halfWidth;
             g.y = from + g.down * time * random.nextFloat();
-            g.across = (float) random.nextGaussian() * 2.2f * dp;
-            g.size = (0.28f + 0.32f * random.nextFloat()) * dp;
+            g.across = melting ? 0 : (float) random.nextGaussian() * 2.2f * dp;
+            g.size = (melting ? 0.7f + 0.5f * random.nextFloat() : 0.28f + 0.32f * random.nextFloat()) * dp;
             g.color = colors[random.nextInt(colors.length)];
             grains.add(g);
         }
@@ -144,13 +146,13 @@ final class Grains {
             middle[i] = x + 0.5f * dp * (float) Math.sin(left * 9 + g.wander) * Math.min(1, taken * 5);
         }
         ribbon(wide, middle, tail, head, 1, 0); // clear water shows mostly by its edges
-        paint.setColor(EDGE);
+        paint.setColor(stream[0]);
         canvas.drawPath(shape, paint);
         ribbon(wide, middle, tail, head, 0.68f, 0);
-        paint.setColor(STREAM);
+        paint.setColor(stream[1]);
         canvas.drawPath(shape, paint);
         ribbon(wide, middle, tail, head, 0.17f, -0.4f); // light catching one side
-        paint.setColor(SHINE);
+        paint.setColor(stream[2]);
         canvas.drawPath(shape, paint);
         if (head >= to && random.nextInt(3) > 0) {
             Grain d = new Grain();
@@ -159,7 +161,7 @@ final class Grains {
             d.down = -(35 + 85 * random.nextFloat() * random.nextFloat()) * dp;
             d.across = (float) random.nextGaussian() * 26 * dp;
             d.size = (0.35f + 0.6f * random.nextFloat()) * dp;
-            d.color = DROP;
+            d.color = stream[3];
             grains.add(d);
         }
         return true;

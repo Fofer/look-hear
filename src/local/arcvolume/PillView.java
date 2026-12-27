@@ -41,7 +41,7 @@ class PillView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path capsule = new Path();
     private final float dp;
-    private Theme theme = Theme.FILL;
+    private Theme theme = Theme.FILL, chosen = theme; // a scene takes the place of the chosen one
     private Tint tint = Tint.GRAY;
     private Style style = Style.NUMBER;
     private Icon icon = Icon.ORIGINAL;
@@ -60,6 +60,8 @@ class PillView extends View {
     private Tint muteTint = Tint.GRAY;
     private float target, shown = -1;
     private Pour pour = Pour.NONE;
+    private Scene scene; // if one draws it
+    private long lastScene;
     private final Grains pouring;
     private final Tubes tubes; // instead, for an outline
     private long drainsUntil, landsAt;
@@ -104,7 +106,8 @@ class PillView extends View {
     private boolean reversed() { return theme == Theme.LIGHT && tint == Tint.GRAY; }
 
     void setTheme(Theme theme, Tint tint) {
-        this.theme = theme;
+        chosen = theme;
+        this.theme = scene != null ? Theme.FILL : theme;
         this.tint = tint;
         invalidate();
     }
@@ -142,6 +145,8 @@ class PillView extends View {
     void setPour(Pour pour) {
         if (pour == this.pour) return;
         this.pour = pour;
+        scene = Scene.of(pour, dp);
+        theme = scene != null ? Theme.FILL : chosen;
         pouring.stop();
         tubes.stop();
         drainsUntil = landsAt = 0;
@@ -154,6 +159,23 @@ class PillView extends View {
 
     void pour(boolean in, long ms) {
         long now = SystemClock.uptimeMillis();
+        if (scene != null) {
+            scene.react(in, target);
+            if (!in) {
+                pouring.stop();
+                splashes = false;
+                landsAt = 0;
+            } else if (pour.liquid()) {
+                if (!pouring.running()) landsAt = now + Math.round(1000 * pouring.fall(Math.max(0, drop() - scene.above())));
+                pouring.run(pour, grains(), ms);
+                splashes = true;
+            } else if (pour == Pour.SNOW) {
+                if (!splashes && now > landsAt + 800) landsAt = now + 450; // the first flakes take a moment
+                splashes = true;
+            }
+            invalidate();
+            return;
+        }
         if (in) {
             boolean split = theme == Theme.OUTLINE;
             if (!(split ? tubes.running() : pouring.running())) {
@@ -181,11 +203,11 @@ class PillView extends View {
     private float drop() {
         float h = HEIGHT_DP * dp, level = Math.max(0, shown);
         if (metered()) return Float.isNaN(meterTop) ? 60 * dp : (meterBottom - meterTop) * (1 - level) * dp;
-        return style.fill ? h * (1 - level) : h;
+        return style.fill || scene != null ? h * (1 - level) : h;
     }
 
     /** Whether it runs out of the pill's bottom. A meter doesn't reach that far, so its level just drops. */
-    boolean drainsOut() { return theme != Theme.METER; }
+    boolean drainsOut() { return scene != null ? pour.in(Pour.POURS) : theme != Theme.METER; }
 
     /** Where the level was before, for a pill that's only just opening. */
     void startFrom(float level) { shown = level; }
@@ -206,6 +228,10 @@ class PillView extends View {
 
     /** Disturbs the surface, differently each time. */
     private void stirUp(boolean in) {
+        if (scene != null) {
+            scene.land();
+            return;
+        }
         stirred = true;
         if (pour == Pour.WATER) {
             if (waves < 0.4f) stir();
@@ -232,7 +258,7 @@ class PillView extends View {
     }
 
     /** The colors of what pours. */
-    int[] grains() { return loud() ? Pour.COLOR.grains(levelTop()) : pour.grains(levelColor()); }
+    int[] grains() { return scene != null ? pour.grains(levelColor()) : loud() ? Pour.COLOR.grains(levelTop()) : pour.grains(levelColor()); }
 
     /** Whether the level looks like sand or water, instead of having the theme's color. */
     private boolean material() { return pour == Pour.SAND || pour == Pour.WATER; }
@@ -391,7 +417,8 @@ class PillView extends View {
                     (meterBottom - (meterBottom - meterTop) * shown) * dp, half * 0.7f);
         } else {
             boolean filled = style.fill && (theme == Theme.FILL || theme == Theme.LIGHT);
-            pouring.draw(canvas, w / 2f, 0, filled ? h * (1 - shown) : h, 2.5f * dp);
+            float end = scene != null ? h * (1 - shown) - scene.above() : filled ? h * (1 - shown) : h;
+            pouring.draw(canvas, w / 2f, 0, end, 2.5f * dp);
         }
         postInvalidateOnAnimation();
     }
@@ -497,6 +524,8 @@ class PillView extends View {
         }
         if (left > 0 && !landed) { // it can't rise until what's poured gets there
             postInvalidateOnAnimation();
+        } else if (scene != null) {
+            shown = scene.step(shown, target, sceneTime());
         } else if (Math.abs(left) * h > 0.5f) {
             shown += left * (pour != Pour.NONE ? 0.09f : 0.25f);
             postInvalidateOnAnimation();
@@ -507,7 +536,14 @@ class PillView extends View {
         boolean circled = icon != Icon.SONOS && icon != Icon.SONOS_TEXT && icon != Icon.NONE;
         paint.setColor(background());
         canvas.drawPath(capsule, paint);
-        if (theme == Theme.OUTLINE && !colored()) drawEdge(canvas, w, h);
+        if (scene != null) {
+            canvas.save();
+            canvas.clipPath(capsule);
+            scene.draw(canvas, shown, sceneTime(), levelTop(), colored() || loud());
+            canvas.restore();
+            lastScene = SystemClock.uptimeMillis();
+            postInvalidateOnAnimation();
+        } else if (theme == Theme.OUTLINE && !colored()) drawEdge(canvas, w, h);
         else if (!colored() && style.fill && theme != Theme.METER) drawFill(canvas, w, h);
         if (pouring.running() && !metered()) drawPour(canvas, w, h);
         if (tubes.running()) {
@@ -782,6 +818,9 @@ class PillView extends View {
         }
     }
 
+    /** Seconds since the scene was last drawn. */
+    private float sceneTime() { return Math.min(50, SystemClock.uptimeMillis() - lastScene) / 1000f; }
+
     /** Text centred on a height, both in dp. */
     private void line(Canvas canvas, String s, float y, float size) {
         line(canvas, s, getWidth() / 2f, y, size);
@@ -790,14 +829,26 @@ class PillView extends View {
     private void line(Canvas canvas, String s, float x, float y, float size) {
         paint.setColor(theme.ink);
         paint.setTextSize(size * dp);
+        if (scene != null) paint.setShadowLayer(2 * dp, 0, 0.5f * dp, 0xD0000000); // whatever is behind it
         canvas.drawText(s, x, y * dp - (paint.ascent() + paint.descent()) / 2f, paint);
+        paint.clearShadowLayer();
     }
 
     private void picture(Canvas canvas, int id, float x, float y, float size) {
         Drawable d = getContext().getDrawable(id).mutate();
-        d.setTint(theme.ink);
         int half = Math.round(size * dp / 2), cx = Math.round(x), cy = Math.round(y * dp);
         int tall = half * d.getIntrinsicHeight() / d.getIntrinsicWidth();
+        if (scene != null) { // a soft shadow, like the text's
+            d.setTint(0xFF000000);
+            d.setAlpha(45);
+            for (int i = 0; i < 8; i++) {
+                int across = Math.round((float) Math.cos(i * Math.PI / 4) * 0.9f * dp), down = Math.round(((float) Math.sin(i * Math.PI / 4) * 0.9f + 0.4f) * dp);
+                d.setBounds(cx - half + across, cy - tall + down, cx + half + across, cy + tall + down);
+                d.draw(canvas);
+            }
+            d.setAlpha(255);
+        }
+        d.setTint(theme.ink);
         d.setBounds(cx - half, cy - tall, cx + half, cy + tall);
         d.draw(canvas);
     }

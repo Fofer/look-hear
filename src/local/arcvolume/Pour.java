@@ -3,14 +3,24 @@ package local.arcvolume;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import java.util.Arrays;
 import java.util.Random;
 
-/** What the level is made of, and pours like, when the volume changes. */
+/** What the level is made of, and pours like, when the volume changes. Only one can be on, so they share a setting. */
 enum Pour {
     NONE("Pour color"), // what the first press of OK gives
     COLOR("Pour color"), // sand in the theme's color
     SAND("Pour like sand"),
-    WATER("Pour like water");
+    WATER("Pour like water"),
+    SODA("Pour soda"),
+    COFFEE("Pour coffee"),
+    MERCURY("Pour mercury"),
+    SNOW("Snow globe"),
+    LAVA("Lava lamp"), // these last ones don't pour, so they have their own row in the settings
+    CANDLE("Candle"),
+    FIRE("Fireplace");
+
+    static final Pour[] POURS = {COLOR, SAND, WATER, SODA, COFFEE, MERCURY, SNOW}, ANIMATIONS = {LAVA, CANDLE, FIRE};
 
     /** Mostly tans, with some white and a few black specks. */
     static final int[] SAND_GRAINS = {0xFFD9BE8C, 0xFFC8A873, 0xFFB8925A, 0xFFE3CFA4, 0xFFA67F4B, 0xFFCDB07E,
@@ -20,7 +30,28 @@ enum Pour {
 
     Pour(String title) { this.title = title; }
 
-    Pour next() { return values()[(ordinal() + 1) % values().length]; }
+    /** The one after this of these, NONE after the last, or the first if it isn't one of them. */
+    Pour next(Pour[] of) {
+        int i = Arrays.asList(of).indexOf(this) + 1;
+        return i < of.length ? of[i] : NONE;
+    }
+
+    boolean in(Pour[] of) { return Arrays.asList(of).contains(this); }
+
+    boolean liquid() { return this == WATER || this == SODA || this == COFFEE || this == MERCURY; }
+
+    /** Whether a Scene draws it. */
+    boolean scene() { return ordinal() >= SODA.ordinal(); }
+
+    /** A falling liquid's edges, body, shine and splashes. */
+    int[] stream() {
+        switch (this) {
+            case SODA: return new int[] {0xE0461A08, 0xC08A4316, 0x90FFCF96, 0xE0A8683A};
+            case COFFEE: return new int[] {0xFF1F0F07, 0xF0482812, 0x80E0B080, 0xF0684020};
+            case MERCURY: return new int[] {0xFF3F454C, 0xFF9BA3AB, 0xFFFFFFFF, 0xFFC3CAD1};
+            default: return new int[] {0x5A5F8E9C, 0x70CFE6EC, 0xC8FFFFFF, 0xB0E3F2F6};
+        }
+    }
 
     /** The level's color at its top or bottom. A light pill has dark text, so it needs a paler one. */
     int color(boolean top, boolean light) {
@@ -31,7 +62,8 @@ enum Pour {
     /** The colors of what falls, for a level of this color. */
     int[] grains(int level) {
         if (this == SAND) return SAND_GRAINS;
-        if (this == WATER) return new int[] {level};
+        if (this == SNOW) return new int[] {0xD8D6EAF6, 0xD8B4D3E6}; // melted
+        if (this == WATER || scene()) return new int[] {level};
         return new int[] {level, level, Tint.mix(level, 0xFFFFFFFF, 0.2f), Tint.mix(level, 0xFF000000, 0.15f)};
     }
 
