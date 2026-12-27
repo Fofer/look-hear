@@ -4,7 +4,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 
-/** An old arcade game: he eats his way down a column of dots, and gets chased back up it when it gets louder. Muting it is the end of him. */
+/** An old arcade game: he eats his way down a column of dots, and a ghost chases him back up when it gets louder. Muting it is the end of him. */
 final class ChaseScene extends Sketch {
     private static final int BLUE = 0xFF2121FF, YELLOW = 0xFFFFFF00, RED = 0xFFFF0000, DOT = 0xFFFFB897;
     private static final float APART = 6, BEHIND = 18, HALF = 7; // the dots, the ghost, and half of him or it
@@ -33,8 +33,9 @@ final class ChaseScene extends Sketch {
     private final Paint smooth = new Paint(Paint.FILTER_BITMAP_FLAG);
     private float over = -1, spot; // how long ago it was muted, if it is, and the level he was at then
     private boolean rising; // the way he faces
-    private float run, rush, scroll; // how much longer he runs, how fast the dots go by, and how far they have
-    private float bite, ghost = 1000, chased; // where it is, and how much longer it keeps at it
+    private float run; // how much longer he bites fast
+    private float bite, ghost = 1000; // where it is
+    private float turned, swept; // where he turned to go up, and how far up the ghost has been since
 
     ChaseScene(float dp, int high) {
         super(dp, high, 28, 1);
@@ -77,7 +78,7 @@ final class ChaseScene extends Sketch {
     /** At a steady pace, but faster when there's a long way to go. */
     @Override float step(float shown, float target, float time) {
         if (muted) return shown; // he stays where he was
-        float left = target - shown, by = (0.2f + 7 * Math.abs(left)) * time;
+        float left = target - shown, by = (0.5f + 14 * Math.abs(left)) * time;
         return Math.abs(left) <= by ? target : shown + Math.signum(left) * by;
     }
 
@@ -96,30 +97,32 @@ final class ChaseScene extends Sketch {
         }
         float left = muted ? 0 : goal - level;
         boolean moving = Math.abs(left) > 0.002f;
-        if (moving) rising = left > 0;
-        if (moving && rising) chased = 0.9f;
-        // The volume changes slowly, so it's the dots that make him fast.
         run = muted ? 0 : moving ? 0.7f : run - dt;
-        rush += ((run > 0 ? 100 : 0) - rush) * (1 - fade(12, dt));
-        scroll += (rising ? -1 : 1) * rush * dt;
-        scroll -= APART * (float) Math.floor(scroll / APART);
         float bottom = H - 12, top = clear / PillView.WIDTH_DP * W + HALF + 3, y = mix(bottom, top, spot);
-        if (!moving) chased -= dt;
-        boolean chasing = rising && chased > 0;
-        ghost = chasing ? Math.max(y + BEHIND, Math.min(ghost, H + HALF) - 190 * dt) : Math.min(H + 100, ghost + (rising ? 60 : 130) * dt);
+        if (moving && left > 0 != rising) {
+            rising = left > 0;
+            turned = y;
+            swept = H + HALF;
+        }
+        // It stays behind him until he turns on it.
+        if (muted) ghost = 1000;
+        else if (rising) ghost = Math.max(y + BEHIND, Math.min(ghost, H + HALF) - 300 * dt);
+        else ghost = Math.min(1000, Math.max(ghost + 130 * dt, y + BEHIND)); // it keeps out of his way
+        swept = rising && ghost <= y + BEHIND ? 0 : Math.min(swept, ghost); // none are left once it's caught up
 
-        for (float at = H - 1 - scroll; at > y + 3; at -= APART) {
-            if (at > H - 5) continue; // under the border
-            if (Math.abs(at - ghost) < HALF + 1 || chasing && at < ghost) continue; // they come back behind it
+        // What he's eaten doesn't come back while he runs up, and the ghost clears the rest.
+        float first = (rising ? turned : y) + 3, last = rising ? swept - HALF : H - 5;
+        for (float at = H - 7; at > first; at -= APART) {
+            if (at > last || Math.abs(at - ghost) < HALF + 1) continue;
             c.drawRect(W / 2 - 1, at - 1, W / 2 + 1, at + 1, fill(DOT));
         }
-        if (ghost < H + HALF) put(c, ghosts[!rising ? 0 : chasing ? 2 : 1][(int) (clock * 12) % 2], ghost);
+        if (ghost < H + HALF) put(c, ghosts[rising ? 2 : 0][(int) (clock * 12) % 2], ghost);
         if (muted) { // a moment's shock first
             int i = over < 0.25f ? 0 : (int) ((over - 0.25f) / 0.09f);
             if (i < ENDS) put(c, end[0][i], y);
             return;
         }
-        bite = (bite + dt * (run > 0 ? 10 : 4)) % 1; // this many a second
+        bite = (bite + dt * (run > 0 ? 12 : 4)) % 1; // this many a second
         put(c, him[rising ? 1 : 0][Math.round((1 - Math.abs(2 * bite - 1)) * (MOUTHS - 1))], y);
     }
 
