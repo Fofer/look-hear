@@ -67,7 +67,9 @@ final class Tubes {
         gushes.clear();
     }
 
-    boolean running() { return SystemClock.uptimeMillis() < until || !grains.isEmpty() || !gushes.isEmpty(); }
+    boolean flowing() { return SystemClock.uptimeMillis() < until; }
+
+    boolean running() { return flowing() || !grains.isEmpty() || !gushes.isEmpty(); }
 
     /** Seconds until what's poured reaches this height. */
     float fall(float level) {

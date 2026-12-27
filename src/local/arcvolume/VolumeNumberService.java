@@ -89,6 +89,11 @@ public class VolumeNumberService extends AccessibilityService {
         audio = getSystemService(AudioManager.class);
         windows = getSystemService(WindowManager.class);
         sounds = new SoundSystem.Finder(this);
+        // So that even the first pour starts from where the level was.
+        boolean muted = audio.isStreamMute(AudioManager.STREAM_MUSIC);
+        int volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
+        if (!muted) lastVolume = volume;
+        lastLevel = muted ? 0 : volume / (float) Math.max(1, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
         IntentFilter filter = new IntentFilter(VOLUME_CHANGED);
         filter.addAction(MUTE_CHANGED);
         registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);

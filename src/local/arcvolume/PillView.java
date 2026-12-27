@@ -166,7 +166,7 @@ class PillView extends View {
                 splashes = false;
                 landsAt = 0;
             } else if (pour.liquid()) {
-                if (!pouring.running()) landsAt = now + Math.round(1000 * pouring.fall(Math.max(0, drop() - scene.above())));
+                if (!pouring.flowing()) landsAt = now + Math.round(1000 * pouring.fall(Math.max(0, drop() - scene.above())));
                 pouring.run(pour, grains(), ms);
                 splashes = true;
             } else if (pour == Pour.SNOW) {
@@ -181,7 +181,7 @@ class PillView extends View {
         }
         if (in) {
             boolean split = theme == Theme.OUTLINE;
-            if (!(split ? tubes.running() : pouring.running())) {
+            if (!(split ? tubes.flowing() : pouring.flowing())) { // what's left of an earlier one doesn't count
                 landsAt = now + Math.round(1000 * (split ? tubes.fall(outlineLevel()) : pouring.fall(drop())));
             }
             if (split) tubes.run(pour, grains(), ms);
