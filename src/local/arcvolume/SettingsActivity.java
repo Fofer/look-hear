@@ -80,6 +80,7 @@ public class SettingsActivity extends Activity {
     private boolean lightByDay;
     private boolean larger;
     private boolean always;
+    private View growRow, aboveGrow;
     private boolean warns;
     private LoudWarning warning;
     private PillView warningPicture;
@@ -289,11 +290,13 @@ public class SettingsActivity extends Activity {
             @Override void choose() { if (resize == Resize.NONE) resize = Resize.GROW; }
             @Override void click() { resize = resize.next(); }
         }), new Resize[] {Resize.GROW, Resize.SHRINK});
-        add(middle, "Grow the number", PillHost.numberThumbnail(this), new Row() {
+        growRow = add(middle, "Grow the number", PillHost.numberThumbnail(this), new Row() {
             @Override boolean chosen() { return growNumber; }
             @Override void choose() { growNumber = true; }
             @Override void click() { growNumber = !growNumber; }
         });
+        aboveGrow = middle.getChildAt(middle.getChildCount() - 2);
+        aboveGrow.setId(View.generateViewId());
         header(right, "When it's muted");
         for (final MuteStyle m : MuteStyle.values()) {
             PillView picture = PillView.volumeSlice(this);
@@ -696,6 +699,11 @@ public class SettingsActivity extends Activity {
         boolean own = !all && saved.scene(); // it has its own colors
         themeHeader.setText(own ? "Theme (set by the animation)" : "Theme");
         for (LinearLayout row : themeRows) row.setAlpha(own && !row.hasFocus() ? 0.4f : 1);
+        boolean grows = Style.load(this).number; // or there's nothing to grow
+        growRow.setAlpha(grows ? 1 : 0.4f);
+        growRow.setFocusable(grows);
+        growRow.setClickable(grows);
+        aboveGrow.setNextFocusDownId(grows ? View.NO_ID : aboveGrow.getId()); // not on to another column
         sizePicture.setShrinks(resize == Resize.SHRINK);
         shownStyle = style;
         draw(host);
