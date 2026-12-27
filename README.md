@@ -12,13 +12,13 @@ Some TVs show a volume number for their own speakers but not for a soundbar on H
 - Shows the sound format a Sonos soundbar is receiving, such as Dolby Atmos or DTS 5.1. Labels for plain stereo are optional.
 - Shows an icon when Night Sound or Speech Enhancement is on.
 - Spaces everything to suit what you've chosen to show.
-- Lets you choose the icon at the bottom of the pill.
+- Lets you choose the icon at the bottom of the pill, with or without a circle behind it.
 - Has four themes: Fill, Meter, Outline and Light. Fill, Meter and Outline come in ten colors, and Light can be reversed: press OK again for the next one.
 - Can switch to Light by day (7 am to 7 pm) and a dark theme at night.
 - Comes in two sizes.
 - Can warn you when it's loud, from a volume you choose, going from gold to red as it gets louder.
 - Can glow, in ten colors, and grow or shrink when the volume changes. The number can grow on its own too.
-- Can pour in more color, sand, water, soda, coffee, beer, champagne, red wine or mercury when it gets louder, which drains to the bottom of the screen when it gets quieter. Or it can be a snow globe, a lava lamp, a melting candle, a fireplace or smoke. They can also take turns, in order or at random, changing at most every 15 minutes; hold OK on one to leave it out.
+- Can pour in more color, sand, water, soda, coffee, beer, champagne, red wine or mercury when it gets louder, which drains to the bottom of the screen when it gets quieter. Or it can be a snow globe, a lava lamp, a melting candle, a fireplace, smoke, a storm, an aquarium, a plasma globe, a popcorn machine, fireworks, a rocket, a vine, a balloon, holiday lights, a tower of blocks or falling blocks. They can also take turns, in order or at random, changing at most every 15 minutes; hold OK on one to leave it out.
 - Can rise off the screen and cast a faint light below it when the volume changes, or sink in like a pressed button.
 - Goes back to a plain look with **Reset to defaults**.
 - Shows mute as a word in any of ten colors, a zero, or a crossed-out number, speaker or logo.
@@ -35,6 +35,7 @@ Built for and tested on two setups:
 - It needs Android 9 or newer.
 - The size and position of the pill match those two. Other TVs draw theirs differently, so it probably won't line up.
 - On the Sony, the TV's own bar at the bottom left isn't covered.
+- It shows only while a sound system is in use, unless you turn on **Show on any speakers**. On a TV that puts its own volume display somewhere else, you'd then see both.
 - The volume number doesn't depend on Sonos, but the TV has to know the soundbar's volume.
 - The sound format, Night Sound and Speech Enhancement need a Sonos soundbar on the same network.
 - With more than one TV on Sonos, each TV finds its own by matching the volume. There's nothing to choose. If two have the same volume, it waits until one changes.

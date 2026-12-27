@@ -30,6 +30,8 @@ public class SettingsActivity extends Activity {
     private final Tint.Dots[] dots = new Tint.Dots[tints.length];
     private Style style;
     private Icon icon;
+    private final PillView[] iconPictures = new PillView[Icon.values().length];
+    private final Tint.Dots[] circleDots = new Tint.Dots[Icon.values().length];
     private FormatStyle format;
     private boolean stereo;
     private Modes allowed; // mode icons the user wants
@@ -77,10 +79,11 @@ public class SettingsActivity extends Activity {
     private Tint.Dots crossedDots;
     private boolean lightByDay;
     private boolean larger;
+    private boolean always;
     private boolean warns;
     private LoudWarning warning;
     private PillView warningPicture;
-    private Tint.Dots warningDots;
+    private LoudWarning.Wedge warningWedge;
     private boolean previewTheme; // while a theme's row is highlighted, whatever the time
     private boolean previewLoud; // while the warning's row is highlighted
     private boolean previewMuted; // while a mute row is highlighted
@@ -158,7 +161,7 @@ public class SettingsActivity extends Activity {
             picture.setTheme(t, tints[t.ordinal()]);
             themePictures[t.ordinal()] = picture;
             picture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
-            picture.set(Style.FILL_NUMBER, 50, 100, false);
+            picture.setSample(Style.FILL_NUMBER, false);
             LinearLayout v = add(left, t.title, picture, new Row() {
                 @Override boolean chosen() { return theme == t; }
                 @Override void choose() { theme = t; previewTheme = true; }
@@ -183,16 +186,76 @@ public class SettingsActivity extends Activity {
             @Override void choose() { larger = true; }
             @Override void click() { larger = !larger; }
         });
+        add(left, "Show on any speakers", PillHost.anySpeakersThumbnail(this), new Row() {
+            @Override boolean chosen() { return always; }
+            @Override void choose() { always = true; }
+            @Override void click() { always = !always; }
+        });
+        animationsHeader = header(middle, "Animations");
+        rotationPicture = new Rotation.Thumbnail(this);
+        LinearLayout rotationRow = add(middle, "", rotationPicture, new Row() {
+            @Override boolean chosen() { return false; } // its dots show it
+            @Override void choose() { }
+            @Override void click() {
+                follow();
+                rotation = rotation.next();
+                pour = rotation.current(SettingsActivity.this);
+            }
+        });
+        rotationTitle = (TextView) rotationRow.getChildAt(1);
+        rotationDots = addDots(rotationRow, Rotation.values());
+        scenePicture = new Scene.Thumbnail(this);
+        motionPicture = Scene.motionThumbnail(this);
+        FrameLayout scenes = new FrameLayout(this);
+        scenes.addView(motionPicture);
+        scenes.addView(scenePicture);
+        LinearLayout sceneRow = add(middle, "Scenes", scenes, new Looks(Pour.SCENES) {
+            @Override Pour at() { return sceneAt; }
+            @Override void move(Pour to) { sceneAt = to; }
+        });
+        sceneTitle = (TextView) sceneRow.getChildAt(1);
+        sceneDots = addDots(sceneRow, Pour.SCENES);
+        pourPicture = new PourView.Thumbnail(this);
+        pourScene = new Scene.Thumbnail(this);
+        FrameLayout pours = new FrameLayout(this);
+        pours.addView(pourPicture);
+        pours.addView(pourScene);
+        LinearLayout pourRow = add(middle, "Pour", pours, new Looks(Pour.POURS) {
+            @Override Pour at() { return pourAt; }
+            @Override void move(Pour to) { pourAt = to; }
+        });
+        pourTitle = (TextView) pourRow.getChildAt(1);
+        pourDots = addDots(pourRow, Pour.POURS);
         header(middle, "Volume");
         for (final Style s : Style.values()) {
             PillView picture = PillView.volumeSlice(this);
             picture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
-            picture.set(s, 50, 100, false);
+            picture.setSample(s, false);
             add(middle, s.title, picture, new Row() {
                 @Override boolean chosen() { return style == s; }
                 @Override void choose() { style = s; }
             });
         }
+        warningPicture = PillView.volumeSlice(this);
+        warningPicture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
+        LinearLayout warningRow = add(middle, "Warn when loud", warningPicture, new Row() {
+            @Override boolean chosen() { return warns; }
+            @Override void choose() { warns = previewLoud = true; }
+            @Override void click() {
+                // OK turns it on, then goes through the volumes, then turns it off.
+                if (warns) {
+                    warning = warning.next();
+                    warns = warning != LoudWarning.AT_50;
+                } else {
+                    warns = true;
+                }
+                previewLoud = warns;
+            }
+        });
+        warningWedge = new LoudWarning.Wedge(this);
+        LinearLayout.LayoutParams wedge = new LinearLayout.LayoutParams(dp(LoudWarning.Wedge.WIDTH_DP), dp(16));
+        wedge.rightMargin = dp(6);
+        warningRow.addView(warningWedge, 2, wedge);
         header(middle, "When the volume changes");
         glowPicture = new GlowView(this, true);
         LinearLayout glowRow = add(middle, "Glow", glowPicture, new Row() {
@@ -231,65 +294,12 @@ public class SettingsActivity extends Activity {
             @Override void choose() { growNumber = true; }
             @Override void click() { growNumber = !growNumber; }
         });
-        animationsHeader = header(middle, "Animations");
-        scenePicture = new Scene.Thumbnail(this);
-        motionPicture = Scene.motionThumbnail(this);
-        FrameLayout scenes = new FrameLayout(this);
-        scenes.addView(motionPicture);
-        scenes.addView(scenePicture);
-        LinearLayout sceneRow = add(middle, "Scenes", scenes, new Looks(Pour.SCENES) {
-            @Override Pour at() { return sceneAt; }
-            @Override void move(Pour to) { sceneAt = to; }
-        });
-        sceneTitle = (TextView) sceneRow.getChildAt(1);
-        sceneDots = addDots(sceneRow, Pour.SCENES);
-        pourPicture = new PourView.Thumbnail(this);
-        pourScene = new Scene.Thumbnail(this);
-        FrameLayout pours = new FrameLayout(this);
-        pours.addView(pourPicture);
-        pours.addView(pourScene);
-        LinearLayout pourRow = add(middle, "Pour", pours, new Looks(Pour.POURS) {
-            @Override Pour at() { return pourAt; }
-            @Override void move(Pour to) { pourAt = to; }
-        });
-        pourTitle = (TextView) pourRow.getChildAt(1);
-        pourDots = addDots(pourRow, Pour.POURS);
-        rotationPicture = new Rotation.Thumbnail(this);
-        LinearLayout rotationRow = add(middle, "", rotationPicture, new Row() {
-            @Override boolean chosen() { return false; } // its dots show it
-            @Override void choose() { }
-            @Override void click() {
-                follow();
-                rotation = rotation.next();
-                pour = rotation.current(SettingsActivity.this);
-            }
-        });
-        rotationTitle = (TextView) rotationRow.getChildAt(1);
-        rotationDots = addDots(rotationRow, Rotation.values());
-        middle.addView(new View(this), new LinearLayout.LayoutParams(0, dp(12))); // sets the warning apart
-        warningPicture = PillView.volumeSlice(this);
-        warningPicture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
-        LinearLayout warningRow = add(middle, "Warn when loud", warningPicture, new Row() {
-            @Override boolean chosen() { return warns; }
-            @Override void choose() { warns = previewLoud = true; }
-            @Override void click() {
-                // OK turns it on, then goes through the volumes, then turns it off.
-                if (warns) {
-                    warning = warning.next();
-                    warns = warning != LoudWarning.AT_50;
-                } else {
-                    warns = true;
-                }
-                previewLoud = warns;
-            }
-        });
-        warningDots = addDots(warningRow, LoudWarning.values());
         header(right, "When it's muted");
         for (final MuteStyle m : MuteStyle.values()) {
             PillView picture = PillView.volumeSlice(this);
             picture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
             picture.setMuteStyle(m, crossed, muteTint);
-            picture.set(Style.NUMBER, 28, 100, true);
+            picture.setSample(Style.NUMBER, true);
             LinearLayout row = add(right, m.title, picture, new Row() {
                 @Override boolean chosen() { return muteStyle == m; }
                 @Override void choose() { muteStyle = m; previewMuted = true; }
@@ -347,10 +357,18 @@ public class SettingsActivity extends Activity {
         for (final Icon i : Icon.values()) {
             PillView picture = PillView.iconSlice(this);
             picture.setLook(i, Format.NONE, Modes.NONE);
-            add(left, i.title, picture, new Row() {
+            LinearLayout row = add(left, i.title, picture, new Row() {
                 @Override boolean chosen() { return icon == i; }
                 @Override void choose() { icon = i; }
+                @Override void click() {
+                    // If it's already chosen, OK puts a circle behind it or takes it away.
+                    boolean animated = pour != Pour.NONE;
+                    if (icon == i && i.round()) i.saveCircled(SettingsActivity.this, animated, !i.circled(SettingsActivity.this, animated));
+                    choose();
+                }
             });
+            iconPictures[i.ordinal()] = picture;
+            if (i.round()) circleDots[i.ordinal()] = addDots(row, Icon.Circle.values());
         }
 
         host = new PillHost(this);
@@ -419,6 +437,7 @@ public class SettingsActivity extends Activity {
         theme = Theme.load(this);
         lightByDay = Theme.lightByDay(this);
         larger = PillHost.larger(this);
+        always = VolumeNumberService.always(this);
         warns = LoudWarning.enabled(this);
         warning = LoudWarning.load(this);
         for (Theme t : Theme.values()) tints[t.ordinal()] = Tint.load(this, t);
@@ -519,6 +538,7 @@ public class SettingsActivity extends Activity {
                 theme.save(SettingsActivity.this);
                 Theme.saveLightByDay(SettingsActivity.this, lightByDay);
                 PillHost.saveLarger(SettingsActivity.this, larger);
+                VolumeNumberService.saveAlways(SettingsActivity.this, always);
                 warning.save(SettingsActivity.this, warns);
                 for (Theme t : Theme.values()) tints[t.ordinal()].save(SettingsActivity.this, t);
                 style.save(SettingsActivity.this);
@@ -612,12 +632,18 @@ public class SettingsActivity extends Activity {
             dots[t.ordinal()].choose(tints[t.ordinal()]);
             dots[t.ordinal()].setVisibility(t == theme ? View.VISIBLE : View.INVISIBLE);
         }
+        for (Icon i : Icon.values()) {
+            Tint.Dots v = circleDots[i.ordinal()];
+            if (v == null) continue;
+            v.choose(i.circled(this, pour != Pour.NONE) ? Icon.Circle.WITH : Icon.Circle.WITHOUT);
+            v.setVisibility(icon == i ? View.VISIBLE : View.INVISIBLE);
+        }
         muteDots.choose(muteTint);
         muteDots.setVisibility(muteStyle == MuteStyle.WORD ? View.VISIBLE : View.INVISIBLE);
         crossedDots.choose(crossed);
         crossedDots.setVisibility(muteStyle == MuteStyle.CROSSED ? View.VISIBLE : View.INVISIBLE);
-        warningDots.choose(warning);
-        warningDots.setVisibility(warns ? View.VISIBLE : View.INVISIBLE);
+        warningWedge.set(warning);
+        warningWedge.setVisibility(warns ? View.VISIBLE : View.INVISIBLE);
         boolean all = rotation != Rotation.SINGLE;
         hidden = Rotation.hidden(this);
         for (Tint.Dots v : new Tint.Dots[] {pourDots, sceneDots}) v.setHidden(all ? hidden : EnumSet.noneOf(Pour.class));
@@ -643,6 +669,7 @@ public class SettingsActivity extends Activity {
         glowPicture.setTint(glowTint);
         warningPicture.setWarnAt(warning.volume);
         warningPicture.set(Style.FILL_NUMBER, warning.volume, 100, false);
+        for (Icon i : Icon.values()) iconPictures[i.ordinal()].setCircle(i.circled(this, pour != Pour.NONE));
         raisePicture.setVisibility(move == Move.PRESS ? View.INVISIBLE : View.VISIBLE);
         pressPicture.setVisibility(move == Move.PRESS ? View.VISIBLE : View.INVISIBLE);
         Theme now = previewTheme ? theme : Theme.now(theme, lightByDay);
@@ -687,7 +714,8 @@ public class SettingsActivity extends Activity {
         Theme now = previewTheme ? theme : Theme.now(theme, lightByDay);
         to.pill.setTheme(now, tints[now.ordinal()]);
         to.pill.setWarnAt(warns ? warning.volume : 0);
-        to.setLarger(larger);
+        to.setSize(larger, false);
+        to.pill.setCircle(icon.circled(this, pour != Pour.NONE));
         to.pill.setLook(icon, format.apply(previewStereo ? Format.STEREO : sample, stereo),
                 allowed.and(new Modes(live.night || previewModes.night, live.speech || previewModes.speech)));
         to.pill.setMuteStyle(muteStyle, crossed, muteTint);

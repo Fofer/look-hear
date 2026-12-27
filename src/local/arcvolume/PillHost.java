@@ -38,6 +38,7 @@ class PillHost extends FrameLayout {
     private Pour pour = Pour.NONE;
     private float volume = -1; // the last one it reacted to
     private static final float LARGER = 1.25f;
+    private static final float TV_SPEAKERS = 190f / PillView.HEIGHT_DP; // the height of the TV's own
     /** The real pill's window, with room for the larger size. It's as tall as the screen, for what drains out. */
     static final int WINDOW_WIDTH_DP = Math.round(WIDTH_DP * LARGER), WINDOW_HEIGHT_DP = Math.round(HEIGHT_DP * LARGER);
 
@@ -82,7 +83,8 @@ class PillHost extends FrameLayout {
     }
 
     /** Comes before setEffects(), which applies it. */
-    void setLarger(boolean on) { size = on ? LARGER : 1; }
+    /** @param tvSpeakers whether it has to cover the taller pill the Hisense shows for its own speakers */
+    void setSize(boolean larger, boolean tvSpeakers) { size = larger ? LARGER : tvSpeakers ? TV_SPEAKERS : 1; }
 
     void setEffects(boolean glows, Tint light, Move move, Resize resize, boolean numberGrows,
             Pour pour) {
@@ -211,6 +213,31 @@ class PillHost extends FrameLayout {
     }
 
     /** A picture of day and night for the settings list. */
+    /** A TV with sound coming out of it. */
+    static View anySpeakersThumbnail(Context context) {
+        final float dp = context.getResources().getDisplayMetrics().density;
+        return new View(context) {
+            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+            @Override protected void onDraw(Canvas canvas) {
+                float x = getWidth() / 2f, y = getHeight() / 2f - dp;
+                paint.setColor(Theme.FILL.ink);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(1.5f * dp);
+                paint.setStrokeCap(Paint.Cap.ROUND);
+                canvas.drawRoundRect(x - 9 * dp, y - 6 * dp, x + 9 * dp, y + 6 * dp, 1.5f * dp, 1.5f * dp, paint);
+                canvas.drawLine(x - 4 * dp, y + 9 * dp, x + 4 * dp, y + 9 * dp, paint);
+                for (int i = 0; i < 2; i++) {
+                    float r = (4 + 4 * i) * dp;
+                    paint.setAlpha(i == 0 ? 255 : 140);
+                    canvas.drawArc(x + 9 * dp - r, y - r, x + 9 * dp + r, y + r, -40, 80, false, paint);
+                    canvas.drawArc(x - 9 * dp - r, y - r, x - 9 * dp + r, y + r, 140, 80, false, paint);
+                }
+                paint.setAlpha(255);
+            }
+        };
+    }
+
     static View dayThumbnail(Context context) {
         final float dp = context.getResources().getDisplayMetrics().density;
         return new View(context) {

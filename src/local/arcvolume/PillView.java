@@ -45,6 +45,7 @@ class PillView extends View {
     private Tint tint = Tint.GRAY;
     private Style style = Style.NUMBER;
     private Icon icon = Icon.ORIGINAL;
+    private boolean circle; // behind the icon
     private Format format = Format.NONE;
     private Modes modes = Modes.NONE;
     // Where things are now, and where they belong. NaN means not showing.
@@ -145,7 +146,7 @@ class PillView extends View {
     void setPour(Pour pour) {
         if (pour == this.pour) return;
         this.pour = pour;
-        scene = Scene.of(pour, dp);
+        scene = Scene.of(pour, getContext());
         theme = scene != null ? Theme.FILL : chosen;
         pouring.stop();
         tubes.stop();
@@ -470,6 +471,8 @@ class PillView extends View {
         return same ? Icon.NONE : icon;
     }
 
+    private boolean circled() { return circle && icon().round(); }
+
     private int button() {
         if (colored()) { // a shade away from the pill
             int c = mutePill();
@@ -496,6 +499,18 @@ class PillView extends View {
         target = muted || max <= 0 ? 0 : Math.min(1f, volume / (float) max);
         if (shown < 0) shown = target; // no sweep up from zero when the pill opens
         setContentDescription(muted ? "Mute" : text);
+        invalidate();
+    }
+
+    /** A volume for a thumbnail. Those only show the middle of the pill, so that's where the level is. */
+    void setSample(Style style, boolean muted) {
+        set(style, 50, 100, muted);
+        if (text.equals("50")) text = "33";
+        invalidate();
+    }
+
+    void setCircle(boolean circle) {
+        this.circle = circle;
         invalidate();
     }
 
@@ -535,13 +550,13 @@ class PillView extends View {
         } else {
             shown = target;
         }
-        Icon icon = icon();
-        boolean circled = icon != Icon.SONOS && icon != Icon.SONOS_TEXT && icon != Icon.NONE;
         paint.setColor(background());
         canvas.drawPath(capsule, paint);
         if (scene != null) {
             canvas.save();
             canvas.clipPath(capsule);
+            scene.muted = muted;
+            scene.goal = target;
             scene.draw(canvas, shown, sceneTime(), levelTop(), colored() || loud());
             canvas.restore();
             lastScene = SystemClock.uptimeMillis();
@@ -553,7 +568,7 @@ class PillView extends View {
             tubes.draw(canvas, outlineLevel());
             postInvalidateOnAnimation();
         }
-        if (circled) {
+        if (circled()) {
             paint.setColor(button());
             canvas.drawCircle(w / 2f, ICON_Y * dp, 18 * dp, paint);
         }
@@ -595,7 +610,7 @@ class PillView extends View {
         Icon icon = icon();
         // Share the free space, from the pill's top down to the icon or the pill's end.
         float top = theme == Theme.METER ? 8 : 12;
-        float bottom = icon == Icon.NONE ? 164 : icon == Icon.SONOS || icon == Icon.SONOS_TEXT ? 143 : ICON_Y - 18;
+        float bottom = icon == Icon.NONE ? 164 : icon == Icon.SONOS || icon == Icon.SONOS_TEXT ? 143 : ICON_Y - (circled() ? 18 : 14);
         float number = silenced() ? crossed == MuteStyle.Crossed.LOGO ? 18 : 26 : numbered() ? numberSize() * 0.72f : 0, mode = modes.any() ? MODE_SIZE : 0;
         float formatTop = formatTop(), tall = formatted ? formatBottom() - formatTop : 0;
         boolean metered = metered();
@@ -763,6 +778,25 @@ class PillView extends View {
         paint.setStrokeCap(Paint.Cap.BUTT);
     }
 
+    /** Draws the original speaker or the soundbar, with real holes for what's behind it to show through. */
+    private void drawOpen(Canvas canvas, float x, boolean bar) {
+        float y = ICON_Y * dp;
+        Path p = new Path();
+        p.setFillType(Path.FillType.EVEN_ODD);
+        if (bar) {
+            p.addRoundRect(x - 14 * dp, y - 3.5f * dp, x + 14 * dp, y + 3.5f * dp, 3.5f * dp, 3.5f * dp, Path.Direction.CW);
+            for (int i = -3; i <= 3; i++) p.addCircle(x + 3 * i * dp, y, 0.55f * dp, Path.Direction.CW);
+        } else {
+            p.addRoundRect(x - 8 * dp, y - 10 * dp, x + 8 * dp, y + 10 * dp, 2 * dp, 2 * dp, Path.Direction.CW);
+            p.addCircle(x, y - 5.3f * dp, 1.7f * dp, Path.Direction.CW);
+            p.addCircle(x, y + 3 * dp, 4.05f * dp, Path.Direction.CW);
+            p.addCircle(x, y + 3 * dp, 2.75f * dp, Path.Direction.CW);
+        }
+        if (scene != null) paint.setShadowLayer(2 * dp, 0, 0.5f * dp, 0xD0000000); // like the text's
+        canvas.drawPath(p, paint);
+        paint.clearShadowLayer();
+    }
+
     /** A copy of the TV's own speaker icon, with its cones in the color behind it. */
     private void drawOriginal(Canvas canvas, float x, int behind) {
         float y = ICON_Y * dp;
@@ -787,6 +821,10 @@ class PillView extends View {
                 picture(canvas, muted ? R.drawable.speaker_muted : R.drawable.speaker, x, ICON_Y, 24);
                 break;
             case SOUNDBAR:
+                if (!circled()) {
+                    drawOpen(canvas, x, true);
+                    break;
+                }
                 float mid = ICON_Y * dp;
                 canvas.drawRoundRect(x - 14 * dp, mid - 3.5f * dp, x + 14 * dp, mid + 3.5f * dp,
                         3.5f * dp, 3.5f * dp, paint);
@@ -794,7 +832,8 @@ class PillView extends View {
                 for (int i = -3; i <= 3; i++) canvas.drawCircle(x + 3 * i * dp, mid, 0.55f * dp, paint);
                 break;
             case ORIGINAL:
-                drawOriginal(canvas, x, button());
+                if (circled()) drawOriginal(canvas, x, button());
+                else drawOpen(canvas, x, false);
                 break;
             default:
         }

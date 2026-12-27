@@ -77,11 +77,12 @@ public class VolumeNumberService extends AccessibilityService {
     private long nextFormatCheck;
     private String shown;
     private boolean registered;
+    private boolean arc; // whether a sound system was in use when the pill opened
 
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
             if (intent.getIntExtra(EXTRA_STREAM, -1) != AudioManager.STREAM_MUSIC) return;
-            if (isArcActive()) refresh(); else hideNumber();
+            if (isArcActive() || always(context)) refresh(); else hideNumber();
         }
     };
 
@@ -102,6 +103,11 @@ public class VolumeNumberService extends AccessibilityService {
         WakeJob.ensureScheduled(this);
         Log.i(TAG, "ready, arc=" + isArcActive());
     }
+
+    /** Whether to show it on any speakers, and not only on a sound system. */
+    static boolean always(Context c) { return Style.prefs(c).getBoolean("always", false); }
+
+    static void saveAlways(Context c, boolean always) { Style.prefs(c).edit().putBoolean("always", always).apply(); }
 
     /** The TV already draws its own number for its built-in speakers. */
     private boolean isArcActive() {
@@ -126,6 +132,7 @@ public class VolumeNumberService extends AccessibilityService {
         long now = SystemClock.elapsedRealtime();
         if (opening) {
             Rotation.opening(this, touched < 0 ? Long.MAX_VALUE : now - touched);
+            arc = isArcActive();
             format = Format.NONE; // never show anything left over from last time
             modes = Modes.NONE;
             nextFormatCheck = 0;
@@ -149,7 +156,7 @@ public class VolumeNumberService extends AccessibilityService {
     }
 
     private void updateLook() {
-        host.setLarger(PillHost.larger(this));
+        host.setSize(PillHost.larger(this), !arc);
         host.setEffects(GlowView.enabled(this), Tint.loadGlow(this), Move.load(this),
                 Resize.load(this), PillView.numberGrows(this),
                 Rotation.load(this).current(this));
@@ -157,12 +164,16 @@ public class VolumeNumberService extends AccessibilityService {
         number.setWarnAt(LoudWarning.enabled(this) ? LoudWarning.load(this).volume : 0);
         number.setMuteStyle(MuteStyle.load(this), MuteStyle.Crossed.load(this), Tint.loadMute(this));
         number.setTheme(theme, Tint.load(this, theme));
-        number.setLook(Icon.load(this), FormatStyle.load(this).apply(format, FormatStyle.labelsStereo(this)),
+        Icon icon = Icon.load(this);
+        if (!arc) icon = icon.withoutSoundSystem();
+        number.setCircle(icon.circled(this, Rotation.load(this).current(this) != Pour.NONE));
+        number.setLook(icon, FormatStyle.load(this).apply(format, FormatStyle.labelsStereo(this)),
                 modes.and(Modes.allowed(this)));
     }
 
     /** Asks the soundbar for its format and modes now and then while the pill is open. */
     private void checkFormat() {
+        if (!arc) return; // the soundbar isn't playing the TV
         long now = SystemClock.uptimeMillis();
         Modes wanted = Modes.allowed(this);
         boolean formats = FormatStyle.load(this) != FormatStyle.HIDE || FormatStyle.labelsStereo(this);
@@ -242,7 +253,7 @@ public class VolumeNumberService extends AccessibilityService {
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
         CharSequence name = event.getClassName();
-        if (name != null && name.toString().contains(".volume.") && isArcActive()) refresh();
+        if (name != null && name.toString().contains(".volume.") && (isArcActive() || always(this))) refresh();
     }
     @Override public void onInterrupt() { }
 }

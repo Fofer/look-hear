@@ -18,6 +18,8 @@ abstract class Scene {
     final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     final RectF box = new RectF();
     private static Bitmap puff;
+    boolean muted; // these two are set before it's drawn
+    float goal; // the level it's on its way to
     float clock = 50 * random.nextFloat(); // seconds
 
     Scene(float dp) {
@@ -26,7 +28,8 @@ abstract class Scene {
         h = PillView.HEIGHT_DP * dp;
     }
 
-    static Scene of(Pour pour, float dp) {
+    static Scene of(Pour pour, Context context) {
+        float dp = context.getResources().getDisplayMetrics().density;
         switch (pour) {
             case LAVA: return new LavaScene(dp);
             case SODA: case COFFEE: case BEER: case CHAMPAGNE: case WINE: return new DrinkScene(dp, pour);
@@ -35,6 +38,14 @@ abstract class Scene {
             case CANDLE: return new CandleScene(dp);
             case FIRE: return new FireScene(dp);
             case SMOKE: return new SmokeScene(dp);
+            case STORM: return new StormScene(dp);
+            case AQUARIUM: return new AquariumScene(context, dp);
+            case PLASMA: return new PlasmaScene(dp);
+            case POPCORN: return new PopcornScene(context, dp);
+            case FIREWORKS: return new FireworksScene(dp);
+            case TOWER: return new TowerScene(context, dp);
+            case BLOCKS: return new BlocksScene(dp);
+            case ROCKET: case VINE: case BALLOON: case LIGHTS: return new SimpleScene(dp, pour);
             default: return null;
         }
     }
@@ -183,8 +194,8 @@ abstract class Scene {
             if (pour == this.pour && color == this.color) return;
             this.pour = pour;
             this.color = color;
-            float dp = getResources().getDisplayMetrics().density;
-            Scene scene = of(pour, dp);
+            Scene scene = of(pour, getContext());
+            scene.goal = 0.5f;
             still = Bitmap.createBitmap(Math.round(scene.w), Math.round(scene.h), Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(still);
             for (int i = 0; i < 24; i++) {

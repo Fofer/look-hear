@@ -15,6 +15,9 @@ enum Icon {
 
     Icon(String title) { this.title = title; }
 
+    /** For the TV's own speakers or headphones, where a soundbar or its name would be wrong. */
+    Icon withoutSoundSystem() { return this == SOUNDBAR || this == SONOS || this == SONOS_TEXT ? ORIGINAL : this; }
+
     static Icon load(Context c) {
         try {
             return valueOf(Style.prefs(c).getString("icon", ORIGINAL.name()));
@@ -22,6 +25,22 @@ enum Icon {
             return ORIGINAL;
         }
     }
+
+    /** Can have a circle behind it. */
+    boolean round() { return this == ORIGINAL || this == WAVES || this == SOUNDBAR; }
+
+    /** With a circle or not. There's a choice for animations of its own, as it hides part of them. */
+    boolean circled(Context c, boolean animated) {
+        return round() && Style.prefs(c).getBoolean(circle(animated), this == ORIGINAL && !animated); // like the TV's own
+    }
+
+    void saveCircled(Context c, boolean animated, boolean on) {
+        Style.prefs(c).edit().putBoolean(circle(animated), on).apply();
+    }
+
+    private String circle(boolean animated) { return "circle_" + name() + (animated ? "_animated" : ""); }
+
+    enum Circle { WITH, WITHOUT }
 
     void save(Context c) {
         Style.prefs(c).edit().putString("icon", name()).apply();

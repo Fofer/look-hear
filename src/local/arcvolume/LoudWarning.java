@@ -1,6 +1,12 @@
 package local.arcvolume;
 
 import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.Shader;
+import android.view.View;
 
 /** Volumes, in percent, from which the pill can start to warn, and its color from each one up. */
 enum LoudWarning {
@@ -44,5 +50,44 @@ enum LoudWarning {
 
     void save(Context c, boolean on) {
         Style.prefs(c).edit().putBoolean("warn", on).putString("warn_at", name()).apply();
+    }
+
+    /** A thin wedge that rises through the colors, like the volume, and is faint below where the warning starts. */
+    static final class Wedge extends View {
+        static final int WIDTH_DP = 44;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path path = new Path();
+        private LoudWarning start = AT_50;
+
+        Wedge(Context context) { super(context); }
+
+        void set(LoudWarning start) {
+            this.start = start;
+            invalidate();
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            float dp = getResources().getDisplayMetrics().density, w = getWidth(), y = getHeight() / 2f, half = 6 * dp;
+            int n = values().length;
+            float from = start.ordinal() / (float) n;
+            int[] colors = new int[n * 8];
+            float[] at = new float[colors.length];
+            for (int i = 0; i < colors.length; i++) {
+                at[i] = i / (colors.length - 1f);
+                float to = at[i] * (n - 1);
+                LoudWarning a = values()[(int) to], b = values()[Math.min(n - 1, (int) to + 1)];
+                int color = Tint.mix(Tint.mix(a.top, a.bottom, 0.35f), Tint.mix(b.top, b.bottom, 0.35f), to - (int) to);
+                colors[i] = at[i] < from ? color & 0xFFFFFF | 0x50000000 : color;
+            }
+            path.reset();
+            path.moveTo(0, y + half - 1.2f * dp);
+            path.lineTo(w, y - half);
+            path.lineTo(w, y + half);
+            path.lineTo(0, y + half);
+            path.close();
+            paint.setColor(0xFF000000);
+            paint.setShader(new LinearGradient(0, 0, w, 0, colors, at, Shader.TileMode.CLAMP));
+            canvas.drawPath(path, paint);
+        }
     }
 }

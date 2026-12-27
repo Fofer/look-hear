@@ -93,7 +93,9 @@ enum Tint {
 
     /** A row of dots, one per color or other choice, with the chosen one bigger. */
     static final class Dots extends View {
+        private static final int SPARE = 2; // dp at each end, as the chosen one is wider
         private final float step;
+        private final int lines;
         private final Enum<?>[] all;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private Enum<?> chosen;
@@ -103,9 +105,10 @@ enum Tint {
             super(context);
             this.all = all;
             step = all[0] instanceof Pour && all.length > 6 ? 5.5f : 9; // leaves room for long names
+            lines = all.length > 10 && all[0] instanceof Pour ? 2 : 1;
         }
 
-        int widthDp() { return Math.round(step * all.length); }
+        int widthDp() { return Math.round(step * ((all.length + lines - 1) / lines)) + 2 * SPARE; }
 
         /** These are only outlines. */
         void setHidden(Set<? extends Enum<?>> hidden) {
@@ -119,18 +122,20 @@ enum Tint {
         }
 
         @Override protected void onDraw(Canvas canvas) {
-            float dp = getResources().getDisplayMetrics().density, y = getHeight() / 2f;
+            float dp = getResources().getDisplayMetrics().density;
+            int each = (all.length + lines - 1) / lines;
             for (int i = 0; i < all.length; i++) {
                 Tint t = all[i] instanceof Tint ? (Tint) all[i] : GRAY;
-                int color = all[i] instanceof LoudWarning ? ((LoudWarning) all[i]).bottom : t.bottom;
-                float x = (i + 0.5f) * step * dp, r = (all[i] == chosen ? 5 : 3) * (step < 9 ? 0.64f : 1) * dp;
+                int color = t.bottom;
+                float y = getHeight() / 2f + (lines == 1 ? 0 : (i / each - 0.5f) * 6.5f * dp);
+                float x = (SPARE + (i % each + 0.5f) * step) * dp, r = (all[i] == chosen ? 5 : 3) * (step < 9 ? 0.64f : 1) * dp;
                 if (t == WHITE) { // a rim, to show up on the highlighted row
                     paint.setColor(0xFF80868B);
                     canvas.drawCircle(x, y, r, paint);
                     r -= dp;
                 }
                 paint.setColor(color);
-                if (hidden.contains(all[i])) {
+                if (hidden.contains(all[i]) || all[i] == Icon.Circle.WITHOUT) {
                     paint.setStyle(Paint.Style.STROKE);
                     paint.setStrokeWidth(0.8f * dp);
                     r -= 0.4f * dp;
