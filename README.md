@@ -24,7 +24,7 @@ Some TVs show a volume number for their own speakers but not for a soundbar on H
 - Can glow, in ten colors, and grow or shrink when the volume changes. The number can grow on its own too.
 - Can pour in more color, sand, water, soda, coffee, beer, champagne, red wine or mercury when it gets louder, which drains to the bottom of the screen when it gets quieter. Or it can be a snow globe, a lava lamp, a melting candle, a fireplace, smoke, a storm, an aquarium, a plasma globe, a popcorn machine, fireworks, a rocket, a vine, a balloon, holiday lights, a tower of blocks, falling blocks, an inflatable tube man, a thermometer or an 8-bit race car, which crashes when you mute it.
 - Can have the animations take turns, in order or at random, changing at most every 15 minutes. Use only scenes, only pours or both, and hold OK on one to leave it out.
-- Acts out the volume in the settings while you're on an animation, so you can see it move with nothing playing. Choose **Off** to go back to your theme.
+- Acts out the volume in the settings while you're on an animation, so you can see it move with nothing playing. The first row under Animations turns them on and off: with **Off**, you're back to your theme and the rows below it are grayed out.
 - Can rise off the screen and cast a faint light below it when the volume changes, or sink in like a pressed button.
 - Goes back to a plain look with **Reset to defaults**.
 - Shows mute as a word in any of ten colors, a zero, or a crossed-out number, speaker or logo.

@@ -49,7 +49,7 @@ class PillView extends View {
     private static final float CROSSED = 0.85f; // so the red line doesn't take over the pill
     private static final float DOLBY_WIDE = 34, SONOS_WIDE = 31; // clear of the shading on the curved looks
     private Theme theme = Theme.FILL, chosen = theme; // a scene takes the place of the chosen one
-    private Tint tint = Tint.GRAY;
+    private Tint tint = Tint.GRAY, chosenTint = tint;
     private Style style = Style.NUMBER;
     private Icon icon = Icon.ORIGINAL;
     private boolean circle; // behind the icon
@@ -134,10 +134,17 @@ class PillView extends View {
 
     void setTheme(Theme theme, Tint tint) {
         chosen = theme;
-        this.theme = scene != null ? Theme.FILL : theme;
-        this.tint = tint;
-        shape();
+        chosenTint = tint;
+        dress();
         invalidate();
+    }
+
+    /** Puts on the chosen theme, or a plain one under a scene. An 8-bit one doesn't go with anything that pours either. */
+    private void dress() {
+        boolean plain = scene != null || (chosen.pixels() && pour != Pour.NONE);
+        theme = plain ? Theme.FILL : chosen;
+        tint = plain && chosenTint == Tint.WHITE ? Tint.GRAY : chosenTint; // white would hide the text
+        shape();
     }
 
     static boolean numberGrows(Context c) { return Style.prefs(c).getBoolean("grow_number", false); }
@@ -180,8 +187,7 @@ class PillView extends View {
         this.pour = pour;
         // Only the real pill uses up what was prepared for it, not the settings.
         scene = getContext() instanceof VolumeNumberService ? Backstage.take(pour, getContext(), tall) : Scene.of(pour, getContext(), tall);
-        theme = scene != null ? Theme.FILL : chosen;
-        shape();
+        dress();
         pouring.stop();
         tubes.stop();
         drainsUntil = landsAt = 0;

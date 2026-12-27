@@ -73,6 +73,8 @@ public class SettingsActivity extends Activity {
     private LinearLayout stereoRow;
     private Rotation.RowsThumbnail rowsPicture; // which rows take turns
     private LinearLayout rowsRow;
+    private LinearLayout[] lookRows; // scenes and pours
+    private View rotationRow, firstVolume; // above and below them
     private TextView rowsTitle;
     private Tint.Dots rowsDots;
     private final LinearLayout[] themeRows = new LinearLayout[Theme.values().length];
@@ -223,14 +225,16 @@ public class SettingsActivity extends Activity {
                     if (covered()) pour = Pour.NONE; // or there'd be nothing to see
                 }
                 @Override void click() {
-                    if (covered()) { // OK brings the theme back, in the color it had
+                    boolean was = theme == t, hid = covered();
+                    theme = t;
+                    if (hid || covered()) { // OK brings the theme back, in the color it had
                         choose();
                         rotation = Rotation.OFF;
                         return;
                     }
                     // If it's already chosen, OK moves on to the next color.
                     int i = t.ordinal();
-                    if (theme == t) tints[i] = tints[i].next(Tint.choices(t));
+                    if (was) tints[i] = tints[i].next(Tint.choices(t));
                     choose();
                 }
             });
@@ -292,9 +296,9 @@ public class SettingsActivity extends Activity {
         });
         pourTitle = (TextView) pourRow.getChildAt(1);
         pourDots = addDots(pourRow, Pour.POURS);
-        middle.removeView(rotationRow); // last, after what it's about
-        middle.addView(rotationRow);
+        lookRows = new LinearLayout[] {sceneRow, pourRow};
         header(middle, "Volume");
+        final int volumeAt = middle.getChildCount();
         for (final Style s : Style.values()) {
             PillView picture = PillView.volumeSlice(this);
             picture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
@@ -425,6 +429,10 @@ public class SettingsActivity extends Activity {
                 }
             });
         }
+        firstVolume = middle.getChildAt(volumeAt);
+        firstVolume.setId(View.generateViewId());
+        this.rotationRow = rotationRow;
+        rotationRow.setId(View.generateViewId());
         header(left, "Icon");
         for (final Icon i : Icon.values()) {
             PillView picture = PillView.iconSlice(this);
@@ -559,15 +567,16 @@ public class SettingsActivity extends Activity {
         muteTint = Tint.loadMute(this);
     }
 
-    /** Whether the animations have their own colors, so the theme can't be seen. Plain colors, sand and water go with any theme. */
-    private boolean covers(Rotation rotation, Pour pour) {
+    /** Whether the animations have their own look, so the theme can't be seen. Plain colors, sand and water go with any theme but the 8-bit ones. */
+    private boolean covers(Theme theme, Rotation rotation, Pour pour) {
+        if (theme.pixels()) return pour != Pour.NONE || rotation.turns();
         if (!rotation.turns()) return pour.scene();
         Set<Pour> out = Rotation.hidden(this);
         for (Pour p : Pour.values()) if (p.scene() && !out.contains(p)) return true;
         return false;
     }
 
-    private boolean covered() { return covers(rotation, pour); }
+    private boolean covered() { return covers(theme, rotation, pour); }
 
     /** The two rows start looking through from the look that was chosen. */
     private void follow() {
@@ -745,6 +754,13 @@ public class SettingsActivity extends Activity {
         return v;
     }
 
+    /** Grays out a row that can't do anything now, and skips it. */
+    private static void enable(View row, boolean on) {
+        row.setAlpha(on ? 1 : 0.4f);
+        row.setFocusable(on);
+        row.setClickable(on);
+    }
+
     /** Grays out rows that don't matter now. They can still be picked, and look normal while they're highlighted. */
     private static void dim(boolean dim, LinearLayout... all) {
         for (LinearLayout row : all) row.setAlpha(dim && !row.hasFocus() ? 0.4f : 1);
@@ -823,11 +839,13 @@ public class SettingsActivity extends Activity {
         Rotation.Rows rows = Rotation.Rows.load(this);
         rowsPicture.set(rows);
         rowsTitle.setText(rows.title);
-        rowsRow.setAlpha(all ? 1 : 0.4f);
-        rowsRow.setFocusable(all);
-        rowsRow.setClickable(all);
+        enable(rowsRow, all);
+        for (LinearLayout row : lookRows) enable(row, turns != Rotation.OFF); // or OK there would turn them back on
+        boolean off = turns == Rotation.OFF; // past them, not on to another column
+        rotationRow.setNextFocusDownId(off ? firstVolume.getId() : View.NO_ID);
+        firstVolume.setNextFocusUpId(off ? rotationRow.getId() : View.NO_ID);
         animationsHeader.setText(all ? "Animations \u2013 hold OK to hide one" : "Animations");
-        boolean own = covers(turns, saved);
+        boolean own = covers(Theme.load(this), turns, saved);
         themeHeader.setText(own ? "Theme \u2013 OK turns off the animation" : "Theme");
         dim(own, themeRows);
         // What's saved counts, not what's only being previewed.
@@ -835,9 +853,7 @@ public class SettingsActivity extends Activity {
         dim(FormatStyle.load(this) == FormatStyle.HIDE, formatRows);
         dim(!FormatStyle.labelsStereo(this), stereoRow);
         boolean grows = Style.load(this).number; // or there's nothing to grow
-        growRow.setAlpha(grows ? 1 : 0.4f);
-        growRow.setFocusable(grows);
-        growRow.setClickable(grows);
+        enable(growRow, grows);
         aboveGrow.setNextFocusDownId(grows ? View.NO_ID : aboveGrow.getId()); // not on to another column
         sizePicture.setShrinks(resize == Resize.SHRINK);
         shownStyle = style;
