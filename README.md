@@ -4,7 +4,11 @@ Shows your soundbar's volume inside the TV's own volume pill on Google TV, along
 
 Some TVs show a volume number for their own speakers but not for a soundbar on HDMI ARC or eARC. This small app fills that gap.
 
-<img src="docs/pill.png" width="200" alt="Volume pill showing 28, Dolby Atmos and the Sonos logo, with a soft glow">
+[![A short preview: volume pills with fish, plasma, falling blocks, fireworks, drinks and popcorn](docs/preview.webp)](https://github.com/Fofer/arc-volume-number/releases/download/v2.42/ARC-Volume-Number-45s-v4.mp4)
+
+[Download the full video, with sound](https://github.com/Fofer/arc-volume-number/releases/download/v2.42/ARC-Volume-Number-45s-v4.mp4) (45 seconds, 80 MB)
+
+<img src="docs/themes.png" width="550" alt="The four themes, Fill, Meter, Outline and Light, showing the volume with Dolby Atmos, DTS 5.1 and Dolby Digital Plus 5.1">
 
 ## What it does
 
@@ -23,16 +27,22 @@ Some TVs show a volume number for their own speakers but not for a soundbar on H
 - Goes back to a plain look with **Reset to defaults**.
 - Shows mute as a word in any of ten colors, a zero, or a crossed-out number, speaker or logo.
 
-![The settings screen](docs/settings.png)
+### The animations
+
+![All 27 animations at volume 70, from pouring color to a thermometer](docs/animations.png)
+
+### The settings
+
+![The settings screen, with a live preview of the pill on the right](docs/settings.png)
 
 ## What it works with
 
 Built for and tested on two setups:
 
 - A **Hisense U7 (100U75QG) with Android 14** and a **Sonos Arc Ultra** on eARC. It covers the TV's own volume pill.
-- A **Sony XBR-65X750D with Android 9** and a **Sonos Amp** on ARC, with an **Apple TV**. It covers the Apple TV's thin volume bar, which has no number.
+- A **Sony XBR-65X750D with Android 9** and a **Sonos Amp** on ARC, with an **Apple TV**. It covers the Apple TV's thin optional volume bar, which has no number (**Settings > Remotes and Devices > On-Screen Volume Display** on the Apple TV).
 
-- It needs Android 9 or newer.
+- It's been tested on Android 9 and newer. Older versions haven't been tested, and the app won't install on them as it is.
 - The size and position of the pill match those two. Other TVs draw theirs differently, so it probably won't line up.
 - On the Sony, the TV's own bar at the bottom left isn't covered.
 - It shows only while a sound system is in use, unless you turn on **Show on any speakers**. The pill is taller on the TV's own speakers, to cover the taller bar the Hisense shows then. **Larger pill** makes it wider too. On a TV that puts its own volume display somewhere else, you'd then see both.
@@ -124,7 +134,7 @@ Restart the TV to test it. The app can take about two minutes to start after the
 
 ### With an Apple TV
 
-The pill covers the Apple TV's own volume bar on the Sony above. To keep that bar from showing underneath, hide the on-screen volume display in the Apple TV's **Settings > Remotes and Devices**. Until this app has started after a TV restart, there'll be no volume display at all.
+The pill covers the Apple TV's own volume bar on the Sony above. To keep that bar from showing underneath, turn off **Settings > Remotes and Devices > On-Screen Volume Display** on the Apple TV. Until this app has started after a TV restart, there'll be no volume display at all.
 
 ### Sony's own volume bar
 
