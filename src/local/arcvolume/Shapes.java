@@ -1,5 +1,7 @@
 package local.arcvolume;
 
+import android.graphics.Matrix;
+import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import java.util.EnumMap;
@@ -71,6 +73,60 @@ final class Shapes {
             default:
                 return null;
         }
+    }
+
+    private static Path horn, near, far;
+
+    /** The speaker with its two waves at these sizes, where 1 is the usual one. The same as speaker.xml. */
+    static synchronized Path waves(float inner, float outer) {
+        if (horn == null) {
+            horn = new Path();
+            horn.moveTo(-9.5f, -3.3f);
+            horn.rLineTo(4, 0);
+            horn.rLineTo(5.5f, -5);
+            horn.rLineTo(0, 16.6f);
+            horn.rLineTo(-5.5f, -5);
+            horn.rLineTo(-4, 0);
+            horn.close();
+            Path rim = lined(horn, 1);
+            horn.op(rim, Path.Op.UNION);
+            near = wave(3, 3.8f, 5);
+            far = wave(6, 7.4f, 10);
+        }
+        Path p = new Path(horn);
+        for (int i = 0; i < 2; i++) {
+            Matrix m = new Matrix();
+            m.setScale(i == 0 ? inner : outer, i == 0 ? inner : outer); // from the speaker's mouth
+            Path w = new Path();
+            (i == 0 ? near : far).transform(m, w);
+            p.addPath(lined(w, 2));
+        }
+        return p;
+    }
+
+    /** An arc that bulges to the right, from half above to half below the middle. */
+    private static Path wave(float x, float half, float r) {
+        float middle = x - (float) Math.sqrt(r * r - half * half), turn = (float) Math.toDegrees(Math.asin(half / r));
+        Path p = new Path();
+        p.addArc(new RectF(middle - r, -r, middle + r, r), -turn, 2 * turn);
+        return p;
+    }
+
+    /** The outline of a line this wide. */
+    private static Path lined(Path line, float width) {
+        Paint pen = new Paint();
+        pen.setStyle(Paint.Style.STROKE);
+        pen.setStrokeCap(Paint.Cap.ROUND);
+        pen.setStrokeJoin(Paint.Join.ROUND);
+        Matrix up = new Matrix(), down = new Matrix();
+        up.setScale(16, 16); // or the curves would come out rough
+        down.setScale(1 / 16f, 1 / 16f);
+        Path large = new Path(), p = new Path();
+        line.transform(up, large);
+        pen.setStrokeWidth(width * 16);
+        pen.getFillPath(large, p);
+        p.transform(down);
+        return p;
     }
 
     private static void cone(Path p, float x, float y, float r) {

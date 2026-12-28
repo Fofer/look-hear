@@ -310,6 +310,7 @@ class PillView extends View {
     /** Forgets what it showed, as if it had never been drawn. */
     void rewind() {
         shown = came = last = -1;
+        dial = -1;
         rolledFrom = null;
         muted = false;
         numberY = formatShift = modesY = meterTop = meterBottom = Float.NaN;
@@ -712,6 +713,7 @@ class PillView extends View {
     void set(Style style, int volume, int max, boolean muted) {
         this.style = style;
         if (last < 0 && came >= 0) last = Math.round(came * max);
+        int before = last;
         came = -1;
         if (rolls && slice < 0 && !muted && !this.muted && last >= 0 && last != volume) {
             rolledFrom = String.valueOf(last);
@@ -723,6 +725,7 @@ class PillView extends View {
         if (!muted || (muteStyle == MuteStyle.CROSSED && volume >= 0)) text = String.valueOf(volume);
         else text = muteStyle == MuteStyle.ZERO ? "0" : "Mute";
         target = muted || max <= 0 ? 0 : Math.min(1f, volume / (float) max);
+        turnTo(target, before >= 0 && max > 0 ? Math.min(1f, before / (float) max) : target, !muted && before >= 0 && before != volume);
         if (shown < 0) shown = target; // no sweep up from zero when the pill opens
         setContentDescription(muted ? "Mute" : text);
         invalidate();
@@ -863,6 +866,7 @@ class PillView extends View {
         paint.setColor(iconInk(icon()));
         drawIcon(canvas, w / 2f);
         if (silenced()) slashIcon(canvas, w / 2f);
+        if (iconMoves()) postInvalidateOnAnimation();
         arrange();
         numberY = slide(numberY, numberSpot);
         formatShift = slide(formatShift, formatSpot);
@@ -1093,6 +1097,45 @@ class PillView extends View {
         paint.setAntiAlias(true);
     }
 
+    // The speaker's waves, which pulse with the volume.
+    private static final float TURN_MS = 420;
+    private boolean iconStill;
+    private float dial = -1, innerFrom = 1, outerFrom = 1; // the level it goes to, and the waves' sizes before
+    private int way; // 1 for louder, -1 for quieter
+    private boolean pulses;
+    private long turnedAt = -10000;
+
+    /** Keeps the icon from moving, for quiet nights. */
+    void setIconStill(boolean on) { iconStill = on; }
+
+    private void turnTo(float level, float before, boolean changed) {
+        if (slice >= 0) return;
+        if (dial < 0) dial = before;
+        if (level == dial) return;
+        innerFrom = pulse(0);
+        outerFrom = pulse(1);
+        way = level > dial ? 1 : level < dial ? -1 : 0;
+        dial = level;
+        pulses = changed && !muted;
+        turnedAt = SystemClock.uptimeMillis();
+    }
+
+    /** How far along the last change is, from 0 to 1. */
+    private float turning() { return iconStill ? 1 : Math.min(1, (SystemClock.uptimeMillis() - turnedAt) / TURN_MS); }
+
+    private boolean iconMoves() { return slice < 0 && turning() < 1 && icon().moves(); }
+
+    /** The size of a wave. They swell one after the other from the speaker out when it's louder, and shrink back in when it's quieter. */
+    private float pulse(int wave) {
+        float t = turning();
+        if (t >= 1 || slice >= 0) return 1;
+        float late = way > 0 ? wave == 1 ? 0.3f : 0 : wave == 0 ? 0.15f : 0, own = Math.max(0, Math.min(1, (t - late) / 0.7f));
+        float size = 1 + ((wave == 0 ? innerFrom : outerFrom) - 1) * (1 - t) * (1 - t);
+        if (pulses) size += (way > 0 ? 0.28f : wave == 0 ? -0.42f : -0.3f) * (float) Math.sin(Math.PI * own);
+        size = Math.max(0.55f, Math.min(1.3f, size));
+        return wave == 0 ? size : Math.max(size, 0.31f + 0.51f * pulse(0)); // or they'd run into each other
+    }
+
     private static final float ROLL_MS = 260;
     private boolean rolls, rollsUp;
     private String rolledFrom; // what the number was before, while it rolls
@@ -1281,7 +1324,8 @@ class PillView extends View {
                 words(canvas, x, iconY());
                 break;
             case WAVES:
-                picture(canvas, muted && !silenced() ? R.drawable.speaker_muted : R.drawable.speaker, x, iconY(), 24, iconInk(icon()));
+                if (muted && !silenced()) picture(canvas, R.drawable.speaker_muted, x, iconY(), 24, iconInk(icon()));
+                else drawShape(canvas, Shapes.waves(pulse(0), pulse(1)), x);
                 break;
             case SOUNDBAR:
                 if (!circled()) {

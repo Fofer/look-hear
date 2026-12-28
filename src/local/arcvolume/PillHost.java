@@ -204,7 +204,8 @@ class PillHost extends FrameLayout {
     }
 
     /** For the number and the rings. */
-    void setMore(boolean rolls, boolean ripples) {
+    void setMore(boolean rolls, boolean ripples, boolean iconStill) {
+        pill.setIconStill(iconStill);
         pill.setRolls(rolls);
         if (this.ripples && !ripples) ripple.stop();
         this.ripples = ripples;

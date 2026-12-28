@@ -665,7 +665,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     }
 
     private void showFaces() {
-        Theme now = daily != null ? daily.theme : Theme.now(this, theme, lightByDay);
+        Theme now = daily != null ? daily.theme : theme;
         Tint tint = daily != null ? daily.tint : tints[now.ordinal()];
         themeFace.setTheme(now, tint);
         themeFace.setNumberFont(fonts[now.ordinal()]);
@@ -797,13 +797,13 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     private boolean racing() { return rotation == Rotation.SINGLE && pour == Pour.RACE; }
 
     /** The color an icon can match now, or 0. */
-    private int match() {
-        Theme now = daily != null ? daily.theme : Theme.now(this, theme, lightByDay);
-        return PillView.match(now, daily != null ? daily.tint : tints[now.ordinal()], daily != null ? daily.pour : pour);
-    }
+    private static String titled(Theme t, boolean lightByDay) { return t.title + (lightByDay && t != Theme.LIGHT ? ", Light by day" : ""); }
 
-    /** The same for the number, whose color goes with the theme that's chosen, even if Light by day hides it now. */
-    private int numberMatch() { return daily != null ? match() : PillView.match(theme, tints[theme.ordinal()], pour); }
+    /** The color that goes with the theme that's chosen, even if Light by day hides it now, or 0. */
+    private int match() {
+        Theme t = daily != null ? daily.theme : theme;
+        return PillView.match(t, daily != null ? daily.tint : tints[t.ordinal()], daily != null ? daily.pour : pour);
+    }
 
     private void circle(PillView v) {
         v.setCircle(Icon.circled(iconLook, pour != Pour.NONE));
@@ -935,14 +935,14 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             @Override boolean chosen() { return false; }
             @Override void choose() { previewTheme = true; }
             @Override void click() {
-                if (numberMatch() != 0) textMatches = !textMatches;
+                if (match() != 0) textMatches = !textMatches;
                 previewTheme = true;
             }
             @Override String hint() {
-                if (numberMatch() == 0) return pour != Pour.NONE ? "An animation is on, so it's plain" : "Only Meter, Outline and Blocks have a color to match";
+                if (match() == 0) return pour != Pour.NONE ? "An animation is on, so it's plain" : "Only Meter, Outline and Blocks have a color to match";
                 return textMatches ? "OK for white" : "OK to match the theme's color";
             }
-            @Override String value() { return textMatches && numberMatch() != 0 ? "The theme's" : "Plain"; }
+            @Override String value() { return textMatches && match() != 0 ? "The theme's" : "Plain"; }
             @Override boolean text() { return true; }
         });
         fontRow = addValue(volumes, "Number font", null, null, new Row() {
@@ -1057,13 +1057,14 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         });
         colorIconRow = addValue(icons, "Icon color", null, null, new Row() {
             @Override boolean chosen() { return false; }
-            @Override void choose() { }
+            @Override void choose() { previewTheme = true; }
             @Override void click() {
                 ownIcon();
+                previewTheme = true;
                 if (match() != 0) Icon.saveColored(iconLook, pour != Pour.NONE, !Icon.colored(iconLook, pour != Pour.NONE));
             }
             @Override String hint() {
-                return match() == 0 ? "This theme has no color to match" : Icon.colored(iconLook, pour != Pour.NONE) ? "OK for white" : "OK to match the theme's color";
+                return match() == 0 ? pour != Pour.NONE ? "An animation is on, so it's plain" : "Only Meter, Outline and Blocks have a color to match" : Icon.colored(iconLook, pour != Pour.NONE) ? "OK for white" : "OK to match the theme's color";
             }
             @Override String value() {
                 return !icon.matches() ? "" : match() != 0 && Icon.colored(iconLook, pour != Pour.NONE) ? "The theme's" : "Plain";
@@ -1078,10 +1079,14 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         extraPicture = PillView.iconSlice(this);
         LinearLayout row = add(icons, extra.title, extraPicture, new Row() {
             @Override boolean chosen() { return icon.extra(); }
-            @Override void choose() { icon = extra; }
+            @Override void choose() {
+                icon = extra;
+                if (icon.moves()) act(); // it only moves when the volume does
+            }
             @Override void click() {
                 ownIcon();
                 icon = icon.extra() ? icon.next() : extra;
+                if (icon.moves()) act(); else stopActing();
             }
             @Override String hint() { return chosen() ? "OK for the next icon" : "OK to choose, then again for more icons"; }
         });
@@ -1326,7 +1331,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         Theme t = Theme.load(c);
         Rotation r = Rotation.load(c);
         Pour p = r.current(c);
-        String theme = Theme.lightByDay(c) ? "Light by day" : t.title;
+        String theme = titled(t, Theme.lightByDay(c));
         if (r.turns()) return r == Rotation.ORDER ? "Animations in order" : "Animations, shuffled";
         return p == Pour.NONE ? theme : p.scene() || t.pixels() ? p.title : theme + ", " + p.title;
     }
@@ -2119,9 +2124,9 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         for (View v : themes.views) v.setVisibility(on && v != largerRow ? View.GONE : View.VISIBLE); // the size is still a choice
         themeNote.setVisibility(on ? View.VISIBLE : View.GONE);
         animations.replace(on ? DAILY : null);
-        themes.say(on ? "Chosen daily" : lightByDay ? "Light by day" : theme.title);
+        themes.say(on ? "Chosen daily" : titled(theme, lightByDay && !tiles));
         themes.dot.set(tints[theme.ordinal()]);
-        themes.dot.setVisibility(on || lightByDay || tiles ? View.GONE : View.VISIBLE);
+        themes.dot.setVisibility(on || tiles ? View.GONE : View.VISIBLE);
         animations.say(on ? "Chosen daily" : rotation == Rotation.OFF ? "Off" : rotation == Rotation.SINGLE ? pour.title
                 : rotation == Rotation.ORDER ? "In order" : "Shuffled");
         volumes.say(beside.bare() ? "Number " + beside.title.toLowerCase() : style.title);
@@ -2226,7 +2231,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
                 allowed.and(new Modes(live.night || previewModes.night, live.speech || previewModes.speech)));
         to.pill.setLoudPicture(loudPicture);
         to.pill.setMuteStyle(muteStyle, crossed, muteTint);
-        to.setMore(rollNumber && !quiet, ripple && !quiet && !bare);
+        to.setMore(rollNumber && !quiet, ripple && !quiet && !bare, quiet);
         boolean still = quiet || bare;
         to.setEffects(glow && !still, glowTint, still ? Move.NONE : move, still ? Resize.NONE : resize, growNumber,
                 still ? Pour.NONE : daily != null ? daily.pour : pour);

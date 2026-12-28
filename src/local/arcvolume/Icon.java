@@ -59,6 +59,9 @@ enum Icon {
     /** The next of those. */
     Icon next() { return this == KNOB ? WAVES : values()[ordinal() + 1]; }
 
+    /** Moves when the volume changes: the speaker's waves pulse. */
+    boolean moves() { return this == WAVES; }
+
     /** Can have a circle behind it. */
     boolean round() { return matches() || this == SONOS; }
 
