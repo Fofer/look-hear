@@ -8,7 +8,9 @@ import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Shader;
 import android.view.View;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -17,6 +19,7 @@ import java.util.concurrent.Executors;
 final class PourPicture extends View {
     static final int WIDTH_DP = 18, HEIGHT_DP = 65; // the pill's own shape
     private static final Map<String, Bitmap> ready = new HashMap<>(); // only used on the main thread
+    private static final Map<String, List<PourPicture>> waiting = new HashMap<>(); // for one being drawn
     private static ExecutorService painter;
     private static final int THREAD_PRIORITY = 5; // below the pill, but not as slow as in the background
 
@@ -36,6 +39,13 @@ final class PourPicture extends View {
             show(done);
             return;
         }
+        List<PourPicture> others = waiting.get(key);
+        if (others != null) { // it's on its way
+            others.add(this);
+            return;
+        }
+        waiting.put(key, others = new ArrayList<>());
+        others.add(this);
         if (painter == null) painter = Executors.newFixedThreadPool(2);
         final Context context = getContext().getApplicationContext() != null ? getContext().getApplicationContext() : getContext();
         painter.execute(new Runnable() {
@@ -50,7 +60,7 @@ final class PourPicture extends View {
                 new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() {
                     @Override public void run() {
                         ready.put(key, b);
-                        if (key.equals(wanted)) show(b);
+                        for (PourPicture v : waiting.remove(key)) if (key.equals(v.wanted)) v.show(b);
                     }
                 });
             }

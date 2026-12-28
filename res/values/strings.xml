@@ -2,7 +2,7 @@
     <string name="app_name">Look Hear</string>
     <string name="service_name">Look Hear: On-Screen Volume Display Enhancer</string>
     <string name="tagline">The On-Screen Volume Display Enhancer</string>
-    <string name="description">The On-Screen Volume Display Enhancer. Shows the soundbar\'s volume inside the TV\'s volume pill. It can also ask a Sonos, Denon, Marantz, Samsung, JBL or Sony sound system on your home network for its sound format and sound settings. It cannot read the screen or see button presses.</string>
+    <string name="description">The On-Screen Volume Display Enhancer. Shows the soundbar\'s volume inside the TV\'s volume pill. It can also ask a Sonos, Denon, Marantz, Samsung, JBL or Sony sound system on your home network for its sound format and sound settings. To give an input its own look, it notices when the TV opens an input or its home screen. It cannot read the screen or see button presses.</string>
     <!-- Shown at the bottom of the report page. The app leaves it out if this is empty. -->
     <string name="support">ko-fi.com/fofer or buymeacoffee.com/fofer</string>
 </resources>

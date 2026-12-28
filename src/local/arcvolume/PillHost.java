@@ -4,6 +4,8 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.view.Gravity;
@@ -52,6 +54,8 @@ class PillHost extends FrameLayout {
         @Override public void run() { moveTo(0); }
     };
     private float size = 1;
+    private static final float DIM = 0.5f;
+    private boolean dimmed;
     private int tall = PillView.HEIGHT_DP;
 
     PillHost(Context context) {
@@ -77,6 +81,23 @@ class PillHost extends FrameLayout {
         moving.setScaleX(COVER);
         moving.setScaleY(COVER);
         addView(moving);
+    }
+
+    /** Moves it down from the middle of the screen, or up. What it pours out still goes all the way to the bottom. */
+    void setDown(int down) { moving.setTranslationY(down * getResources().getDisplayMetrics().density); }
+
+    /** Less bright, but still solid, so the TV's own pill can't show through. */
+    void setDim(boolean dim) {
+        if (dim == dimmed) return;
+        dimmed = dim;
+        Paint paint = null;
+        if (dim) {
+            ColorMatrix darker = new ColorMatrix();
+            darker.setScale(DIM, DIM, DIM, 1);
+            paint = new Paint();
+            paint.setColorFilter(new ColorMatrixColorFilter(darker));
+        }
+        moving.setLayerType(dim ? LAYER_TYPE_HARDWARE : LAYER_TYPE_NONE, paint);
     }
 
     static boolean larger(Context c) { return Style.prefs(c).getBoolean("larger", false); }
@@ -255,7 +276,6 @@ class PillHost extends FrameLayout {
         };
     }
 
-    /** A picture of day and night for the settings list. */
     /** A TV with sound coming out of it. */
     static View anySpeakersThumbnail(Context context) {
         final float dp = context.getResources().getDisplayMetrics().density;

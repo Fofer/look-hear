@@ -80,7 +80,7 @@ enum Rotation {
         Rotation r = load(c);
         if (!r.turns()) return;
         SharedPreferences p = Style.prefs(c);
-        Pour now = saved(c), next = r.turn(now, hidden(c), System.currentTimeMillis() - p.getLong("turnAt", 0), alone, new Random());
+        Pour now = saved(c), next = r.turn(now, hidden(c), System.currentTimeMillis() - p.getLong(Look.key(c, "turnAt"), 0), alone, new Random());
         if (next == now) return;
         if (r == RANDOM && upcoming != Pour.NONE && upcoming != now && !hidden(c).contains(upcoming)) next = upcoming;
         start(c, next);
@@ -88,7 +88,7 @@ enum Rotation {
 
     /** Gives this look its turn now. */
     static void start(Context c, Pour look) {
-        Style.prefs(c).edit().putString("turn", look.name()).putLong("turnAt", System.currentTimeMillis()).apply();
+        Style.prefs(c).edit().putString(Look.key(c, "turn"), look.name()).putLong(Look.key(c, "turnAt"), System.currentTimeMillis()).apply();
     }
 
     /** The look to draw now. */
@@ -102,7 +102,7 @@ enum Rotation {
 
     private static Pour saved(Context c) {
         try {
-            return Pour.valueOf(Style.prefs(c).getString("turn", Pour.NONE.name()));
+            return Pour.valueOf(Style.prefs(c).getString(Look.key(c, "turn"), Pour.NONE.name()));
         } catch (IllegalArgumentException e) {
             return Pour.NONE;
         }
@@ -186,12 +186,12 @@ enum Rotation {
     static Rotation load(Context c) {
         Rotation r;
         try {
-            r = valueOf(Style.prefs(c).getString("rotation", SINGLE.name()));
+            r = valueOf(Style.prefs(c).getString(Look.key(c, "rotation"), SINGLE.name()));
         } catch (IllegalArgumentException e) {
             r = SINGLE;
         }
         return r == SINGLE && Pour.load(c) == Pour.NONE ? OFF : r; // before 2.48 that was the only way to turn them off
     }
 
-    void save(Context c) { Style.prefs(c).edit().putString("rotation", name()).apply(); }
+    void save(Context c) { Style.prefs(c).edit().putString(Look.key(c, "rotation"), name()).apply(); }
 }

@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
 import java.util.Set;
 
@@ -25,7 +26,7 @@ final class Daily {
         this.pour = pour;
     }
 
-    static boolean on(Context c) { return Style.prefs(c).getBoolean("daily", false); }
+    static boolean on(Context c) { return Style.prefs(c).getBoolean("daily", false) && !(c instanceof Look); } // an input's own look stays
 
     /** Off brings back the user's own look, which was never changed. */
     static void turn(Context c, boolean on) {
@@ -41,16 +42,19 @@ final class Daily {
         Daily last = parse(p.getString("daily_look", ""));
         int today = day(System.currentTimeMillis());
         if (last != null && (today == p.getInt("daily_day", 0) || today < CLOCK_SET)) return last;
-        return start(c, last, today);
+        return start(c, last, today, holiday(System.currentTimeMillis(), Locale.getDefault().getCountry(), new Random()));
     }
 
     /** Swaps today's look for another. */
     static void another(Context c) {
-        start(c, parse(Style.prefs(c).getString("daily_look", "")), day(System.currentTimeMillis()));
+        start(c, parse(Style.prefs(c).getString("daily_look", "")), day(System.currentTimeMillis()), null);
     }
 
-    private static Daily start(Context c, Daily last, int day) {
-        Daily next = pick(last, Style.load(c), Rotation.hidden(c), new Random());
+    private static Daily start(Context c, Daily last, int day, Pour special) {
+        Style style = Style.load(c);
+        Set<Pour> leftOut = Rotation.hidden(c);
+        boolean fits = special != null && !leftOut.contains(special) && (special.scene() || style.fill) && (last == null || last.pour != special);
+        Daily next = fits ? new Daily(Theme.FILL, Tint.GRAY, special) : pick(last, style, leftOut, new Random());
         Style.prefs(c).edit().putInt("daily_day", day)
                 .putString("daily_look", next.theme + " " + next.tint + " " + next.pour).apply();
         return next;
@@ -87,6 +91,22 @@ final class Daily {
         return next.getTimeInMillis() - time;
     }
 
+    private static final List<String> SOUTH = java.util.Arrays.asList("AU", "NZ", "ZA", "AR", "CL", "UY", "BR"); // no snow at the end of the year
+
+    /** Something for the time of year, or null: fireworks for New Year and July 4th, holiday lights in December, and snow in winter. */
+    static Pour holiday(long time, String country, Random random) {
+        Calendar at = Calendar.getInstance();
+        at.setTimeInMillis(time - NEW_DAY_HOUR * 60 * 60 * 1000L); // the same day that day() counts
+        int month = at.get(Calendar.MONTH) + 1, day = at.get(Calendar.DAY_OF_MONTH);
+        if ((month == 12 && day == 31) || (month == 1 && day == 1) || (month == 7 && day == 4 && country.equals("US"))) return Pour.FIREWORKS;
+        if (month == 12 && day == 24) return Pour.LIGHTS;
+        if (month == 12 && day == 25 && !SOUTH.contains(country)) return Pour.SNOW;
+        int chance = random.nextInt(100);
+        if (month == 12 && day <= 26 && chance < 35) return Pour.LIGHTS;
+        if ((month == 12 || month <= 2) && !SOUTH.contains(country) && chance >= 85) return Pour.SNOW;
+        return null;
+    }
+
     /** Something clearly different from the last one, that goes together and shows up with this style. */
     static Daily pick(Daily last, Style style, Set<Pour> leftOut, Random random) {
         List<Daily> moving = new ArrayList<>(), still = new ArrayList<>();
@@ -103,7 +123,7 @@ final class Daily {
             }
         }
         for (Theme t : Theme.values()) {
-            if (last != null && last.pour == Pour.NONE && t == last.theme) continue;
+            if (t == Theme.CONTRAST || (last != null && last.pour == Pour.NONE && t == last.theme)) continue; // that one is for reading, not for fun
             List<Tint> colors = new ArrayList<>();
             Collections.addAll(colors, Tint.choices(t));
             if (!style.fill && t != Theme.LIGHT && t != Theme.POCKET) { // with no level, their colors don't show
@@ -131,6 +151,6 @@ final class Daily {
     /** Such as "Aquarium" or "Outline, teal". */
     String title() {
         boolean colored = pour == Pour.NONE || pour == Pour.LAVA || pour == Pour.COLOR;
-        return (pour == Pour.NONE ? theme.title : pour.title) + (colored ? ", " + tint.name().toLowerCase(java.util.Locale.ROOT) : "");
+        return (pour == Pour.NONE ? theme.title : pour.title) + (colored ? ", " + tint.name().toLowerCase(Locale.ROOT) : "");
     }
 }

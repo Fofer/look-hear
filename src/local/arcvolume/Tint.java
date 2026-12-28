@@ -42,6 +42,7 @@ enum Tint {
     static Tint[] choices(Theme theme) {
         if (theme == Theme.LIGHT) return new Tint[] {WHITE, GRAY}; // white over gray, or the reverse
         if (theme == Theme.POCKET) return new Tint[] {LIME, GRAY}; // the two kinds of screen
+        if (theme == Theme.CONTRAST) return new Tint[] {GOLD, WHITE}; // yellow or white on black
         Tint[] colors = Arrays.copyOfRange(values(), 1, values().length);
         if (theme == Theme.BLOCKS) { // green first, as they were
             colors[0] = GREEN;
@@ -69,7 +70,7 @@ enum Tint {
 
     private static String key(Theme theme) { return theme == Theme.FILL ? "tint" : "tint_" + theme.name(); }
 
-    static Tint load(Context c, Theme theme) { return load(c, key(theme), choices(theme)[0]); }
+    static Tint load(Context c, Theme theme) { return load(c, Look.key(c, key(theme)), choices(theme)[0]); }
 
     static Tint loadGlow(Context c) { return load(c, "glow_tint", WHITE); }
 
@@ -88,7 +89,7 @@ enum Tint {
     }
 
     void save(Context c, Theme theme) {
-        Style.prefs(c).edit().putString(key(theme), name()).apply();
+        Style.prefs(c).edit().putString(Look.key(c, key(theme)), name()).apply();
     }
 
     void saveGlow(Context c) { Style.prefs(c).edit().putString("glow_tint", name()).apply(); }

@@ -161,6 +161,9 @@ class PillView extends View {
     /** Whether the number is in pixels, and how tall it is then. */
     private static final float SIGN = 36; // dp
 
+    /** The color of what's written. */
+    private int ink() { return theme == Theme.CONTRAST && tint == Tint.WHITE ? 0xFFFFFFFF : theme.ink; }
+
     private boolean pixelated() { return theme.pixels() || pour == Pour.RACE; }
     private float pixelsTall() { return pour == Pour.RACE ? (numberGrows && !muted ? numberSize() : 24) * 0.63f : numberSize() * 0.72f; }
 
@@ -223,7 +226,7 @@ class PillView extends View {
             return;
         }
         if (in) {
-            boolean split = theme == Theme.OUTLINE;
+            boolean split = theme.edged();
             if (!(split ? tubes.flowing() : pouring.flowing())) { // what's left of an earlier one doesn't count
                 landsAt = now + Math.round(1000 * (split ? tubes.fall(outlineLevel()) : pouring.fall(drop())));
             }
@@ -487,10 +490,10 @@ class PillView extends View {
 
     // The color of the fill, meter or outline.
     private int levelTop() {
-        return loud() ? heat().top : material() ? pour.color(true, theme == Theme.LIGHT) : theme == Theme.POCKET ? 0xFF56693A : tint.top;
+        return loud() ? heat().top : material() ? pour.color(true, theme == Theme.LIGHT) : theme == Theme.POCKET ? 0xFF56693A : theme == Theme.CONTRAST ? ink() : tint.top;
     }
     private int levelBottom() {
-        return loud() ? heat().bottom : material() ? pour.color(false, theme == Theme.LIGHT) : theme == Theme.POCKET ? theme.ink : tint.bottom;
+        return loud() ? heat().bottom : material() ? pour.color(false, theme == Theme.LIGHT) : theme == Theme.POCKET ? ink() : tint.bottom;
     }
 
     /** Whether the whole pill is in the color chosen for the word Mute. */
@@ -595,7 +598,7 @@ class PillView extends View {
             canvas.drawColor(background());
             return;
         }
-        paint.setColor(pocket ? theme.ink : theme.pill);
+        paint.setColor(pocket ? ink() : theme.pill);
         canvas.drawPath(capsule, paint);
         if (!pocket) {
             Pixels.pill(surface, w, h, CELL * dp, CELL * dp);
@@ -650,7 +653,7 @@ class PillView extends View {
             canvas.restore();
             lastScene = SystemClock.uptimeMillis();
             postInvalidateOnAnimation();
-        } else if (theme == Theme.OUTLINE && !colored()) drawEdge(canvas, w, h);
+        } else if (theme.edged() && !colored()) drawEdge(canvas, w, h);
         else if (!colored() && style.fill && !theme.column()) drawFill(canvas, w, h);
         if (pouring.running() && !metered()) drawPour(canvas, w, h);
         if (tubes.running()) {
@@ -661,7 +664,7 @@ class PillView extends View {
             paint.setColor(button());
             canvas.drawCircle(w / 2f, iconY() * dp, 18 * dp, paint);
         }
-        paint.setColor(theme.ink);
+        paint.setColor(ink());
         drawIcon(canvas, w / 2f);
         arrange();
         numberY = slide(numberY, numberSpot);
@@ -800,7 +803,7 @@ class PillView extends View {
         }
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(EDGE * dp);
-        paint.setColor(TRACK);
+        paint.setColor(theme == Theme.CONTRAST ? 0xFF8A8D93 : TRACK);
         canvas.drawRoundRect(in, first, w - in, last, round, round, paint);
         if (style.fill) {
             canvas.save();
@@ -852,7 +855,7 @@ class PillView extends View {
             }
         } else {
             half += small ? 0 : 2 * dp;
-            paint.setColor(theme.ink);
+            paint.setColor(ink());
             canvas.drawRect(x - half, top, x + half, bottom, paint);
             paint.setColor(background());
             canvas.drawRect(x - half + line, top + line, x + half - line, bottom - line, paint);
@@ -881,7 +884,7 @@ class PillView extends View {
             return;
         }
         if (pixelated() && Pixels.knows(text)) {
-            paint.setColor(pour == Pour.RACE ? 0xFFFFFFFF : theme.ink); // the road is as dark in every theme
+            paint.setColor(pour == Pour.RACE ? 0xFFFFFFFF : ink()); // the road is as dark in every theme
             float tall = slice >= 0 ? 12 : pixelsTall();
             float wide = Pixels.write(canvas, text, x, numberY * dp, tall * dp, (slice >= 0 ? 24 : pour == Pour.RACE ? 28 : 34) * dp, paint);
             if (muted && muteStyle == MuteStyle.CROSSED && !text.equals("Mute")) slash(canvas, x, wide / 2 + 2 * dp, tall * 0.6f * dp);
@@ -914,7 +917,7 @@ class PillView extends View {
             canvas.translate(x, numberY * dp);
             canvas.scale(1.25f * scale, 1.25f * scale);
             canvas.translate(0, -iconY() * dp);
-            paint.setColor(theme.ink);
+            paint.setColor(ink());
             drawOriginal(canvas, 0, background());
             canvas.restore();
         } else {
@@ -1030,7 +1033,7 @@ class PillView extends View {
     }
 
     private void line(Canvas canvas, String s, float x, float y, float size) {
-        paint.setColor(theme.ink);
+        paint.setColor(ink());
         paint.setTextSize(size * dp);
         if (shaded()) paint.setShadowLayer(2 * dp, 0, 0.5f * dp, 0xD0000000); // whatever is behind it
         canvas.drawText(s, x, y * dp - (paint.ascent() + paint.descent()) / 2f, paint);
@@ -1077,7 +1080,7 @@ class PillView extends View {
             stamping.setColor(0xB0000000);
             canvas.drawBitmap(s.shadow, s.left, s.top + FINE * 0.5f * dp, stamping);
         }
-        stamping.setColor(theme.ink);
+        stamping.setColor(ink());
         canvas.drawBitmap(s.shape, 0, 0, stamping);
         canvas.restore();
     }

@@ -1,6 +1,7 @@
 package local.arcvolume;
 
 import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.AccessibilityServiceInfo;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -36,7 +37,7 @@ import java.util.List;
  * broadcast is what opens ours.
  */
 public class VolumeNumberService extends AccessibilityService {
-    private static final String TAG = "ArcVolume";
+    private static final String TAG = "ArcVolume", SYSTEM = "com.android.systemui";
     // Not public SDK constants, but long-standing broadcasts sent by AudioService.
     private static final String VOLUME_CHANGED = "android.media.VOLUME_CHANGED_ACTION";
     private static final String MUTE_CHANGED = "android.media.STREAM_MUTE_CHANGED_ACTION";
@@ -76,11 +77,11 @@ public class VolumeNumberService extends AccessibilityService {
     private final Runnable prepare = new Runnable() {
         @Override public void run() {
             if (number != null || !registered) return; // it runs again after closing
-            Context c = VolumeNumberService.this;
+            Context c = look();
             if (Daily.on(c)) handler.postDelayed(this, Daily.untilNext(System.currentTimeMillis())); // so tomorrow's is ready too
             boolean arc = isArcActive();
             if (!arc && !always(c)) return;
-            Backstage.prepare(c, PillHost.high(PillHost.larger(c), !arc), Math.max(0, lastLevel), Rotation.comingUp(c));
+            Backstage.prepare(c, PillHost.high(PillHost.larger(c), !arc), Math.max(0, lastLevel), Quiet.now(c) ? new Pour[0] : Rotation.comingUp(c));
             Backstage.afterwards(new Runnable() {
                 @Override public void run() {
                     handler.removeCallbacks(rehearse);
@@ -132,6 +133,9 @@ public class VolumeNumberService extends AccessibilityService {
     private long nextFormatCheck;
     private String shown;
     private boolean registered;
+    private Inputs inputs;
+    private static VolumeNumberService running;
+    private WindowManager.LayoutParams shownAt; // the open pill's window
     private boolean arc; // whether a sound system was in use when the pill opened
 
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
@@ -165,9 +169,25 @@ public class VolumeNumberService extends AccessibilityService {
         registered = true;
         Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY); // there's a race to win, on a busy TV
         Style.prefs(this).registerOnSharedPreferenceChangeListener(changes);
+        running = this;
+        inputs = new Inputs(this, handler, new Inputs.Listener() {
+            @Override public void changed() { prepareSoon(); }
+        });
+        watch();
         prepareSoon();
         WakeJob.ensureScheduled(this);
         Log.i(TAG, "ready, arc=" + isArcActive());
+    }
+
+    /** Besides the TV's volume pill, asks to hear about the windows of the home screen and of the app that shows the inputs. */
+    private void watch() {
+        AccessibilityServiceInfo info = getServiceInfo();
+        if (info == null) return;
+        java.util.Set<String> from = inputs.packages();
+        from.add(SYSTEM);
+        info.packageNames = from.toArray(new String[0]);
+        setServiceInfo(info);
+        Log.i(TAG, "watching " + from);
     }
 
     private void prepareSoon() {
@@ -214,7 +234,7 @@ public class VolumeNumberService extends AccessibilityService {
         boolean opening = number == null;
         long now = SystemClock.elapsedRealtime();
         if (opening) {
-            Rotation.opening(this, touched < 0 ? Long.MAX_VALUE : now - touched);
+            Rotation.opening(look(), touched < 0 ? Long.MAX_VALUE : now - touched);
             arc = isArcActive();
             format = Format.NONE; // never show anything left over from last time
             modes = Modes.NONE;
@@ -233,7 +253,7 @@ public class VolumeNumberService extends AccessibilityService {
         if (!muted) lastVolume = volume;
         shown = text;
         handler.removeCallbacks(hide);
-        handler.postDelayed(hide, PILL_TIMEOUT_MS + COVER_MS);
+        handler.postDelayed(hide, Math.max(PILL_TIMEOUT_MS, 1000L * Spot.stay(this)) + COVER_MS);
         if (opening) handler.postDelayed(poll, POLL_MS);
         Log.i(TAG, "show " + text + (opening ? ", opened in " + (SystemClock.elapsedRealtime() - now) + " ms" : ""));
         if (opening) logFirstFrame();
@@ -259,21 +279,41 @@ public class VolumeNumberService extends AccessibilityService {
 
     private void updateLook() { dress(host); }
 
+    /** The settings of the input that's showing, or in the settings, of the one that's being changed. */
+    private Context look() {
+        String input = SettingsActivity.open() ? SettingsActivity.editing() : inputs == null ? null : inputs.current();
+        return Look.of(this, input);
+    }
+
+    /** Puts the open pill where the user has just moved it. */
+    static void follow() {
+        if (running == null || host == null || running.shownAt == null) return;
+        running.shownAt.x = running.x();
+        running.windows.updateViewLayout(host, running.shownAt);
+        host.setDown(Spot.down(running));
+    }
+
     private void dress(PillHost host) {
         PillView number = host.pill;
-        Daily daily = Daily.now(this);
-        Pour own = Rotation.load(this).current(this);
+        Context look = look();
+        boolean quiet = Quiet.now(this);
+        Daily daily = Daily.now(look);
+        Pour own = Rotation.load(look).current(look);
         host.setSize(PillHost.larger(this), !arc);
-        host.setEffects(GlowView.enabled(this), Tint.loadGlow(this), Move.load(this),
-                Resize.load(this), PillView.numberGrows(this),
-                daily != null ? daily.pour : own);
-        Theme theme = daily != null ? daily.theme : Theme.now(Theme.load(this), Theme.lightByDay(this));
+        host.setDown(Spot.down(this));
+        host.setDim(quiet);
+        host.setEffects(GlowView.enabled(this) && !quiet, Tint.loadGlow(this), quiet ? Move.NONE : Move.load(this),
+                quiet ? Resize.NONE : Resize.load(this), PillView.numberGrows(this),
+                quiet ? Pour.NONE : daily != null ? daily.pour : own);
+        Theme theme = daily != null ? daily.theme : Theme.now(Theme.load(look), Theme.lightByDay(look));
+        boolean pale = quiet && theme.pale();
+        if (pale) theme = Theme.FILL;
         number.setWarnAt(LoudWarning.enabled(this) ? LoudWarning.load(this).volume : 0);
         number.setMuteStyle(MuteStyle.load(this), MuteStyle.Crossed.load(this), Tint.loadMute(this));
-        number.setTheme(theme, daily != null ? daily.tint : Tint.load(this, theme));
+        number.setTheme(theme, pale ? Tint.GRAY : daily != null ? daily.tint : Tint.load(look, theme));
         Icon icon = Icon.load(this);
         if (!arc) icon = icon.withoutSoundSystem();
-        number.setCircle(icon.circled(this, own != Pour.NONE));
+        number.setCircle(icon.circled(this, own != Pour.NONE && !quiet));
         number.setLook(icon, FormatStyle.load(this).apply(format, FormatStyle.labelsStereo(this)),
                 modes.and(Modes.allowed(this)));
     }
@@ -320,6 +360,7 @@ public class VolumeNumberService extends AccessibilityService {
             windows.addView(view, p);
         }
         spare = null;
+        shownAt = p;
         host = view;
         number = view.pill;
         view.fadeGlowIn();
@@ -350,12 +391,14 @@ public class VolumeNumberService extends AccessibilityService {
                         | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, // its spare room can go off the edge
                 PixelFormat.TRANSLUCENT);
         p.gravity = Gravity.RIGHT | Gravity.CENTER_VERTICAL;
-        p.x = dp(rightDp() + PillView.WIDTH_DP / 2 - PillHost.WINDOW_WIDTH_DP / 2);
+        p.x = x();
         p.windowAnimations = 0; // the TV's pill has to be covered at once
         p.setTitle("LookHear");
         p.alpha = alpha;
         return p;
     }
+
+    private int x() { return dp(rightDp() + Spot.left(this) + PillView.WIDTH_DP / 2 - PillHost.WINDOW_WIDTH_DP / 2); }
 
     private void hideNumber() {
         handler.removeCallbacks(hide);
@@ -378,6 +421,8 @@ public class VolumeNumberService extends AccessibilityService {
             Style.prefs(this).unregisterOnSharedPreferenceChangeListener(changes);
         }
         registered = false;
+        running = null;
+        if (inputs != null) inputs.close();
         hideNumber();
         handler.removeCallbacks(prepare);
         handler.removeCallbacks(rehearse);
@@ -388,7 +433,11 @@ public class VolumeNumberService extends AccessibilityService {
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
-        CharSequence name = event.getClassName();
+        CharSequence name = event.getClassName(), from = event.getPackageName();
+        if (from != null && !SYSTEM.contentEquals(from)) {
+            if (inputs != null) inputs.window(from.toString(), name, event.getText());
+            return;
+        }
         if (name == null || !name.toString().contains(".volume.") || !(isArcActive() || always(this))) return;
         VolumeLog.popup();
         if (number == null) pillAt = event.getEventTime();

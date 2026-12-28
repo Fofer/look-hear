@@ -123,12 +123,12 @@ enum Pour {
     static Pour load(Context c) {
         boolean sand = Style.prefs(c).getBoolean("sand", false); // 2.28 had only the colored one
         try {
-            String name = Style.prefs(c).getString("pour", (sand ? COLOR : NONE).name());
+            String name = Style.prefs(c).getString(Look.key(c, "pour"), (sand ? COLOR : NONE).name());
             return name.equals("CHASE") ? RACE : valueOf(name); // it took that one's place in 2.53
         } catch (IllegalArgumentException e) {
             return NONE;
         }
     }
 
-    void save(Context c) { Style.prefs(c).edit().putString("pour", name()).apply(); }
+    void save(Context c) { Style.prefs(c).edit().putString(Look.key(c, "pour"), name()).apply(); }
 }
