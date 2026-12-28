@@ -8,6 +8,12 @@ Some TVs show a volume number for their own speakers but not for a soundbar on H
 
 It's free. If you like it, you can [buy me a coffee](#support-the-project).
 
+## The video
+
+<a href="https://youtu.be/w8Aq5UM7tG4"><img src="https://files.catbox.moe/gfgxpe.jpg" width="700" alt="Watch the Look Hear video on YouTube"></a>
+
+[Watch it on YouTube](https://youtu.be/w8Aq5UM7tG4)
+
 ## The themes
 
 <img src="https://files.catbox.moe/kea2ur.png" width="700" alt="The six themes: Fill, Meter, Outline, Light, Blocks and Pocket screen, showing the volume and sound formats such as Dolby Atmos">
