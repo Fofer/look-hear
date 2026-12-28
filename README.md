@@ -83,7 +83,7 @@ Choose **Emoji or picture** under **Icon**, **When it's muted** or **Volume**, o
 
 ### A look for each input
 
-Open **Inputs** and pick one, then choose a theme, animation, icon or number font. It belongs to that input only, and the list says what's its own, such as "Its own: Blocks". Press OK again on an input with its own look to go back to the usual one. Everything else, such as the size of the pill, is shared. **Surprise me daily** changes only the inputs without their own look. On streaming boxes, and TVs that don't tell apps about their inputs, **Inputs** is grayed out.
+Open **Inputs** and pick one, then choose a theme, animation, icon or number font. It belongs to that input only, and the list says what's its own, such as "Its own: Blocks". Press OK again on an input with its own look to go back to the usual one. It asks first, as that erases what you chose for it. Everything else, such as the size of the pill, is shared. **Surprise me daily** changes only the inputs without their own look. On streaming boxes, and TVs that don't tell apps about their inputs, **Inputs** is grayed out.
 
 ![The Inputs settings: HDMI 1 has its own green 8-bit look, and the others have the usual one](https://files.catbox.moe/3m6ubj.png)
 

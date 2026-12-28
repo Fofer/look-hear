@@ -1296,13 +1296,13 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     private void addInput(final String id, String name) {
         final PillView picture = plainFace(PillView.volumeSlice(this));
         picture.setSample(Style.FILL_NUMBER, false);
+        final String called = name;
         final LinearLayout row = add(inputs, name, picture, new Row() {
             @Override boolean chosen() { return id == null ? edited == null : id.equals(edited); }
             @Override void choose() { loadLook(id); }
             @Override void click() {
                 if (chosen() && Look.any(SettingsActivity.this, id)) {
-                    Look.drop(SettingsActivity.this, id);
-                    edited = null;
+                    popUp = new ForgetBox(id, called);
                 } else {
                     edited = id;
                 }
@@ -1314,7 +1314,6 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             }
         });
         final TextView title = (TextView) row.getChildAt(1);
-        final String called = name;
         values.add(new Runnable() {
             @Override public void run() {
                 boolean has = Look.any(SettingsActivity.this, id);
@@ -1603,6 +1602,43 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
 
         @Override void close(boolean yes) {
             popUp = null;
+            load();
+            back.requestFocus();
+            page.removeView(this);
+            load();
+            mark();
+            show();
+        }
+    }
+
+    /** Asks before an input loses its own look, as that can't be undone. */
+    private final class ForgetBox extends Box {
+        private final String input;
+
+        ForgetBox(String input, String name) {
+            this.input = input;
+            box.addView(label("Reset " + name + "?", 24, TEXT));
+            TextView what = label("This puts it back to the usual look, and erases the theme, animation, icon or font you chose for it.\n\nAre you sure?", 16, TEXT);
+            what.setLineSpacing(0, 1.2f);
+            what.setPadding(0, dp(10), 0, dp(20));
+            box.addView(what);
+            LinearLayout buttons = new LinearLayout(SettingsActivity.this);
+            TextView no = answer("Cancel", false);
+            buttons.addView(no, new LinearLayout.LayoutParams(-2, dp(40)));
+            LinearLayout.LayoutParams beside = new LinearLayout.LayoutParams(-2, dp(40));
+            beside.leftMargin = dp(10);
+            buttons.addView(answer("Reset", true), beside);
+            box.addView(buttons);
+            open(460, no);
+        }
+
+        @Override void close(boolean yes) {
+            popUp = null;
+            if (yes) {
+                Look.drop(SettingsActivity.this, input);
+                edited = null;
+                daily = Daily.now(SettingsActivity.this);
+            }
             load();
             back.requestFocus();
             page.removeView(this);
