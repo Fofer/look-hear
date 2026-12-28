@@ -16,33 +16,34 @@ It's free. If you like it, you can [buy me a coffee](#support-the-project).
 
 ## The themes
 
-<img src="https://files.catbox.moe/2r3edl.png" width="700" alt="The seven themes: Fill, Meter, Outline, Light, Blocks, Pocket screen and High contrast, showing the volume and sound formats such as Dolby Atmos">
+<img src="https://files.catbox.moe/ngj5di.png" width="700" alt="The eight themes: Fill, Meter, Outline, Light, Blocks, Pocket screen, High contrast and High contrast, light, showing the volume and sound formats such as Dolby Atmos">
 
 ## The animations
 
 ![A short preview: the volume number, then pills with a lava lamp, fish, a tube man, fireworks, a race car that crashes when it's muted, drinks and popcorn](https://files.catbox.moe/r89wkn.webp)
 
-<img src="https://files.catbox.moe/ze7iaw.png" width="600" alt="All 28 animations at volume 70, from pouring color to a race car">
+<img src="https://files.catbox.moe/kl7q2s.png" width="600" alt="All 28 animations at volume 70, from pouring color to a race car">
 
 ## What it does
 
 - Shows the volume as a number, a level, or both.
 - Shows the sound format the soundbar or receiver is getting, such as Dolby Atmos or DTS 5.1. That works with Sonos, and [four more brands need testers](#sound-systems). Labels for plain stereo are optional.
 - Shows an icon when Night Sound or Speech Enhancement is on.
-- Spaces everything to suit what you've chosen to show.
+- Spaces everything to suit what you've chosen to show. On an animation, the number and labels are smaller and stay in the top third, out of the way.
 - Lets you choose the icon at the bottom of the pill, with or without a circle behind it.
-- Has seven themes: Fill, Meter, Outline, Light, two in 8-bit style, Blocks and Pocket screen, and High contrast, with a bigger number in yellow or white on black. Most come in ten colors, Light can be reversed, and Pocket screen comes in green or gray: press OK again for the next one.
+- Has eight themes: Fill, Meter, Outline, Light, two in 8-bit style, Blocks and Pocket screen, and two for easy reading with a bigger number: High contrast, in yellow or white on black, and High contrast, light, in black on yellow or white. Most come in ten colors, Light can be reversed, and Pocket screen comes in green or gray: press OK again for the next one.
 - Can give each input its own theme and animation, such as an 8-bit look for a game console and a plain one for an Apple TV. See [A look for each input](#a-look-for-each-input).
-- Can switch to Light by day (7 am to 7 pm) and a dark theme at night.
+- Lets you choose the number's font in the 8-bit themes: 8-bit, or the regular one.
+- Can switch to Light by day and your own theme at night. Day is 7 am to 7 pm unless you change when it starts and ends.
 - Comes in two sizes.
 - Can warn you when it's loud, from a volume you choose, going from gold to red as it gets louder.
 - Can glow, in ten colors, and grow or shrink when the volume changes. The number can grow on its own too.
 - Can pour in more color, sand, water, soda, coffee, beer, champagne, red wine or mercury when it gets louder, which drains to the bottom of the screen when it gets quieter. Or it can be a snow globe, a lava lamp, a melting candle, a fireplace, smoke, a storm, an aquarium, a plasma globe, a popcorn machine, fireworks, a rocket, a vine, a balloon, holiday lights, a tower of blocks, falling blocks, an inflatable tube man, a thermometer or an 8-bit race car, which crashes when you mute it.
 - Can have the animations take turns, in order or at random, changing at most every 15 minutes. Use only scenes, only pours or both, and press OK on one to leave it out.
 - Can surprise you daily, with a new theme, color or animation every morning. **Try another for today** swaps it, **Keep this look** makes it yours, and turning it off brings back your own look. It favors holiday looks at the right time: fireworks at New Year (and on July 4 in the US), and holiday lights and snow in December.
-- Can be quiet at night: dimmer, with nothing moving, from 9, 10 or 11 pm or midnight until 7 am.
-- Stays on screen for 3, 5 or 8 seconds.
-- Can be moved up, down, left or right, to line up with your TV's own pill.
+- Can be quiet at night: dimmer, with nothing moving, from 10 pm to 7 am or any other hours you choose.
+- Stays on screen for 3 to 8 seconds.
+- Can be moved up, down, left or right, to line up with your TV's own pill. It says how far it's been moved, such as "3 left, 2 up", so you can tell others with the same TV.
 - Can rise off the screen and cast a faint light below it when the volume changes, or sink in like a pressed button.
 - Goes back to a plain look with **Reset**.
 - Shows mute as a word in any of ten colors, a zero, or a crossed-out number, speaker or logo.
@@ -51,17 +52,21 @@ It's free. If you like it, you can [buy me a coffee](#support-the-project).
 
 Everything is on one page. Move down the list on the left, and the choices for each setting appear beside it. Press right or OK to go in, OK to choose, and left or Back to return. The preview on the right follows along, and acts out the volume while you look through the animations.
 
-![The settings screen: a list of settings, small pictures of all 28 animations, and a live preview of the pill on the right](https://files.catbox.moe/8g0zv5.png)
+![The settings screen: a list of settings, small pictures of all 28 animations, and a live preview of the pill on the right](https://files.catbox.moe/dzq4tz.png)
 
-**More** has the size, how long the pill stays, **Quiet at night** and **Move the pill**. To move it, use the arrow keys, and hold one to go faster. Press OK to keep the new place, or Back to leave it where it was. Changing the volume while you're there shows the TV's own pill, so you can line them up.
+**More** has the size, how long the pill stays, **Quiet at night** and **Move the pill**. To move it, use the arrow keys, and hold one to go faster. Press OK to keep the new place, or Back to leave it where it was. Changing the volume while you're there shows the TV's own pill, so you can line them up. How far you've moved it shows there, in **More** and in **Report your TV**.
 
-![The More settings: Larger pill, Show on any speakers, Stay on screen, Quiet at night and Move the pill, with a dimmed preview](https://files.catbox.moe/db8bi1.png)
+![The More settings: Larger pill, Show on any speakers, Stay on screen, Quiet at night from 10 pm to 7 am, and Move the pill, at 3 left, 2 up](https://files.catbox.moe/cpkxd4.png)
+
+**Light by day** (in **Theme**) and **Quiet at night** (in **More**) each open a box that says what they do and lets you set when they start and end.
+
+![Light by day, turned on, starting at 7 am and ending at 7 pm](https://files.catbox.moe/vk15ub.png)
 
 ### A look for each input
 
-Open **Inputs** and pick one, then choose a theme or an animation. It belongs to that input only. Press OK again on an input with its own look to go back to the usual one. Everything else, such as the icon and the size, is shared. **Surprise me daily** changes only the inputs without their own look.
+Open **Inputs** and pick one, then choose a theme or an animation. It belongs to that input only, and the list says which one it is, such as "Its own look (Blocks)". Press OK again on an input with its own look to go back to the usual one. Everything else, such as the icon and the size, is shared. **Surprise me daily** changes only the inputs without their own look.
 
-![The Inputs settings: the Xbox has its own green 8-bit look, and the Apple TV and Steam Machine have the usual one](https://files.catbox.moe/vx2ahh.png)
+![The Inputs settings: the Xbox has its own green 8-bit look, and the Apple TV and Steam Machine have the usual one](https://files.catbox.moe/5e1afc.png)
 
 How well it knows what you're watching depends on the TV:
 

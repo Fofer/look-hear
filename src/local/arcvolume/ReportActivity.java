@@ -185,6 +185,7 @@ public class ReportActivity extends Activity {
                 : output == 0 ? "Not HDMI ARC or eARC" : "HDMI eARC");
         out.put("Volume from the TV", !VolumeNumberService.enabled(c) ? "Turn on Look Hear in Accessibility first"
                 : VolumeLog.verdict(max));
+        out.put("Pill position", Spot.moved(c) ? "Moved " + Spot.words(c) : "Not moved");
         String format = sound == null ? none : sound.format.toString();
         if (format.isEmpty()) format = "None found";
         if (sound != null && sound.raw != null && !sound.raw.isEmpty()) {

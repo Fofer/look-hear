@@ -123,7 +123,7 @@ final class Daily {
             }
         }
         for (Theme t : Theme.values()) {
-            if (t == Theme.CONTRAST || (last != null && last.pour == Pour.NONE && t == last.theme)) continue; // that one is for reading, not for fun
+            if (t.contrast() || (last != null && last.pour == Pour.NONE && t == last.theme)) continue; // those are for reading, not for fun
             List<Tint> colors = new ArrayList<>();
             Collections.addAll(colors, Tint.choices(t));
             if (!style.fill && t != Theme.LIGHT && t != Theme.POCKET) { // with no level, their colors don't show

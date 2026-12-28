@@ -1,21 +1,25 @@
 package local.arcvolume;
 
 import android.content.Context;
-import java.util.Calendar;
+import android.content.SharedPreferences;
 
-/** Quiet at night: a dimmer pill where nothing moves, from an hour the user chooses until 7 in the morning. */
+/** Quiet at night: a dimmer pill where nothing moves, between the hours the user chooses. */
 final class Quiet {
-    static final int OFF = 0;
-    static final int[] FROM = {OFF, 21, 22, 23, 24};
-    private static final int UNTIL = 7;
+    private static final String ON = "quiet"; // the hour it starts, with 24 for midnight, or 0 if it's off
 
-    static int load(Context c) { return Style.prefs(c).getInt("quiet", OFF); }
+    static boolean on(Context c) { return Style.prefs(c).getInt(ON, 0) != 0; }
 
-    static void save(Context c, int from) { Style.prefs(c).edit().putInt("quiet", from).apply(); }
+    /** Kept while it's off, too. */
+    static Hours hours(Context c) {
+        SharedPreferences p = Style.prefs(c);
+        int from = p.getInt(ON, 0);
+        return new Hours(from != 0 ? from % 24 : p.getInt("quiet_from", 22), p.getInt("quiet_until", 7));
+    }
 
-    static boolean now(Context c) { return at(load(c), Calendar.getInstance().get(Calendar.HOUR_OF_DAY)); }
+    static void save(Context c, boolean on, Hours hours) {
+        Style.prefs(c).edit().putInt(ON, !on ? 0 : hours.from == 0 ? 24 : hours.from)
+                .putInt("quiet_from", hours.from).putInt("quiet_until", hours.until).apply();
+    }
 
-    static boolean at(int from, int hour) { return from != OFF && (hour < UNTIL || hour >= from); }
-
-    static String title(int from) { return from == OFF ? "Off" : from == 24 ? "From midnight" : "From " + (from - 12) + " pm"; }
+    static boolean now(Context c) { return on(c) && hours(c).now(); }
 }

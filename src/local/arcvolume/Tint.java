@@ -42,7 +42,7 @@ enum Tint {
     static Tint[] choices(Theme theme) {
         if (theme == Theme.LIGHT) return new Tint[] {WHITE, GRAY}; // white over gray, or the reverse
         if (theme == Theme.POCKET) return new Tint[] {LIME, GRAY}; // the two kinds of screen
-        if (theme == Theme.CONTRAST) return new Tint[] {GOLD, WHITE}; // yellow or white on black
+        if (theme.contrast()) return new Tint[] {GOLD, WHITE}; // yellow or white, with black
         Tint[] colors = Arrays.copyOfRange(values(), 1, values().length);
         if (theme == Theme.BLOCKS) { // green first, as they were
             colors[0] = GREEN;

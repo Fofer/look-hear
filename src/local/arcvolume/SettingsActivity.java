@@ -28,7 +28,7 @@ import java.util.Set;
 public class SettingsActivity extends Activity {
     private static final int TEXT = 0xFFE8EAED, DIM = 0xFF9AA0A6, DARK = 0xFF202124, SOFT = 0xFF303134, CHOSEN = 0xFF5F6368;
     private static final int LIST_X = 35, LIST_WIDTH = 305, CHOICES_X = 365, CHOICES_WIDTH = 425, TOP = 88, FOOT = 474;
-    private static final int ROW_DP = 40, ROW_WIDTH = 365;
+    private static final int ROW_DP = 40, THEME_DP = 34, ROW_WIDTH = 365;
 
     private static SettingsActivity screen; // while it's in front
     private PillHost host; // the preview
@@ -38,12 +38,13 @@ public class SettingsActivity extends Activity {
     private Section surprise, themes, animations, volumes, changes, icons, mutes, labels, inputs, more;
     private Row highlighted; // null in the list
     private FrameLayout page;
-    private PopUp popUp; // null unless it's open
+    private Box popUp; // null unless it's open
     private TextView hint, status, system;
 
     // The user's own choices, or while a row is highlighted, what it would change.
     private Theme theme;
     private final Tint[] tints = new Tint[Theme.values().length]; // one for each theme
+    private final boolean[] plain = new boolean[Theme.values().length]; // numbers, in an 8-bit one
     private boolean lightByDay;
     private Pour pour;
     private Rotation rotation;
@@ -62,7 +63,7 @@ public class SettingsActivity extends Activity {
     private boolean stereo;
     private Modes allowed; // mode icons the user wants
     private boolean larger, always;
-    private int quiet, stay;
+    private int stay;
     private String edited; // the input whose look is being changed, or null for the usual one
     private Context look; // where that's saved
     private List<Inputs.Input> plugged = new ArrayList<>();
@@ -91,7 +92,7 @@ public class SettingsActivity extends Activity {
     private PillView warningPicture, mutePicture, crossedPicture;
     private LoudWarning.Wedge warningWedge;
     private GlowView glowPicture;
-    private View raisePicture, pressPicture, growRow;
+    private View raisePicture, pressPicture, growRow, fontRow;
     private PillHost.SizeThumbnail sizePicture;
     private Tint.Dots glowDots, moveDots, sizeDots, muteDots, crossedDots;
     private TextView today, todayNote;
@@ -455,12 +456,33 @@ public class SettingsActivity extends Activity {
                 @Override String hint() { return chosen() ? "OK for the next color" : super.hint(); }
             });
             themeDots[t.ordinal()] = addDots(v, Tint.choices(t));
+            v.getLayoutParams().height = dp(THEME_DP);
         }
-        addSwitch(themes, "Light by day", null, PillHost.dayThumbnail(this), new Toggle() {
-            @Override boolean chosen() { return lightByDay; }
-            @Override void choose() { lightByDay = true; }
-            @Override void click() { lightByDay = !lightByDay; }
+        fontRow = addValue(themes, "Number font", null, null, new Row() {
+            private Theme mine() { return Theme.load(look); }
+            @Override boolean chosen() { return false; }
+            @Override void choose() { previewTheme = true; }
+            @Override void click() {
+                plain[mine().ordinal()] = !plain[mine().ordinal()];
+                previewTheme = true;
+            }
+            @Override String hint() { return plain[mine().ordinal()] ? "OK for the 8-bit one" : "OK for the same one as the rest"; }
+            @Override String value() { return !blockyNow() ? "8-bit themes only" : plain[mine().ordinal()] ? "Regular" : "8-bit"; }
         });
+        fontRow.getLayoutParams().height = dp(THEME_DP);
+        addValue(themes, "Light by day", "Light by day, yours at night", PillHost.dayThumbnail(this), new Row() {
+            @Override boolean chosen() { return false; }
+            @Override void choose() { lightByDay = true; }
+            @Override void click() { popUp = new HoursBox(true); }
+            @Override String hint() { return lightByDay ? "OK to change the hours, or turn it off" : "Light " + Theme.day(SettingsActivity.this) + ". OK to set it up"; }
+            @Override String value() { return lightByDay ? Theme.day(SettingsActivity.this).toString() : "Off"; }
+        });
+    }
+
+    /** Whether there's a choice of number now. */
+    private boolean blockyNow() {
+        Rotation r = Rotation.load(look);
+        return Theme.load(look).pixels() && daily == null && !covers(Theme.load(look), r, r.current(look));
     }
 
     private void addAnimations(LinearLayout list) {
@@ -698,33 +720,28 @@ public class SettingsActivity extends Activity {
         more.say("\u203A");
         addSwitch(more, "Larger pill", "Easier to see from far away", PillHost.largerThumbnail(this), largerChoice());
         addSwitch(more, "Show on any speakers", "Not only on a soundbar or receiver", PillHost.anySpeakersThumbnail(this), alwaysChoice());
-        addValue(more, "Stay on screen", null, new Row() {
+        addValue(more, "Stay on screen", null, null, new Row() {
             @Override boolean chosen() { return false; }
             @Override void choose() { }
             @Override void click() { stay = Spot.STAYS[(indexOf(Spot.STAYS, stay) + 1) % Spot.STAYS.length]; }
             @Override String hint() { return "OK for longer, then back to 3 seconds"; }
             @Override String value() { return stay + " seconds"; }
         });
-        addValue(more, "Quiet at night", "Dimmer, and nothing moves, until 7 am", new Row() {
+        addValue(more, "Quiet at night", "Dimmer, and nothing moves", null, new Row() {
             @Override boolean chosen() { return false; }
             @Override void choose() { previewQuiet = true; }
-            @Override void click() {
-                quiet = Quiet.FROM[(indexOf(Quiet.FROM, quiet) + 1) % Quiet.FROM.length];
-                previewQuiet = true;
-            }
-            @Override String hint() { return quiet == Quiet.OFF ? "OK to turn it on" : "OK for a later start, then off"; }
-            @Override String value() { return Quiet.title(quiet); }
+            @Override void click() { popUp = new HoursBox(false); }
+            @Override String hint() { return Quiet.on(SettingsActivity.this) ? "OK to change the hours, or turn it off" : "OK to set it up"; }
+            @Override String value() { return Quiet.on(SettingsActivity.this) ? Quiet.hours(SettingsActivity.this).toString() : "Off"; }
         });
-        addValue(more, "Move the pill", "To line it up with your TV's own", new Row() {
+        addValue(more, "Move the pill", "To line it up with your TV's own", null, new Row() {
             @Override boolean chosen() { return false; }
             @Override void choose() { }
             @Override void click() { mover = new Mover(); }
             @Override String hint() { return "OK to move it"; }
-            @Override String value() { return moved() ? "Moved" : ""; }
+            @Override String value() { return Spot.moved(SettingsActivity.this) ? Spot.words(SettingsActivity.this) : "Not moved"; }
         });
     }
-
-    private boolean moved() { return Spot.left(this) != 0 || Spot.down(this) != 0; }
 
     private static int indexOf(int[] all, int what) {
         for (int i = 0; i < all.length; i++) if (all[i] == what) return i;
@@ -732,10 +749,10 @@ public class SettingsActivity extends Activity {
     }
 
     /** A row that says what it's set to. OK goes on to the next one. */
-    private void addValue(Section section, String text, String more, final Row choice) {
-        LinearLayout row = add(section, text, null, choice);
+    private LinearLayout addValue(Section section, String text, String more, View picture, final Row choice) {
+        LinearLayout row = add(section, text, picture, choice);
         row.removeView(choice.mark);
-        TextView title = (TextView) row.getChildAt(0);
+        TextView title = (TextView) row.getChildAt(picture != null ? 1 : 0);
         if (more != null) explain(row, title, text, more);
         choice.mark = null;
         final TextView v = label("", 15, DIM);
@@ -744,6 +761,7 @@ public class SettingsActivity extends Activity {
         values.add(new Runnable() {
             @Override public void run() { v.setText(choice.value()); }
         });
+        return row;
     }
 
     /** Puts a smaller second line under a row's name. */
@@ -786,20 +804,37 @@ public class SettingsActivity extends Activity {
                 return id == null ? "Every input without its own look has this" : own ? "OK to go back to the usual look" : "Now choose its theme or animation";
             }
         });
-        final TextView own = label("", 14, 0xFF80868B);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
-        p.rightMargin = dp(8);
-        row.addView(own, 4, p);
+        final TextView title = (TextView) row.getChildAt(1);
+        final String called = name;
         values.add(new Runnable() {
             @Override public void run() {
                 boolean has = Look.has(SettingsActivity.this, id);
-                own.setText(has ? "Its own look" : "");
                 Context c = Look.of(SettingsActivity.this, id);
+                // Says which look it is, unless it's just the usual one again.
+                if (has || id == null) {
+                    explain(row, title, called, id == null ? lookTitle(c) : "Its own look (" + lookTitle(c) + ")");
+                } else {
+                    title.setText(called);
+                    row.getLayoutParams().height = dp(ROW_DP);
+                }
                 Daily d = Daily.now(c);
-                Theme t = d != null ? d.theme : Theme.now(Theme.load(c), Theme.lightByDay(c));
+                Theme t = d != null ? d.theme : Theme.now(c, Theme.load(c), Theme.lightByDay(c));
                 picture.setTheme(t, d != null ? d.tint : Tint.load(c, t));
+                picture.setPlainNumber(Theme.plainNumber(c, t));
             }
         });
+    }
+
+    /** A saved look in a few words, such as "Aquarium" or "Outline, Sand". */
+    private String lookTitle(Context c) {
+        Daily d = Daily.now(c);
+        if (d != null) return d.title();
+        Theme t = Theme.load(c);
+        Rotation r = Rotation.load(c);
+        Pour p = r.current(c);
+        String theme = Theme.lightByDay(c) ? "Light by day" : t.title;
+        if (r.turns()) return r == Rotation.ORDER ? "Animations in order" : "Animations, shuffled";
+        return p == Pour.NONE ? theme : p.scene() || t.pixels() ? p.title : theme + ", " + p.title;
     }
 
     private Row largerChoice() {
@@ -904,20 +939,137 @@ public class SettingsActivity extends Activity {
         else super.onBackPressed();
     }
 
-    /** Says what Surprise me daily does before turning it on. */
-    private final class PopUp extends Lane {
-        private final View back;
+    /** Something in front of the page, that has the remote until it closes. */
+    private abstract class Box extends Lane {
+        final View back = getCurrentFocus();
+        final LinearLayout box = column();
 
-        PopUp() {
-            back = getCurrentFocus();
+        Box() {
             setBackgroundColor(0xB8000000);
             setClickable(true);
-            LinearLayout box = column();
-            GradientDrawable round = new GradientDrawable();
-            round.setColor(0xFF2D2E31);
-            round.setCornerRadius(dp(18));
-            box.setBackground(round);
+            box.setBackground(SettingsActivity.this.box(0xFF2D2E31, 18));
             box.setPadding(dp(32), dp(26), dp(32), dp(26));
+        }
+
+        void open(int width, View first) {
+            addView(box, new FrameLayout.LayoutParams(dp(width), -2, Gravity.CENTER));
+            page.addView(this, new FrameLayout.LayoutParams(-1, -1));
+            first.requestFocus();
+        }
+
+        abstract void close(boolean yes);
+
+        TextView answer(String text, final boolean yes) {
+            TextView v = button(text);
+            v.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+                @Override public void onFocusChange(View b, boolean focused) { ((TextView) b).setTextColor(focused ? DARK : TEXT); }
+            });
+            v.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View b) { close(yes); }
+            });
+            return v;
+        }
+
+        @Override View leave(int direction) { return null; }
+    }
+
+    /** Turns Light by day or Quiet at night on or off, and sets when it starts and ends. All of it at once, like the rest. */
+    private final class HoursBox extends Box {
+        private final boolean day;
+        private final TextView now = label("", 16, TEXT);
+        private final LinearLayout[] times = new LinearLayout[2];
+        private final TextView[] said = new TextView[3];
+
+        HoursBox(final boolean day) {
+            this.day = day;
+            box.addView(label(day ? "Light by day" : "Quiet at night", 24, TEXT));
+            now.setLineSpacing(0, 1.2f);
+            now.setPadding(0, dp(10), 0, dp(16));
+            now.setMinLines(2);
+            box.addView(now);
+            View first = null;
+            String[] names = {day ? "Light by day" : "Quiet at night", "Starts at", "Ends at"};
+            for (int i = 0; i < 3; i++) {
+                final int which = i;
+                final LinearLayout row = new LinearLayout(SettingsActivity.this);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(dp(14), 0, dp(14), 0);
+                light(row, SOFT, 9);
+                final TextView title = label(names[i], 17, TEXT);
+                row.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+                said[i] = label("", 17, DIM);
+                row.addView(said[i]);
+                row.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+                    @Override public void onFocusChange(View v, boolean focused) {
+                        title.setTextColor(focused ? DARK : TEXT);
+                        update();
+                    }
+                });
+                row.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { change(which, 1); }
+                });
+                row.setOnKeyListener(new View.OnKeyListener() {
+                    @Override public boolean onKey(View v, int key, KeyEvent e) {
+                        if (key != KeyEvent.KEYCODE_DPAD_LEFT && key != KeyEvent.KEYCODE_DPAD_RIGHT) return false;
+                        if (e.getAction() == KeyEvent.ACTION_DOWN) change(which, key == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1);
+                        return true;
+                    }
+                });
+                box.addView(row, new LinearLayout.LayoutParams(-1, dp(44)));
+                if (i == 0) first = row; else times[i - 1] = row;
+            }
+            TextView how = label("Left and right to change", 14, DIM);
+            how.setPadding(dp(14), dp(8), 0, dp(14));
+            box.addView(how);
+            box.addView(answer("Done", true), new LinearLayout.LayoutParams(-2, dp(40)));
+            update();
+            open(460, first);
+        }
+
+        private boolean on() { return day ? Theme.lightByDay(look) : Quiet.on(SettingsActivity.this); }
+        private Hours hours() { return day ? Theme.day(SettingsActivity.this) : Quiet.hours(SettingsActivity.this); }
+
+        private void change(int which, int by) {
+            boolean on = on() ^ which == 0;
+            Hours h = which == 0 ? hours() : hours().move(which == 1, by);
+            if (day) {
+                if (which == 0) own();
+                Theme.saveLightByDay(look, on);
+                Theme.saveDay(SettingsActivity.this, h);
+            } else {
+                Quiet.save(SettingsActivity.this, on, h);
+            }
+            update();
+        }
+
+        private void update() {
+            Hours h = hours();
+            String from = Hours.name(h.from), until = Hours.name(h.until);
+            now.setText(day ? "Uses the Light theme from " + from + " until " + until + ", and the theme you chose the rest of the time."
+                    : "From " + from + " until " + until + ", the pill is dimmer, with no animations, glow or other movement.");
+            String[] values = {on() ? "On" : "Off", from, until};
+            for (int i = 0; i < 3; i++) {
+                boolean lit = ((View) said[i].getParent()).isFocused();
+                said[i].setText(lit ? "\u2039   " + values[i] + "   \u203A" : values[i]);
+                said[i].setTextColor(lit ? DARK : DIM);
+                if (i > 0) enable(times[i - 1], on());
+            }
+        }
+
+        @Override void close(boolean yes) {
+            popUp = null;
+            load();
+            back.requestFocus();
+            page.removeView(this);
+            load();
+            mark();
+            show();
+        }
+    }
+
+    /** Says what Surprise me daily does before turning it on. */
+    private final class PopUp extends Box {
+        PopUp() {
             LinearLayout pictures = new LinearLayout(SettingsActivity.this);
             for (Object look : new Object[] {Pour.AQUARIUM, Theme.BLOCKS, Pour.FIRE, Theme.METER, Pour.TUBE_MAN, Theme.OUTLINE, Pour.ROCKET}) {
                 LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(27), dp(98));
@@ -942,9 +1094,7 @@ public class SettingsActivity extends Activity {
             second.leftMargin = dp(10);
             buttons.addView(answer("Not now", false), second);
             box.addView(buttons);
-            addView(box, new FrameLayout.LayoutParams(dp(560), -2, Gravity.CENTER));
-            page.addView(this, new FrameLayout.LayoutParams(-1, -1));
-            yes.requestFocus();
+            open(560, yes);
         }
 
         private View moving(Pour look) {
@@ -973,18 +1123,7 @@ public class SettingsActivity extends Activity {
             return small;
         }
 
-        private View answer(String text, final boolean yes) {
-            TextView v = button(text);
-            v.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-                @Override public void onFocusChange(View b, boolean focused) { ((TextView) b).setTextColor(focused ? DARK : TEXT); }
-            });
-            v.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View b) { close(yes); }
-            });
-            return v;
-        }
-
-        void close(boolean on) {
+        @Override void close(boolean on) {
             popUp = null;
             if (on) Daily.turn(SettingsActivity.this, true);
             if (on || back == null) surprise.open(); else back.requestFocus();
@@ -993,8 +1132,6 @@ public class SettingsActivity extends Activity {
             mark();
             show();
         }
-
-        @Override View leave(int direction) { return null; }
     }
 
     /** Moves the pill with the arrows, at once, so it can be lined up with the TV's own. */
@@ -1003,6 +1140,7 @@ public class SettingsActivity extends Activity {
         private final View from = getCurrentFocus();
         private final int left = Spot.left(SettingsActivity.this), down = Spot.down(SettingsActivity.this);
         private final FrameLayout.LayoutParams at;
+        private final TextView where = label("", 20, TEXT);
 
         Mover() {
             super(SettingsActivity.this);
@@ -1016,6 +1154,8 @@ public class SettingsActivity extends Activity {
             how.setLineSpacing(0, 1.2f);
             how.setPadding(0, dp(12), 0, 0);
             text.addView(how);
+            where.setPadding(0, dp(18), 0, 0);
+            text.addView(where);
             addView(text, new FrameLayout.LayoutParams(dp(440), -2, Gravity.CENTER));
             at = new FrameLayout.LayoutParams(dp(PillHost.WIDTH_DP), -1, Gravity.RIGHT);
             addView(pill, at);
@@ -1033,6 +1173,7 @@ public class SettingsActivity extends Activity {
             at.rightMargin = dp(VolumeNumberService.rightDp() + Spot.left(SettingsActivity.this) - GlowView.PAD_DP);
             pill.setLayoutParams(at);
             pill.setDown(Spot.down(SettingsActivity.this));
+            where.setText(Spot.moved(SettingsActivity.this) ? "Moved " + Spot.words(SettingsActivity.this) : "Not moved");
             VolumeNumberService.follow();
         }
 
@@ -1124,7 +1265,10 @@ public class SettingsActivity extends Activity {
         look = Look.of(this, input);
         theme = Theme.load(look);
         lightByDay = Theme.lightByDay(look);
-        for (Theme t : Theme.values()) tints[t.ordinal()] = Tint.load(look, t);
+        for (Theme t : Theme.values()) {
+            tints[t.ordinal()] = Tint.load(look, t);
+            plain[t.ordinal()] = Theme.plainNumber(look, t);
+        }
         rotation = Rotation.load(look);
         pour = rotation.current(look);
         daily = Daily.now(look);
@@ -1144,7 +1288,6 @@ public class SettingsActivity extends Activity {
         loadLook(edited);
         surprising = Daily.now(this);
         if (edited != null) daily = null; // choosing a look for it takes it out of the daily ones
-        quiet = Quiet.load(this);
         stay = Spot.stay(this);
         larger = PillHost.larger(this);
         always = VolumeNumberService.always(this);
@@ -1348,7 +1491,10 @@ public class SettingsActivity extends Activity {
         PillHost.saveLarger(this, larger);
         VolumeNumberService.saveAlways(this, always);
         warning.save(this, warns);
-        for (Theme t : Theme.values()) tints[t.ordinal()].save(look, t);
+        for (Theme t : Theme.values()) {
+            tints[t.ordinal()].save(look, t);
+            if (t.pixels()) Theme.savePlainNumber(look, t, plain[t.ordinal()]);
+        }
         style.save(this);
         icon.save(this);
         format.save(this);
@@ -1364,7 +1510,6 @@ public class SettingsActivity extends Activity {
         muteStyle.save(this);
         crossed.save(this);
         muteTint.saveMute(this);
-        Quiet.save(this, quiet);
         Spot.saveStay(this, stay);
     }
 
@@ -1450,7 +1595,11 @@ public class SettingsActivity extends Activity {
     /** Shows the highlighted choice on the preview, and on the real pill if it's open. */
     private void show() {
         if (host == null) return;
-        for (Theme t : Theme.values()) themePictures[t.ordinal()].setTheme(t, tints[t.ordinal()]);
+        for (Theme t : Theme.values()) {
+            themePictures[t.ordinal()].setTheme(t, tints[t.ordinal()]);
+            themePictures[t.ordinal()].setPlainNumber(plain[t.ordinal()]);
+        }
+        enable(fontRow, blockyNow());
         mutePicture.setMuteStyle(MuteStyle.WORD, crossed, muteTint);
         crossedPicture.setMuteStyle(MuteStyle.CROSSED, crossed, muteTint);
         glowPicture.setTint(glowTint);
@@ -1464,7 +1613,7 @@ public class SettingsActivity extends Activity {
         // What's saved counts, not what's only being previewed.
         Rotation turns = Rotation.load(look);
         Set<Pour> out = Rotation.hidden(this);
-        Theme now = Theme.now(theme, lightByDay);
+        Theme now = Theme.now(this, theme, lightByDay);
         for (LookPicture look : looks) {
             look.picture.set(look.look, tints[now.ordinal()].top);
             look.picture.setAlpha(turns.turns() && out.contains(look.look) ? 0.25f : 1);
@@ -1482,10 +1631,11 @@ public class SettingsActivity extends Activity {
     }
 
     private void draw(PillHost to) {
-        boolean quiet = previewQuiet && this.quiet != Quiet.OFF;
+        boolean quiet = previewQuiet && Quiet.on(this);
         to.setDim(quiet);
-        Theme now = daily != null ? daily.theme : previewTheme ? theme : Theme.now(theme, lightByDay);
+        Theme now = daily != null ? daily.theme : previewTheme ? theme : Theme.now(this, theme, lightByDay);
         to.pill.setTheme(now, daily != null ? daily.tint : tints[now.ordinal()]);
+        to.pill.setPlainNumber(plain[now.ordinal()]);
         to.pill.setWarnAt(warns ? warning.volume : 0);
         boolean tv = always && !VolumeNumberService.isArcActive(getSystemService(AudioManager.class));
         to.setSize(larger, tv);

@@ -30,7 +30,10 @@ final class Look extends ContextWrapper {
         Look to = new Look(c, input);
         Theme.load(c).save(to);
         Theme.saveLightByDay(to, Theme.lightByDay(c));
-        for (Theme t : Theme.values()) Tint.load(c, t).save(to, t);
+        for (Theme t : Theme.values()) {
+            Tint.load(c, t).save(to, t);
+            if (t.pixels()) Theme.savePlainNumber(to, t, Theme.plainNumber(c, t));
+        }
         Rotation.load(c).save(to);
         Pour.load(c).save(to);
         Style.prefs(c).edit().putBoolean("own@" + input, true).apply();

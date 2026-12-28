@@ -34,6 +34,8 @@ class PillView extends View {
     private static final float NUMBER_Y = 87, ICON_Y = 149;
     // Where the number goes to leave even gaps around a sound format below it.
     private static final float RAISED_NUMBER_Y = 64, NUMBER_ON_TOP_Y = 25;
+    // Over an animation, what's written is smaller and stays in the top third, clear of what there is to see.
+    private static final float NUMBER_OVER_Y = 23, NUMBER_OVER_SIZE = 20;
     // With mode icons, everything moves closer to fit them in.
     private static final float NUMBER_WITH_MODES_Y = 72, NUMBER_WITH_BOTH_Y = 61, FORMAT_SHIFT = -6;
     private static final float MODES_Y = 104, MODES_BELOW_FORMAT_Y = 121, MODE_SIZE = 11;
@@ -61,7 +63,7 @@ class PillView extends View {
     private float meterTop = Float.NaN, meterBottom = Float.NaN, meterTopSpot, meterBottomSpot;
     private String text = "";
     private boolean muted;
-    private boolean numberGrows;
+    private boolean numberGrows, plainNumber;
     private int warnAt;
     private MuteStyle muteStyle = MuteStyle.WORD;
     private MuteStyle.Crossed crossed = MuteStyle.Crossed.NUMBER;
@@ -162,15 +164,27 @@ class PillView extends View {
     private static final float SIGN = 36; // dp
 
     /** The color of what's written. */
-    private int ink() { return theme == Theme.CONTRAST && tint == Tint.WHITE ? 0xFFFFFFFF : theme.ink; }
+    private int ink() { return theme == Theme.CONTRAST_LIGHT ? theme.ink : theme == Theme.CONTRAST && tint == Tint.WHITE ? 0xFFFFFFFF : theme.ink; }
+
+    /** Writes an 8-bit theme's number like the rest of what's on the pill. */
+    void setPlainNumber(boolean on) {
+        plainNumber = on;
+        invalidate();
+    }
+
+    private boolean blocky() { return pour == Pour.RACE || (theme.pixels() && !plainNumber); }
 
     private boolean pixelated() { return theme.pixels() || pour == Pour.RACE; }
     private float pixelsTall() { return pour == Pour.RACE ? (numberGrows && !muted ? numberSize() : 24) * 0.63f : numberSize() * 0.72f; }
 
+    /** Whether an animation fills the pill, so that what's written belongs at the top. A meter or an outline leaves room for it. */
+    private boolean over() { return slice < 0 && (scene != null || (pour != Pour.NONE && !metered() && !theme.edged())); }
+
     private float numberSize() {
         if (slice >= 0) return 16;
-        if (muted && muteStyle == MuteStyle.CROSSED) return theme.numberSize * CROSSED;
-        if (!numberGrows || muted) return theme.numberSize;
+        float usual = over() ? NUMBER_OVER_SIZE : theme.numberSize;
+        if (muted && muteStyle == MuteStyle.CROSSED) return usual * CROSSED;
+        if (!numberGrows || muted) return usual;
         float volume = shown * 100;
         int i = 1;
         while (i < GROW_AT.length - 1 && volume > GROW_AT[i]) i++;
@@ -490,7 +504,7 @@ class PillView extends View {
 
     // The color of the fill, meter or outline.
     private int levelTop() {
-        return loud() ? heat().top : material() ? pour.color(true, theme == Theme.LIGHT) : theme == Theme.POCKET ? 0xFF56693A : theme == Theme.CONTRAST ? ink() : tint.top;
+        return loud() ? heat().top : material() ? pour.color(true, theme == Theme.LIGHT) : theme == Theme.POCKET ? 0xFF56693A : theme.contrast() ? ink() : tint.top;
     }
     private int levelBottom() {
         return loud() ? heat().bottom : material() ? pour.color(false, theme == Theme.LIGHT) : theme == Theme.POCKET ? ink() : tint.bottom;
@@ -507,6 +521,7 @@ class PillView extends View {
         if (loud()) return theme.pale() ? heat().lightPill : heat().pill;
         if (theme == Theme.FILL && tint == Tint.GRAY) return Theme.TILE;
         if (theme == Theme.POCKET && tint == Tint.GRAY) return 0xFFBDC2C6;
+        if (theme == Theme.CONTRAST_LIGHT && tint == Tint.WHITE) return 0xFFFFFFFF;
         return reversed() ? LIGHT_FILL : theme.pill;
     }
 
@@ -536,6 +551,7 @@ class PillView extends View {
                     : Color.rgb(Color.red(c) * 3 / 4, Color.green(c) * 3 / 4, Color.blue(c) * 3 / 4);
         }
         if (loud()) return theme.pale() ? heat().lightButton : heat().button;
+        if (theme == Theme.CONTRAST_LIGHT) return background();
         return theme == Theme.POCKET && tint == Tint.GRAY ? 0xFFA6ABB0 : theme.button;
     }
 
@@ -711,11 +727,11 @@ class PillView extends View {
         // A meter takes up whatever the gaps don't need.
         float gap = metered ? METER_GAP : room / (count + 1);
         float meter = metered ? room - gap * (count + 1) : 0;
-        boolean onTop = pour == Pour.RACE; // all of it, so it never covers the car
+        boolean onTop = over();
         if (onTop) gap = 5;
-        if (onTop && !silenced() && numbered()) number = pixelsTall();
+        if (pour == Pour.RACE && !silenced() && numbered()) number = pixelsTall();
         if (signed()) number = SIGN;
-        float y = !onTop ? top + gap : signed() ? 8 : numbered() ? NUMBER_ON_TOP_Y - number / 2 : 18;
+        float y = !onTop ? top + gap : signed() ? 8 : numbered() ? Math.max(9, (pour == Pour.RACE ? NUMBER_ON_TOP_Y : NUMBER_OVER_Y) - number / 2) : 16;
         numberSpot = formatSpot = modesSpot = Float.NaN;
         if (numbered()) {
             numberSpot = y + number / 2;
@@ -803,7 +819,7 @@ class PillView extends View {
         }
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(EDGE * dp);
-        paint.setColor(theme == Theme.CONTRAST ? 0xFF8A8D93 : TRACK);
+        paint.setColor(theme.contrast() ? 0xFF8A8D93 : TRACK);
         canvas.drawRoundRect(in, first, w - in, last, round, round, paint);
         if (style.fill) {
             canvas.save();
@@ -883,7 +899,7 @@ class PillView extends View {
             drawSilenced(canvas, x);
             return;
         }
-        if (pixelated() && Pixels.knows(text)) {
+        if (blocky() && Pixels.knows(text)) {
             paint.setColor(pour == Pour.RACE ? 0xFFFFFFFF : ink()); // the road is as dark in every theme
             float tall = slice >= 0 ? 12 : pixelsTall();
             float wide = Pixels.write(canvas, text, x, numberY * dp, tall * dp, (slice >= 0 ? 24 : pour == Pour.RACE ? 28 : 34) * dp, paint);

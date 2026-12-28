@@ -305,12 +305,13 @@ public class VolumeNumberService extends AccessibilityService {
         host.setEffects(GlowView.enabled(this) && !quiet, Tint.loadGlow(this), quiet ? Move.NONE : Move.load(this),
                 quiet ? Resize.NONE : Resize.load(this), PillView.numberGrows(this),
                 quiet ? Pour.NONE : daily != null ? daily.pour : own);
-        Theme theme = daily != null ? daily.theme : Theme.now(Theme.load(look), Theme.lightByDay(look));
+        Theme theme = daily != null ? daily.theme : Theme.now(this, Theme.load(look), Theme.lightByDay(look));
         boolean pale = quiet && theme.pale();
         if (pale) theme = Theme.FILL;
         number.setWarnAt(LoudWarning.enabled(this) ? LoudWarning.load(this).volume : 0);
         number.setMuteStyle(MuteStyle.load(this), MuteStyle.Crossed.load(this), Tint.loadMute(this));
         number.setTheme(theme, pale ? Tint.GRAY : daily != null ? daily.tint : Tint.load(look, theme));
+        number.setPlainNumber(Theme.plainNumber(look, theme));
         Icon icon = Icon.load(this);
         if (!arc) icon = icon.withoutSoundSystem();
         number.setCircle(icon.circled(this, own != Pour.NONE && !quiet));
