@@ -3,14 +3,18 @@ package local.arcvolume;
 import android.app.Activity;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.io.UnsupportedEncodingException;
@@ -45,9 +49,8 @@ public class ReportActivity extends Activity {
         super.onCreate(state);
         sounds = new SoundSystem.Finder(this);
         LinearLayout root = new LinearLayout(this);
-        root.setBackgroundColor(DARK);
         root.setGravity(Gravity.CENTER_VERTICAL);
-        root.setPadding(dp(48), 0, dp(128), 0); // the volume pill opens on the right
+        root.setPadding(dp(48), 0, dp(128), dp(56)); // the volume pill opens on the right, and the way back is at the bottom
 
         LinearLayout left = new LinearLayout(this);
         left.setOrientation(LinearLayout.VERTICAL);
@@ -73,8 +76,47 @@ public class ReportActivity extends Activity {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(CODE_DP), dp(CODE_DP));
         p.leftMargin = dp(36);
         root.addView(code, p);
-        setContentView(root);
+        FrameLayout screen = new FrameLayout(this);
+        screen.setBackgroundColor(DARK);
+        screen.addView(root, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout foot = new LinearLayout(this); // where the settings have their buttons
+        foot.setGravity(Gravity.CENTER_VERTICAL);
+        View back = back();
+        foot.addView(back, new LinearLayout.LayoutParams(-2, -1));
+        TextView note = label("Press OK, or Back on your remote, to return to the settings", 14, DIM);
+        note.setPadding(dp(16), 0, 0, 0);
+        foot.addView(note);
+        FrameLayout.LayoutParams bottom = new FrameLayout.LayoutParams(-2, dp(38), Gravity.BOTTOM | Gravity.LEFT);
+        bottom.setMargins(dp(35), 0, 0, dp(28));
+        screen.addView(foot, bottom);
+        setContentView(screen);
         show();
+        back.requestFocus();
+    }
+
+    /** The way out, for anyone who doesn't think of the remote's own Back button. */
+    private View back() {
+        TextView v = label("\u2039  Back", 15, TEXT);
+        v.setGravity(Gravity.CENTER);
+        v.setPadding(dp(18), 0, dp(20), 0);
+        StateListDrawable look = new StateListDrawable();
+        look.addState(new int[] {android.R.attr.state_focused}, box(TEXT));
+        look.addState(new int[] {}, box(0xFF3C4043));
+        v.setBackground(look);
+        v.setTextColor(new ColorStateList(new int[][] {{android.R.attr.state_focused}, {}}, new int[] {DARK, TEXT}));
+        v.setFocusable(true);
+        v.setDefaultFocusHighlightEnabled(false);
+        v.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View b) { finish(); }
+        });
+        return v;
+    }
+
+    private GradientDrawable box(int color) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(9));
+        return d;
     }
 
     @Override protected void onResume() {

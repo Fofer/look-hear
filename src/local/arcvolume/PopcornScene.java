@@ -12,7 +12,8 @@ import java.util.List;
 /** A popcorn machine, filled up to the volume. */
 final class PopcornScene extends Sketch {
     private static final int KINDS = 22, EACH = 64, SHADOW = 40; // pixels
-    private static Bitmap corn, shadows, machine, kettle;
+    private static Bitmap shadows, machine, kettle;
+    private static volatile Bitmap corn; // the last one loaded, as other threads may draw this too
     private final List<Piece> pieces = new ArrayList<>(); // from the bottom up
     private final List<float[]> popping = new ArrayList<>(); // x, y, across, down, age, spin, kind, size
     private final Bitmap pile = Bitmap.createBitmap(across, tall, Bitmap.Config.ARGB_8888); // the ones that lie still
@@ -30,10 +31,10 @@ final class PopcornScene extends Sketch {
     PopcornScene(Context context, float dp, int high) {
         super(dp, high, 110);
         if (corn == null) {
-            corn = load(context, R.drawable.corn);
             shadows = load(context, R.drawable.corn_shadow);
             machine = load(context, R.drawable.machine);
             kettle = load(context, R.drawable.kettle);
+            corn = load(context, R.drawable.corn);
         }
         for (int r = 0; r < (int) (H / 12.4f) + 2; r++) {
             for (int i = 0; i < 6; i++) {

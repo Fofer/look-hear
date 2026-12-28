@@ -17,7 +17,7 @@ import android.graphics.Shader;
 abstract class Sketch extends Scene {
     private static final float FRAME = 0.024f; // at most every other frame of the TV's
     private static final PorterDuffXfermode ADD = new PorterDuffXfermode(PorterDuff.Mode.ADD);
-    private static Bitmap glow;
+    private static volatile Bitmap glow;
 
     final float W, H; // its size, in its own units
     final int across, tall; // in pixels

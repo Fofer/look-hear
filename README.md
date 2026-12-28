@@ -37,15 +37,17 @@ It's free. If you like it, you can [buy me a coffee](#support-the-project).
 - Can warn you when it's loud, from a volume you choose, going from gold to red as it gets louder.
 - Can glow, in ten colors, and grow or shrink when the volume changes. The number can grow on its own too.
 - Can pour in more color, sand, water, soda, coffee, beer, champagne, red wine or mercury when it gets louder, which drains to the bottom of the screen when it gets quieter. Or it can be a snow globe, a lava lamp, a melting candle, a fireplace, smoke, a storm, an aquarium, a plasma globe, a popcorn machine, fireworks, a rocket, a vine, a balloon, holiday lights, a tower of blocks, falling blocks, an inflatable tube man, a thermometer or an 8-bit race car, which crashes when you mute it.
-- Can have the animations take turns, in order or at random, changing at most every 15 minutes. Use only scenes, only pours or both, and hold OK on one to leave it out.
-- Acts out the volume in the settings while you're on an animation, so you can see it move with nothing playing. The first row under Animations turns them on and off: with **Off**, you're back to your theme and the rows below it are grayed out.
+- Can have the animations take turns, in order or at random, changing at most every 15 minutes. Use only scenes, only pours or both, and press OK on one to leave it out.
+- Can surprise you daily, with a new theme, color or animation every morning. **Try another for today** swaps it, **Keep this look** makes it yours, and turning it off brings back your own look.
 - Can rise off the screen and cast a faint light below it when the volume changes, or sink in like a pressed button.
-- Goes back to a plain look with **Reset to defaults**.
+- Goes back to a plain look with **Reset**.
 - Shows mute as a word in any of ten colors, a zero, or a crossed-out number, speaker or logo.
 
 ## The settings
 
-![The settings screen, with a live preview of the pill on the right](https://files.catbox.moe/j091xm.png)
+Everything is on one page. Move down the list on the left, and the choices for each setting appear beside it. Press right or OK to go in, OK to choose, and left or Back to return. The preview on the right follows along, and acts out the volume while you look through the animations.
+
+![The settings screen: a list of settings, small pictures of all 28 animations, and a live preview of the pill on the right](https://files.catbox.moe/9jmuwd.png)
 
 ## What it works with
 
@@ -57,7 +59,7 @@ Built for and tested on two setups:
 - It's been tested on Android 9 and newer. Older versions haven't been tested, and the app won't install on them as it is.
 - The size and position of the pill match those two. Other TVs draw theirs differently, so it probably won't line up.
 - On the Sony, the TV's own bar at the bottom left isn't covered.
-- It shows only while a sound system is in use, unless you turn on **Show on any speakers**. The pill is taller on the TV's own speakers, to cover the taller bar the Hisense shows then. **Larger pill** makes it wider too. On a TV that puts its own volume display somewhere else, you'd then see both.
+- It shows only while a sound system is in use, unless you turn on **Show on any speakers**. The pill is taller on the TV's own speakers, to cover the taller bar the Hisense shows then. **Larger pill** makes it wider too. Both are under **More**. On a TV that puts its own volume display somewhere else, you'd then see both.
 - The volume number works with any brand, but the TV has to know the soundbar's volume.
 - The sound format needs one of the [sound systems below](#sound-systems) on the same network. The Night Sound and Speech Enhancement icons work with Sonos, and should work with Sony's night and voice modes.
 - With more than one TV on Sonos, each TV finds its own by matching the volume. There's nothing to choose. If two have the same volume, it waits until one changes.
@@ -205,7 +207,7 @@ To update, install the new APK the same way. Your settings are kept. To remove t
 
 ### Report your TV
 
-Works on your TV, or doesn't? Either helps. Open **Look Hear**, choose **Report your TV** at the top right, change the volume a few times, and scan the code with your phone. It opens a GitHub form with your TV's details and the last few volume changes filled in. Nothing is sent until you submit it, and it leaves out your room names.
+Works on your TV, or doesn't? Either helps. Open **Look Hear**, choose **Report your TV** at the bottom left, change the volume a few times, and scan the code with your phone. It opens a GitHub form with your TV's details and the last few volume changes filled in. Nothing is sent until you submit it, and it leaves out your room names.
 
 ## Privacy
 

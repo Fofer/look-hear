@@ -77,6 +77,7 @@ public class VolumeNumberService extends AccessibilityService {
         @Override public void run() {
             if (number != null || !registered) return; // it runs again after closing
             Context c = VolumeNumberService.this;
+            if (Daily.on(c)) handler.postDelayed(this, Daily.untilNext(System.currentTimeMillis())); // so tomorrow's is ready too
             boolean arc = isArcActive();
             if (!arc && !always(c)) return;
             Backstage.prepare(c, PillHost.high(PillHost.larger(c), !arc), Math.max(0, lastLevel), Rotation.comingUp(c));
@@ -135,6 +136,10 @@ public class VolumeNumberService extends AccessibilityService {
 
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
+            if (Intent.ACTION_SCREEN_ON.equals(intent.getAction())) {
+                if (Daily.on(context)) prepareSoon(); // the day may have changed while the TV slept
+                return;
+            }
             if (intent.getIntExtra(EXTRA_STREAM, -1) != AudioManager.STREAM_MUSIC) return;
             if (VOLUME_CHANGED.equals(intent.getAction())) {
                 VolumeLog.announced(intent.getIntExtra(EXTRA_BEFORE, -1), intent.getIntExtra(EXTRA_VALUE, -1), intent.getIntExtra(EXTRA_FLAGS, -1));
@@ -155,6 +160,7 @@ public class VolumeNumberService extends AccessibilityService {
         lastLevel = muted ? 0 : volume / (float) Math.max(1, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
         IntentFilter filter = new IntentFilter(VOLUME_CHANGED);
         filter.addAction(MUTE_CHANGED);
+        filter.addAction(Intent.ACTION_SCREEN_ON);
         registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
         registered = true;
         Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY); // there's a race to win, on a busy TV
@@ -255,17 +261,19 @@ public class VolumeNumberService extends AccessibilityService {
 
     private void dress(PillHost host) {
         PillView number = host.pill;
+        Daily daily = Daily.now(this);
+        Pour own = Rotation.load(this).current(this);
         host.setSize(PillHost.larger(this), !arc);
         host.setEffects(GlowView.enabled(this), Tint.loadGlow(this), Move.load(this),
                 Resize.load(this), PillView.numberGrows(this),
-                Rotation.load(this).current(this));
-        Theme theme = Theme.now(Theme.load(this), Theme.lightByDay(this));
+                daily != null ? daily.pour : own);
+        Theme theme = daily != null ? daily.theme : Theme.now(Theme.load(this), Theme.lightByDay(this));
         number.setWarnAt(LoudWarning.enabled(this) ? LoudWarning.load(this).volume : 0);
         number.setMuteStyle(MuteStyle.load(this), MuteStyle.Crossed.load(this), Tint.loadMute(this));
-        number.setTheme(theme, Tint.load(this, theme));
+        number.setTheme(theme, daily != null ? daily.tint : Tint.load(this, theme));
         Icon icon = Icon.load(this);
         if (!arc) icon = icon.withoutSoundSystem();
-        number.setCircle(icon.circled(this, Rotation.load(this).current(this) != Pour.NONE));
+        number.setCircle(icon.circled(this, own != Pour.NONE));
         number.setLook(icon, FormatStyle.load(this).apply(format, FormatStyle.labelsStereo(this)),
                 modes.and(Modes.allowed(this)));
     }

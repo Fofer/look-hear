@@ -16,7 +16,7 @@ final class AquariumScene extends Sketch {
     private static final float[] SAND = {380.79f, 381.52f, 381.78f, 381.53f, 380.97f, 380.43f, 379.79f, 378.58f, 377.34f, 376.58f, 375.71f,
             374.82f, 374.13f, 373.53f, 373.31f, 373.17f, 373.03f, 373.12f, 373.83f, 374.99f, 376.17f, 377.38f, 378.67f};
     private static final float[][] WEEDS = {{8, 120}, {13, 165}, {19, 95}, {24, 70}, {86, 80}, {91, 140}, {97, 175}, {102, 105}, {58, 34}}; // where, how tall
-    private static Bitmap[] kinds;
+    private static volatile Bitmap[] kinds; // the last ones loaded
     private static Bitmap sand;
     private final int PH = Math.round(H / 2);
     private final int[] pixels = new int[PW * PH];

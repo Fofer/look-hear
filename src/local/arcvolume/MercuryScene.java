@@ -8,7 +8,7 @@ import java.util.List;
 /** Liquid metal. It has no color of its own, so what shows is a room with a window, bent by its surface. */
 final class MercuryScene extends Scene {
     private static final int W = 2 * PillView.WIDTH_DP, ROOM = 256;
-    private static float[] room;
+    private static volatile float[] room;
     private final int H = 2 * high;
     private final int[] pixels = new int[W * H];
     private final Bitmap picture = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);

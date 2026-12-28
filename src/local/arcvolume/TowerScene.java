@@ -10,7 +10,8 @@ import java.util.List;
 /** A tower of wooden blocks as high as the volume. Muting pulls one out badly, and it all comes down. */
 final class TowerScene extends Sketch {
     private static final float THICK = 16, PI = (float) Math.PI;
-    private static Bitmap sides, ends;
+    private static Bitmap ends;
+    private static volatile Bitmap sides; // the last one loaded, as other threads may draw this too
     private final float FLOOR = H - 12;
     private final int LAYERS = (int) (FLOOR / THICK);
     private final Bitmap wall;
@@ -32,8 +33,8 @@ final class TowerScene extends Sketch {
     TowerScene(Context context, float dp, int high) {
         super(dp, high, 110);
         if (sides == null) {
-            sides = load(context, R.drawable.wood);
             ends = load(context, R.drawable.wood_ends);
+            sides = load(context, R.drawable.wood);
         }
         int[] p = new int[55 * 100];
         for (int y = 0; y < 100; y++) {

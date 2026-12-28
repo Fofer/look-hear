@@ -2,15 +2,12 @@ package local.arcvolume;
 
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
-import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
-import android.view.View;
 import java.util.Random;
 
 /** A moving picture that fills the pill up to the volume, in place of the theme's level. */
@@ -20,7 +17,7 @@ abstract class Scene {
     final Random random = new Random();
     final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     final RectF box = new RectF();
-    private static Bitmap puff;
+    private static volatile Bitmap puff;
     boolean muted; // these four are set before it's drawn
     float clear = 6; // how much of the top the number needs, in dp
     float foot = 5; // and how much of the bottom the icon does
@@ -124,7 +121,7 @@ abstract class Scene {
     }
 
     private static final int GRID = 256;
-    private static float[] clouds;
+    private static volatile float[] clouds;
 
     /** Cloudy noise from 0 to 1, repeating every 1. */
     static float noise(float x, float y) {
@@ -170,102 +167,4 @@ abstract class Scene {
     static float clamp(float x) { return Math.max(0, Math.min(1, x)); }
 
     static int alpha(float a, int color) { return Math.round(255 * clamp(a)) << 24 | color & 0xFFFFFF; }
-
-    /** A picture of something moving, for the settings list while none of the animations is on. */
-    static View motionThumbnail(Context context) {
-        final float dp = context.getResources().getDisplayMetrics().density;
-        return new View(context) {
-            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-
-            @Override protected void onDraw(Canvas canvas) {
-                float x = getWidth() / 2f, y = getHeight() / 2f;
-                for (int i = 0; i < 4; i++) { // a ball, with where it just was behind it
-                    float at = x + (-10.5f + 6.5f * i) * dp, r = (4.2f + 1.1f * i) * dp;
-                    paint.setColor(Theme.TILE);
-                    canvas.drawCircle(at, y, r + 1.2f * dp, paint);
-                    paint.setColor(alpha(new float[] {0.16f, 0.32f, 0.55f, 1}[i], Theme.FILL.ink));
-                    canvas.drawCircle(at, y, r, paint);
-                }
-            }
-        };
-    }
-
-    /** A still of one, for the settings list. */
-    static final class Thumbnail extends View {
-        private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
-        private Pour pour;
-        private int color;
-        private Bitmap still;
-        private BitmapShader shader;
-
-        Thumbnail(Context context) { super(context); }
-
-        void set(Pour pour, int color) {
-            if (pour == this.pour && color == this.color) return;
-            this.pour = pour;
-            this.color = color;
-            shader = null;
-            if (pour == Pour.RACE) { // it's drawn sideways here
-                invalidate();
-                return;
-            }
-            Scene scene = of(pour, getContext(), PillView.HEIGHT_DP);
-            scene.goal = 0.5f;
-            still = Bitmap.createBitmap(Math.round(scene.w), Math.round(scene.h), Bitmap.Config.ARGB_8888);
-            Canvas canvas = new Canvas(still);
-            for (int i = 0; i < 24; i++) {
-                still.eraseColor(Theme.TILE);
-                scene.draw(canvas, 0.5f, 0.05f, color, false);
-            }
-            invalidate();
-        }
-
-        /** What to show of it: the middle, from 0 at the top to 1, and how much of the pill's height, in dp. */
-        private float[] framing() {
-            switch (pour) {
-                case LAVA: return new float[] {0.65f, 48};
-                case CANDLE: return new float[] {0.56f, 48};
-                case FIRE: return new float[] {0.7f, 60};
-                case SMOKE: return new float[] {0.68f, 60};
-                case STORM: return new float[] {0.47f, 48};
-                case AQUARIUM: return new float[] {0.71f, 58};
-                case PLASMA: return new float[] {0.73f, 78};
-                case POPCORN: return new float[] {0.49f, 34};
-                case FIREWORKS: return new float[] {0.52f, 40};
-                case ROCKET: return new float[] {0.54f, 56};
-                case VINE: return new float[] {0.64f, 44};
-                case BALLOON: return new float[] {0.49f, 46};
-                case LIGHTS: return new float[] {0.72f, 62};
-                case TOWER: return new float[] {0.6f, 50};
-                case BLOCKS: return new float[] {0.6f, 48};
-                case TUBE_MAN: return new float[] {0.56f, 36};
-                case THERMOMETER: return new float[] {0.8f, 58};
-                default: return new float[] {0.523f, 29}; // around the surface
-            }
-        }
-
-        /** Whether the sides are filled in with its reflection, and not with the color at its edges. */
-        private boolean mirrored() {
-            return pour != Pour.LAVA && pour != Pour.TUBE_MAN && pour != Pour.PLASMA && pour != Pour.ROCKET && pour != Pour.BALLOON && pour != Pour.THERMOMETER && pour != Pour.TOWER;
-        }
-
-        @Override protected void onDraw(Canvas canvas) {
-            if (pour == Pour.RACE) {
-                RaceScene.picture(canvas, getWidth(), getHeight());
-                return;
-            }
-            if (still == null) return;
-            if (shader == null) {
-                shader = new BitmapShader(still, mirrored() ? Shader.TileMode.MIRROR : Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-                float[] show = framing();
-                float size = getHeight() / (show[1] / PillView.HEIGHT_DP * still.getHeight());
-                Matrix m = new Matrix();
-                m.setScale(size, size);
-                m.postTranslate((getWidth() - still.getWidth() * size) / 2, getHeight() / 2f - show[0] * still.getHeight() * size);
-                shader.setLocalMatrix(m);
-            }
-            paint.setShader(shader);
-            canvas.drawRect(0, 0, getWidth(), getHeight(), paint);
-        }
-    }
 }

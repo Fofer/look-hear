@@ -2,10 +2,6 @@ package local.arcvolume;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.graphics.Canvas;
-import android.graphics.Paint;
-import android.graphics.Path;
-import android.view.View;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -67,6 +63,8 @@ enum Rotation {
 
     /** The look to draw now, and the one after it if they take turns. */
     static Pour[] comingUp(Context c) {
+        Daily daily = Daily.now(c);
+        if (daily != null) return new Pour[] {daily.pour};
         Rotation r = load(c);
         Pour now = r.current(c);
         if (!r.turns()) return new Pour[] {now};
@@ -78,6 +76,7 @@ enum Rotation {
 
     /** The pill is opening, which is the only time the look may change. */
     static void opening(Context c, long alone) {
+        if (Daily.on(c)) return; // it keeps one for the whole day
         Rotation r = load(c);
         if (!r.turns()) return;
         SharedPreferences p = Style.prefs(c);
@@ -195,99 +194,4 @@ enum Rotation {
     }
 
     void save(Context c) { Style.prefs(c).edit().putString("rotation", name()).apply(); }
-
-    /** A star for the scenes and a drop for the pours, dim when they're left out. */
-    static class RowsThumbnail extends View {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path path = new Path();
-        private Rows rows = Rows.BOTH;
-
-        RowsThumbnail(Context context) { super(context); }
-
-        void set(Rows rows) {
-            this.rows = rows;
-            invalidate();
-        }
-
-        @Override protected void onDraw(Canvas canvas) {
-            float dp = getResources().getDisplayMetrics().density;
-            canvas.save();
-            canvas.translate(getWidth() / 2f, getHeight() / 2f);
-            canvas.scale(dp, dp);
-            path.reset();
-            for (int i = 0; i < 10; i++) {
-                double turn = Math.PI * i / 5;
-                float r = i % 2 == 0 ? 8 : 3.6f, x = -10 + r * (float) Math.sin(turn), y = 0.5f - r * (float) Math.cos(turn);
-                if (i == 0) path.moveTo(x, y);
-                else path.lineTo(x, y);
-            }
-            path.close();
-            paint.setColor(Theme.FILL.ink);
-            paint.setAlpha(rows == Rows.POURS ? 70 : 255);
-            canvas.drawPath(path, paint);
-            path.reset();
-            path.moveTo(10, -8);
-            path.cubicTo(12, -4, 15.5f, -1, 15.5f, 2.5f);
-            path.cubicTo(15.5f, 9.5f, 4.5f, 9.5f, 4.5f, 2.5f);
-            path.cubicTo(4.5f, -1, 8, -4, 10, -8);
-            path.close();
-            paint.setAlpha(rows == Rows.SCENES ? 70 : 255);
-            canvas.drawPath(path, paint);
-            canvas.restore(); // the rim is drawn after this
-        }
-    }
-
-    /** A crossed-out pill, one pill, an arrow, or crossing arrows. */
-    static class Thumbnail extends View {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path path = new Path();
-        private Rotation rotation = OFF;
-
-        Thumbnail(Context context) { super(context); }
-
-        void set(Rotation rotation) {
-            this.rotation = rotation;
-            invalidate();
-        }
-
-        @Override protected void onDraw(Canvas canvas) {
-            float dp = getResources().getDisplayMetrics().density;
-            paint.setColor(Theme.FILL.ink);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeCap(Paint.Cap.ROUND);
-            paint.setStrokeJoin(Paint.Join.ROUND);
-            canvas.save();
-            canvas.translate(getWidth() / 2f, getHeight() / 2f);
-            canvas.scale(dp, dp);
-            paint.setStrokeWidth(1.6f);
-            path.reset();
-            if (!rotation.turns()) {
-                path.addRoundRect(-4, -8, 4, 8, 4, 4, Path.Direction.CW);
-                if (rotation == OFF) {
-                    path.moveTo(-9, 8);
-                    path.lineTo(9, -8);
-                }
-            } else if (rotation == ORDER) {
-                path.moveTo(-12, 0);
-                path.lineTo(12, 0);
-                head(12, 0);
-            } else {
-                for (int side = -1; side <= 1; side += 2) {
-                    path.moveTo(-12, 5 * side);
-                    path.lineTo(-7, 5 * side);
-                    path.lineTo(5, -5 * side);
-                    path.lineTo(12, -5 * side);
-                    head(12, -5 * side);
-                }
-            }
-            canvas.drawPath(path, paint);
-            canvas.restore(); // the rim is drawn after this
-        }
-
-        private void head(float x, float y) {
-            path.moveTo(x - 3.5f, y - 3.5f);
-            path.lineTo(x, y);
-            path.lineTo(x - 3.5f, y + 3.5f);
-        }
-    }
 }

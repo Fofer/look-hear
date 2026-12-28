@@ -11,7 +11,7 @@ import java.util.List;
 /** Rain that fills the pill. It gets darker and stormier with the volume, and clears up when it's muted. */
 final class StormScene extends Sketch {
     private static final int PW = 55, DROPS = 230;
-    private static Bitmap bead;
+    private static volatile Bitmap bead;
     private final int PH = Math.round(H / 2);
     private final int[] pixels = new int[PW * PH];
     private final Bitmap sky = Bitmap.createBitmap(PW, PH, Bitmap.Config.ARGB_8888);

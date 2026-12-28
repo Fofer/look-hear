@@ -1,115 +1,106 @@
 package local.arcvolume;
 
 import android.app.Activity;
-import android.graphics.Paint;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.media.AudioManager;
 import android.os.Bundle;
+import android.view.FocusFinder;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
-/** Remote-friendly settings; the preview follows the highlighted row. */
+/**
+ * One page, made for a remote: the settings on the left, the choices of the highlighted one beside them, and a preview
+ * that follows the highlighted choice. Right or OK goes to the choices, and left or Back returns.
+ */
 public class SettingsActivity extends Activity {
-    private static final int RESET_DP = 64;
-    private static final int TEXT = 0xFFE8EAED, DIM = 0xFF9AA0A6, DARK = 0xFF202124;
+    private static final int TEXT = 0xFFE8EAED, DIM = 0xFF9AA0A6, DARK = 0xFF202124, SOFT = 0xFF303134, CHOSEN = 0xFF5F6368;
+    private static final int LIST_X = 35, LIST_WIDTH = 305, CHOICES_X = 365, CHOICES_WIDTH = 425, TOP = 88, FOOT = 474;
+    private static final int ROW_DP = 40;
 
-    private Theme theme;
-    // One for each theme.
-    private final Tint[] tints = new Tint[Theme.values().length];
-    private final PillView[] themePictures = new PillView[tints.length];
-    private final Tint.Dots[] dots = new Tint.Dots[tints.length];
-    private Style style;
-    private Icon icon;
-    private final PillView[] iconPictures = new PillView[Icon.values().length];
-    private final Tint.Dots[] circleDots = new Tint.Dots[Icon.values().length];
-    private FormatStyle format;
-    private boolean stereo;
-    private Modes allowed; // mode icons the user wants
-    private Modes live = Modes.NONE; // modes on at the soundbar now
-    private Modes previewModes = Modes.NONE; // while a mode row is highlighted
-    private boolean previewStereo; // while a stereo row is highlighted
-    private Format sample = Format.decode(59); // Atmos, unless the soundbar says otherwise
-    private final List<Row> rows = new ArrayList<>();
-    private boolean glow;
-    private Tint glowTint;
-    private GlowView glowPicture;
-    private Tint.Dots glowDots;
     private static SettingsActivity screen; // while it's in front
     private PillHost host; // the preview
-    private Style shownStyle; // on the preview, which may not be chosen yet
-    private final Runnable hidePreview = new Runnable() {
-        @Override public void run() { host.setVisibility(View.INVISIBLE); }
-    };
-    private Move move;
-    private View raisePicture, pressPicture;
-    private Tint.Dots moveDots;
-    private Resize resize;
-    private PillHost.SizeThumbnail sizePicture;
-    private Tint.Dots sizeDots;
-    private boolean growNumber;
+    private final List<Row> rows = new ArrayList<>();
+    private final List<Section> sections = new ArrayList<>();
+    private Section at; // whose choices are showing
+    private Section surprise, themes, animations, volumes, changes, icons, mutes, labels, more;
+    private Row highlighted; // null in the list
+    private FrameLayout page;
+    private PopUp popUp; // null unless it's open
+    private TextView hint, status, system;
+
+    // The user's own choices, or while a row is highlighted, what it would change.
+    private Theme theme;
+    private final Tint[] tints = new Tint[Theme.values().length]; // one for each theme
+    private boolean lightByDay;
     private Pour pour;
     private Rotation rotation;
-    private Set<Pour> hidden;
-    private Pour sceneAt = Pour.LAVA, pourAt = Pour.COLOR; // what the two rows show while they all take turns
-    private Rotation.Thumbnail rotationPicture;
-    private TextView rotationTitle, animationsHeader, themeHeader;
-    private Tint.Dots rotationDots;
-    private LinearLayout anyRow, largerRow; // the switches at the top
-    private Switch anySwitch, largerSwitch;
-    // The rows that don't matter while the last choice of their section, Hide, is chosen.
-    private final LinearLayout[] iconRows = new LinearLayout[Icon.values().length - 1], formatRows = new LinearLayout[FormatStyle.values().length - 1];
-    private LinearLayout stereoRow;
-    private Rotation.RowsThumbnail rowsPicture; // which rows take turns
-    private LinearLayout rowsRow;
-    private LinearLayout[] lookRows; // scenes and pours
-    private View rotationRow, firstVolume; // above and below them
-    private TextView rowsTitle;
-    private Tint.Dots rowsDots;
-    private final LinearLayout[] themeRows = new LinearLayout[Theme.values().length];
-    private PourView.Thumbnail pourPicture;
-    private Scene.Thumbnail pourScene, scenePicture;
-    private View motionPicture;
-    private TextView pourTitle, sceneTitle;
-    private Tint.Dots pourDots, sceneDots;
+    private Style style;
+    private boolean warns;
+    private LoudWarning warning;
+    private boolean glow, growNumber;
+    private Tint glowTint;
+    private Move move;
+    private Resize resize;
+    private Icon icon;
     private MuteStyle muteStyle;
     private MuteStyle.Crossed crossed;
     private Tint muteTint;
-    private PillView mutePicture;
-    private Tint.Dots muteDots;
-    private PillView crossedPicture;
-    private Tint.Dots crossedDots;
-    private boolean lightByDay;
-    private boolean larger;
-    private boolean always;
-    private View growRow, aboveGrow;
-    private boolean warns;
-    private LoudWarning warning;
-    private PillView warningPicture;
-    private LoudWarning.Wedge warningWedge;
+    private FormatStyle format;
+    private boolean stereo;
+    private Modes allowed; // mode icons the user wants
+    private boolean larger, always;
+    private Daily daily; // today's look, which hides the theme and animation above, or null
+
+    private Modes live = Modes.NONE; // modes on at the soundbar now
+    private Format sample = Format.decode(59); // Atmos, unless the soundbar says otherwise
+    private Modes previewModes = Modes.NONE; // while a mode row is highlighted
+    private boolean previewStereo; // while the stereo row is highlighted
     private boolean previewTheme; // while a theme's row is highlighted, whatever the time
     private boolean previewLoud; // while the warning's row is highlighted
     private boolean previewMuted; // while a mute row is highlighted
-    private TextView status;
-    private TextView system;
+    private Style shownStyle; // on the preview, which may not be chosen yet
+
+    private final PillView[] themePictures = new PillView[Theme.values().length];
+    private final Tint.Dots[] themeDots = new Tint.Dots[Theme.values().length];
+    private final PillView[] iconPictures = new PillView[Icon.values().length];
+    private final Tint.Dots[] circleDots = new Tint.Dots[Icon.values().length];
+    private final List<LookPicture> looks = new ArrayList<>();
+    private TextView lookName;
+    private TextView whichRows;
+    private PillView warningPicture, mutePicture, crossedPicture;
+    private LoudWarning.Wedge warningWedge;
+    private GlowView glowPicture;
+    private View raisePicture, pressPicture, growRow;
+    private PillHost.SizeThumbnail sizePicture;
+    private Tint.Dots glowDots, moveDots, sizeDots, muteDots, crossedDots;
+    private TextView today, todayNote;
+    private View anotherRow, keepRow, dailyRow;
+    private boolean kept; // just now
+    private boolean sure; // OK was pressed once on Reset
+    private TextView reset;
+    private final List<Switch> switches = new ArrayList<>();
+
+    private final Runnable hidePreview = new Runnable() {
+        @Override public void run() { host.setVisibility(View.INVISIBLE); }
+    };
     private SoundSystem.Finder sounds;
     private int tries;
     private final Runnable ask = new Runnable() {
         @Override public void run() { ask(); }
     };
 
-    /** One row. choose() previews it in memory; click() makes the change that gets saved. */
     /** What the preview acts out on an animation's row, as the volume may not change with nothing playing. Below 0 is muted. */
     private static final int[] ACT = {45, 75, 50, 20, 60, -1};
     private static final long ACT_MS = 1900;
@@ -140,44 +131,176 @@ public class SettingsActivity extends Activity {
         if (host != null) host.removeCallbacks(nextAct);
     }
 
+    /** One choice. choose() previews it in memory; click() makes the change that gets saved. */
     private abstract class Row {
-        TextView mark;
+        TextView mark; // null if something else shows it
         abstract boolean chosen();
         abstract void choose();
         void click() { choose(); }
         void left() { }
-        /** OK was held down. False if that's the same as pressing it. */
-        boolean hold() { return false; }
+        /** What OK does here. */
+        String hint() { return chosen() ? "" : "OK to choose"; }
+        /** Whether going to the choices starts here. */
+        boolean starts() { return chosen(); }
     }
 
-    /** A row of looks: OK chooses the next one, or only looks through them while they all take turns. */
-    private abstract class Looks extends Row {
-        final Pour[] looks;
-        Looks(Pour[] looks) { this.looks = looks; }
-        abstract Pour at();
-        abstract void move(Pour to);
-        @Override boolean chosen() { return rotation.turns() ? Rotation.Rows.load(SettingsActivity.this).has(looks[0]) : pour.in(looks); }
+    /** One that's on or off. */
+    private abstract class Toggle extends Row {
+        @Override String hint() { return chosen() ? "OK to turn it off" : "OK to turn it on"; }
+        @Override boolean starts() { return false; }
+    }
+
+    /** One where OK turns it on, goes through its kinds, and turns it off. */
+    private abstract class Cycle extends Toggle {
+        @Override String hint() { return chosen() ? "OK for the next one, then off" : "OK to turn it on"; }
+    }
+
+    /** The settings, or the choices of one. The remote only leaves these by going to the side. */
+    private abstract class Lane extends FrameLayout {
+        Lane() { super(SettingsActivity.this); }
+
+        abstract View leave(int direction);
+
+        @Override public View focusSearch(View from, int direction) {
+            if (direction == FOCUS_FORWARD || direction == FOCUS_BACKWARD) direction = direction == FOCUS_FORWARD ? FOCUS_DOWN : FOCUS_UP;
+            View next = FocusFinder.getInstance().findNextFocus(this, from, direction);
+            // To the side means on the same line, not to something above or below it.
+            if (next != null && (direction == FOCUS_LEFT || direction == FOCUS_RIGHT) && !level(from, next)) next = null;
+            if (next == null) next = leave(direction);
+            return next == null ? from : next;
+        }
+
+        private boolean level(View a, View b) {
+            Rect one = new Rect(0, 0, a.getWidth(), a.getHeight()), other = new Rect(0, 0, b.getWidth(), b.getHeight());
+            offsetDescendantRectToMyCoords(a, one);
+            offsetDescendantRectToMyCoords(b, other);
+            return one.top < other.bottom && other.top < one.bottom;
+        }
+    }
+
+    /** A line in the list, with what's chosen now, and its choices. */
+    private class Section {
+        final LinearLayout line;
+        final TextView title, value;
+        final Dot dot;
+        final Lane lane;
+        final LinearLayout choices;
+        final TextView header, instead; // instead of the choices, while they do nothing
+        final List<View> views = new ArrayList<>();
+        final List<Row> mine = new ArrayList<>();
+
+        Section(LinearLayout list, String name) {
+            line = new LinearLayout(SettingsActivity.this);
+            line.setGravity(Gravity.CENTER_VERTICAL);
+            line.setPadding(dp(13), 0, dp(13), 0);
+            title = label(name, 16, TEXT);
+            line.addView(title, new LinearLayout.LayoutParams(-2, -2));
+            value = label("", 14, DIM);
+            value.setGravity(Gravity.RIGHT);
+            value.setMaxLines(1);
+            value.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams rest = new LinearLayout.LayoutParams(0, -2, 1);
+            rest.leftMargin = dp(8);
+            line.addView(value, rest);
+            dot = new Dot(SettingsActivity.this);
+            LinearLayout.LayoutParams small = new LinearLayout.LayoutParams(dp(9), dp(9));
+            small.leftMargin = dp(7);
+            line.addView(dot, small);
+            dot.setVisibility(View.GONE);
+            light(line, SOFT, 9);
+            line.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+                @Override public void onFocusChange(View v, boolean focused) {
+                    paint();
+                    if (focused) browse(Section.this);
+                }
+            });
+            line.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { open(); }
+            });
+            list.addView(line, new LinearLayout.LayoutParams(-1, dp(38)));
+
+            lane = new Lane() {
+                @Override View leave(int direction) { return direction == View.FOCUS_LEFT ? line : null; }
+            };
+            choices = column();
+            header = label(name, 14, DIM);
+            header.setPadding(dp(10), 0, 0, dp(6));
+            choices.addView(header);
+            lane.addView(choices, new FrameLayout.LayoutParams(-1, -2));
+            instead = label("", 16, DIM);
+            instead.setLineSpacing(0, 1.25f);
+            instead.setPadding(dp(10), dp(28), dp(20), 0);
+            instead.setVisibility(View.GONE);
+            lane.addView(instead);
+            lane.setVisibility(View.INVISIBLE);
+            page.addView(lane, place(CHOICES_X, TOP, CHOICES_WIDTH, -2));
+            sections.add(this);
+        }
+
+        /** OK or right on its line. */
+        void open() {
+            View to = entry();
+            if (to != null) to.requestFocus();
+        }
+
+        /** The choice that's in use, or else the first one. Null if there's nothing to choose. */
+        View entry() {
+            View first = null;
+            for (int i = 0; i < views.size(); i++) {
+                View v = views.get(i);
+                if (!v.isFocusable() || v.getVisibility() != View.VISIBLE || choices.getVisibility() != View.VISIBLE) continue;
+                if (mine.get(i).starts()) return v;
+                if (first == null) first = v;
+            }
+            return first;
+        }
+
+        /** Shows this text in place of the choices, or null for the choices. */
+        void replace(String text) {
+            instead.setText(text);
+            instead.setVisibility(text == null ? View.GONE : View.VISIBLE);
+            choices.setVisibility(text == null ? View.VISIBLE : View.INVISIBLE);
+            line.setAlpha(1);
+            title.setAlpha(text == null ? 1 : 0.5f);
+            value.setAlpha(text == null ? 1 : 0.7f);
+        }
+
+        void say(String value) { this.value.setText(value); }
+
+        void paint() {
+            boolean lit = line.isFocused();
+            line.setSelected(at == this && !lit);
+            title.setTextColor(lit ? DARK : TEXT);
+            value.setTextColor(lit ? CHOSEN : DIM);
+        }
+    }
+
+    /** An animation in the grid. OK chooses it, or while they take turns, leaves it out or brings it back. */
+    private final class LookPicture extends Row {
+        final Pour look;
+        final PourPicture picture = new PourPicture(SettingsActivity.this);
+        View cell;
+
+        LookPicture(Pour look) { this.look = look; }
+
+        @Override boolean chosen() { return rotation == Rotation.SINGLE && pour == look; }
         @Override void choose() {
-            if (rotation.turns() || !chosen()) pour = at();
+            pour = look;
             act();
         }
         @Override void click() {
+            pour = look;
             act();
-            boolean first = !rotation.turns() && (rotation == Rotation.OFF || !pour.in(looks)); // it isn't in use yet
-            pour = first ? at() : (rotation.turns() ? at() : pour).next(looks);
-            if (pour == Pour.NONE) pour = looks[0];
-            move(pour);
             if (!rotation.turns()) {
                 rotation = Rotation.SINGLE;
                 return;
             }
-            if (!hidden.contains(pour)) Rotation.start(SettingsActivity.this, pour); // so the next change of volume shows it
+            Rotation.toggleHidden(SettingsActivity.this, look);
         }
         @Override void left() { stopActing(); }
-        @Override boolean hold() {
-            if (!rotation.turns()) return false;
-            Rotation.toggleHidden(SettingsActivity.this, at());
-            return true;
+        @Override String hint() {
+            if (!Rotation.load(SettingsActivity.this).turns()) return super.hint();
+            return Rotation.hidden(SettingsActivity.this).contains(look) ? "OK to bring it back" : "OK to leave it out";
         }
     }
 
@@ -185,44 +308,108 @@ public class SettingsActivity extends Activity {
         super.onCreate(state);
         load();
         sounds = new SoundSystem.Finder(this);
+        page = new FrameLayout(this);
+        page.setBackgroundColor(DARK);
+        page.setClipChildren(false); // the larger pill is bigger than its place
 
-        LinearLayout root = new LinearLayout(this);
-        root.setBackgroundColor(DARK);
-        root.setGravity(Gravity.CENTER_VERTICAL);
-        root.setPadding(dp(48), 0, dp(48), 0);
-
-        LinearLayout main = column();
-        LinearLayout name = new LinearLayout(this); // side by side, as there's no room for another line
-        name.addView(label(getString(R.string.app_name), 24, TEXT));
-        TextView tagline = label(getString(R.string.tagline), 14, DIM);
-        tagline.setPadding(dp(12), 0, 0, 0);
-        name.addView(tagline);
-        main.addView(name);
-        status = label("Turned off. Switch on Look Hear in the TV's Accessibility settings.",
-                14, 0xFFFDD663);
-        main.addView(status);
+        LinearLayout name = column();
+        name.addView(label(getString(R.string.app_name), 25, TEXT));
         system = label("", 14, DIM);
-        main.addView(system);
-        LinearLayout columns = new LinearLayout(this);
-        LinearLayout left = column(), middle = column(), right = column();
-        for (LinearLayout list : new LinearLayout[] {left, middle, right}) {
-            LinearLayout.LayoutParams third = new LinearLayout.LayoutParams(0, -2, 1);
-            if (list != left) third.leftMargin = dp(12);
-            columns.addView(list, third);
-        }
-        main.addView(columns);
-        root.addView(main, new LinearLayout.LayoutParams(0, -2, 1));
+        name.addView(system);
+        status = label("Turned off. Switch on Look Hear in the TV's Accessibility settings.", 14, 0xFFFDD663);
+        name.addView(status);
+        page.addView(name, place(LIST_X + 13, 20, 760, -2));
 
-        View focus = null;
-        themeHeader = header(left, "Theme");
+        Lane left = new Lane() {
+            @Override View leave(int direction) { return direction == View.FOCUS_RIGHT && at != null && at.line.isFocused() ? at.entry() : null; }
+        };
+        page.addView(left, place(LIST_X, TOP, LIST_WIDTH, 540 - TOP));
+        LinearLayout list = column();
+        left.addView(list, new FrameLayout.LayoutParams(-1, -2));
+        addSurprise(list);
+        addThemes(list);
+        addAnimations(list);
+        addVolumes(list);
+        addChanges(list);
+        addIcons(list);
+        addMutes(list);
+        addLabels(list);
+        addMore(list);
+        addFoot(left);
+
+        hint = label("", 14, DIM);
+        hint.setGravity(Gravity.CENTER_VERTICAL);
+        page.addView(hint, place(CHOICES_X + 10, FOOT, CHOICES_WIDTH, 38));
+
+        TextView caption = label("Preview", 12, DIM);
+        caption.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams under = new FrameLayout.LayoutParams(dp(90), -2, Gravity.TOP | Gravity.RIGHT);
+        under.setMargins(0, dp(FOOT + 10), dp(VolumeNumberService.rightDp() + (PillView.WIDTH_DP - 90) / 2), 0);
+        page.addView(caption, under);
+        host = new PillHost(this);
+        // Exactly where the real pill opens.
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(dp(PillHost.WIDTH_DP), dp(PillHost.HEIGHT_DP), Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        p.rightMargin = dp(VolumeNumberService.rightDp() - GlowView.PAD_DP);
+        page.addView(host, p);
+
+        setContentView(page);
+        mark();
+        show();
+        surprise.line.requestFocus();
+    }
+
+    private void addSurprise(LinearLayout list) {
+        surprise = new Section(list, "Surprise me daily");
+        ((LinearLayout.LayoutParams) surprise.line.getLayoutParams()).bottomMargin = dp(6);
+        surprise.line.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (daily == null) popUp = new PopUp(); else surprise.open();
+            }
+        });
+        dailyRow = addSwitch(surprise, "A new look every day", null, null, new Toggle() {
+            @Override boolean chosen() { return Daily.on(SettingsActivity.this); }
+            @Override void choose() { }
+            @Override void click() {
+                kept = false;
+                if (chosen()) Daily.turn(SettingsActivity.this, false); else popUp = new PopUp();
+            }
+        });
+        today = label("", 22, TEXT);
+        today.setPadding(dp(10), dp(18), 0, 0);
+        surprise.choices.addView(today);
+        todayNote = label("", 15, DIM);
+        todayNote.setLineSpacing(0, 1.2f);
+        todayNote.setPadding(dp(10), dp(5), dp(20), dp(16));
+        surprise.choices.addView(todayNote);
+        anotherRow = addPlain(surprise, "Try another for today", new Row() {
+            @Override boolean chosen() { return false; }
+            @Override void choose() { }
+            @Override void click() { Daily.another(SettingsActivity.this); }
+            @Override String hint() { return "OK for a different look"; }
+        });
+        keepRow = addPlain(surprise, "Keep this look", new Row() {
+            @Override boolean chosen() { return false; }
+            @Override void choose() { }
+            @Override void click() {
+                dailyRow.requestFocus(); // this row is about to go
+                Daily.keep(SettingsActivity.this);
+                kept = true;
+            }
+            @Override String hint() { return "OK to make it yours and turn this off"; }
+        });
+    }
+
+    private void addThemes(LinearLayout list) {
+        themes = new Section(list, "Theme");
         for (final Theme t : Theme.values()) {
             PillView picture = PillView.volumeSlice(this);
             picture.setTheme(t, tints[t.ordinal()]);
             themePictures[t.ordinal()] = picture;
             picture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
             picture.setSample(Style.FILL_NUMBER, false);
-            LinearLayout v = add(left, t.title, picture, new Row() {
+            LinearLayout v = add(themes, t.title, picture, new Row() {
                 @Override boolean chosen() { return theme == t && !covered(); }
+                @Override boolean starts() { return theme == t; }
                 @Override void choose() {
                     theme = t;
                     previewTheme = true;
@@ -241,80 +428,91 @@ public class SettingsActivity extends Activity {
                     if (was) tints[i] = tints[i].next(Tint.choices(t));
                     choose();
                 }
+                @Override String hint() { return chosen() ? "OK for the next color" : super.hint(); }
             });
-            themeRows[t.ordinal()] = v;
-            if (t == theme) focus = v;
-            dots[t.ordinal()] = addDots(v, Tint.choices(t));
+            themeDots[t.ordinal()] = addDots(v, Tint.choices(t));
         }
-        add(left, "Light by day", PillHost.dayThumbnail(this), new Row() {
+        addSwitch(themes, "Light by day", null, PillHost.dayThumbnail(this), new Toggle() {
             @Override boolean chosen() { return lightByDay; }
             @Override void choose() { lightByDay = true; }
             @Override void click() { lightByDay = !lightByDay; }
         });
-        animationsHeader = header(middle, "Animations");
-        rotationPicture = new Rotation.Thumbnail(this);
-        LinearLayout rotationRow = add(middle, "", rotationPicture, new Row() {
-            @Override boolean chosen() { return false; } // its dots show it
-            @Override void choose() { }
-            @Override void click() {
-                follow();
-                rotation = rotation.next();
-                pour = rotation.current(SettingsActivity.this);
-                if (rotation == Rotation.SINGLE && pour == Pour.NONE) pour = sceneAt;
-            }
-        });
-        rotationTitle = (TextView) rotationRow.getChildAt(1);
-        rotationDots = addDots(rotationRow, Rotation.values());
-        rowsPicture = new Rotation.RowsThumbnail(this);
-        rowsRow = add(middle, "", rowsPicture, new Row() {
-            @Override boolean chosen() { return false; } // its dots show it
+    }
+
+    private void addAnimations(LinearLayout list) {
+        animations = new Section(list, "Animation");
+        animations.header.setVisibility(View.GONE); // there's no room, and the names say it
+        LinearLayout modes = new LinearLayout(this);
+        String[] names = {"Off", "Just one", "In order", "Shuffled"};
+        for (final Rotation r : Rotation.values()) {
+            addButton(animations, modes, names[r.ordinal()], new Row() {
+                @Override boolean chosen() { return rotation == r; }
+                @Override boolean starts() { return chosen() && r != Rotation.SINGLE; } // that one starts on its picture
+                @Override void choose() { pick(r); }
+                @Override void click() { pick(r); }
+            });
+        }
+        animations.choices.addView(modes, new LinearLayout.LayoutParams(-1, dp(36)));
+
+        LinearLayout middle = new LinearLayout(this);
+        middle.setGravity(Gravity.CENTER_VERTICAL);
+        lookName = label("", 16, TEXT);
+        lookName.setPadding(dp(10), 0, 0, 0);
+        middle.addView(lookName, new LinearLayout.LayoutParams(0, -2, 1));
+        whichRows = addButton(animations, middle, "", new Row() {
+            @Override boolean chosen() { return false; }
             @Override void choose() { }
             @Override void click() {
                 Rotation.Rows.load(SettingsActivity.this).next(SettingsActivity.this).save(SettingsActivity.this);
                 pour = rotation.current(SettingsActivity.this);
-                if (pour.in(Pour.SCENES)) sceneAt = pour;
-                if (pour.in(Pour.POURS)) pourAt = pour;
             }
+            @Override String hint() { return "OK to change which ones take turns"; }
         });
-        rowsTitle = (TextView) rowsRow.getChildAt(1);
-        rowsDots = addDots(rowsRow, Rotation.Rows.values());
-        scenePicture = new Scene.Thumbnail(this);
-        motionPicture = Scene.motionThumbnail(this);
-        FrameLayout scenes = new FrameLayout(this);
-        scenes.addView(motionPicture);
-        scenes.addView(scenePicture);
-        LinearLayout sceneRow = add(middle, "Scenes", scenes, new Looks(Pour.SCENES) {
-            @Override Pour at() { return sceneAt; }
-            @Override void move(Pour to) { sceneAt = to; }
-        });
-        sceneTitle = (TextView) sceneRow.getChildAt(1);
-        sceneDots = addDots(sceneRow, Pour.SCENES);
-        pourPicture = new PourView.Thumbnail(this);
-        pourScene = new Scene.Thumbnail(this);
-        FrameLayout pours = new FrameLayout(this);
-        pours.addView(pourPicture);
-        pours.addView(pourScene);
-        LinearLayout pourRow = add(middle, "Pour", pours, new Looks(Pour.POURS) {
-            @Override Pour at() { return pourAt; }
-            @Override void move(Pour to) { pourAt = to; }
-        });
-        pourTitle = (TextView) pourRow.getChildAt(1);
-        pourDots = addDots(pourRow, Pour.POURS);
-        lookRows = new LinearLayout[] {sceneRow, pourRow};
-        header(middle, "Volume");
-        final int volumeAt = middle.getChildCount();
+        whichRows.setId(View.generateViewId());
+        LinearLayout.LayoutParams m = new LinearLayout.LayoutParams(-1, dp(30));
+        m.topMargin = dp(8);
+        m.bottomMargin = dp(4);
+        animations.choices.addView(middle, m);
+
+        List<Pour> all = new ArrayList<>();
+        java.util.Collections.addAll(all, Pour.POURS);
+        java.util.Collections.addAll(all, Pour.SCENES);
+        LinearLayout line = null;
+        for (int i = 0; i < all.size(); i++) {
+            if (i % 7 == 0) animations.choices.addView(line = new LinearLayout(this), new LinearLayout.LayoutParams(-1, dp(74)));
+            LookPicture look = new LookPicture(all.get(i));
+            FrameLayout cell = new FrameLayout(this);
+            cell.addView(look.picture, new FrameLayout.LayoutParams(dp(PourPicture.WIDTH_DP), dp(PourPicture.HEIGHT_DP), Gravity.CENTER));
+            cell.setContentDescription(look.look.title);
+            look.cell = cell;
+            light(cell, CHOSEN, 9);
+            looks.add(look);
+            wire(animations, cell, null, look);
+            line.addView(cell, new LinearLayout.LayoutParams(0, -1, 1));
+        }
+    }
+
+    private void pick(Rotation r) {
+        Pour before = pour;
+        rotation = r;
+        pour = r.current(this);
+        if (r == Rotation.SINGLE && pour == Pour.NONE) pour = before != Pour.NONE ? before : Pour.LAVA;
+    }
+
+    private void addVolumes(LinearLayout list) {
+        volumes = new Section(list, "Volume");
         for (final Style s : Style.values()) {
             PillView picture = PillView.volumeSlice(this);
             picture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
             picture.setSample(s, false);
-            add(middle, s.title, picture, new Row() {
+            add(volumes, s.title, picture, new Row() {
                 @Override boolean chosen() { return style == s; }
                 @Override void choose() { style = s; }
             });
         }
         warningPicture = PillView.volumeSlice(this);
         warningPicture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
-        LinearLayout warningRow = add(middle, "Warn when loud", warningPicture, new Row() {
+        LinearLayout row = add(volumes, "Warn when loud", warningPicture, new Cycle() {
             @Override boolean chosen() { return warns; }
             @Override void choose() { warns = previewLoud = true; }
             @Override void click() {
@@ -327,14 +525,18 @@ public class SettingsActivity extends Activity {
                 }
                 previewLoud = warns;
             }
+            @Override String hint() { return chosen() ? "From " + warning.volume + " percent. OK for the next one, then off" : super.hint(); }
         });
         warningWedge = new LoudWarning.Wedge(this);
         LinearLayout.LayoutParams wedge = new LinearLayout.LayoutParams(dp(LoudWarning.Wedge.WIDTH_DP), dp(16));
         wedge.rightMargin = dp(6);
-        warningRow.addView(warningWedge, 2, wedge);
-        header(middle, "When the volume changes");
+        row.addView(warningWedge, 2, wedge);
+    }
+
+    private void addChanges(LinearLayout list) {
+        changes = new Section(list, "When it changes");
         glowPicture = new GlowView(this, true);
-        LinearLayout glowRow = add(middle, "Glow", glowPicture, new Row() {
+        glowDots = addDots(add(changes, "Glow", glowPicture, new Cycle() {
             @Override boolean chosen() { return glow; }
             @Override void choose() { glow = true; }
             @Override void click() {
@@ -346,39 +548,62 @@ public class SettingsActivity extends Activity {
                     glow = true;
                 }
             }
-        });
-        glowDots = addDots(glowRow, Tint.glows());
-        // OK goes through these two like the colors, then turns it off.
+        }), Tint.glows());
         raisePicture = new DropLightView(this, true);
         pressPicture = new WellView(this, WellView.Part.THUMBNAIL);
         FrameLayout movePicture = new FrameLayout(this);
         movePicture.addView(raisePicture);
         movePicture.addView(pressPicture);
-        moveDots = addDots(add(middle, "Raise / press the pill", movePicture, new Row() {
+        moveDots = addDots(add(changes, "Raise / press the pill", movePicture, new Cycle() {
             @Override boolean chosen() { return move != Move.NONE; }
             @Override void choose() { if (move == Move.NONE) move = Move.RAISE; }
             @Override void click() { move = move.next(); }
         }), new Move[] {Move.RAISE, Move.PRESS});
         sizePicture = new PillHost.SizeThumbnail(this);
-        sizeDots = addDots(add(middle, "Grow / shrink the pill", sizePicture, new Row() {
+        sizeDots = addDots(add(changes, "Grow / shrink the pill", sizePicture, new Cycle() {
             @Override boolean chosen() { return resize != Resize.NONE; }
             @Override void choose() { if (resize == Resize.NONE) resize = Resize.GROW; }
             @Override void click() { resize = resize.next(); }
         }), new Resize[] {Resize.GROW, Resize.SHRINK});
-        growRow = add(middle, "Grow the number", PillHost.numberThumbnail(this), new Row() {
+        growRow = add(changes, "Grow the number", PillHost.numberThumbnail(this), new Toggle() {
             @Override boolean chosen() { return growNumber; }
             @Override void choose() { growNumber = true; }
             @Override void click() { growNumber = !growNumber; }
         });
-        aboveGrow = middle.getChildAt(middle.getChildCount() - 2);
-        aboveGrow.setId(View.generateViewId());
-        header(right, "When it's muted");
+    }
+
+    private void addIcons(LinearLayout list) {
+        icons = new Section(list, "Icon");
+        for (final Icon i : Icon.values()) {
+            PillView picture = PillView.iconSlice(this);
+            picture.setLook(i, Format.NONE, Modes.NONE);
+            LinearLayout row = add(icons, i.title, picture, new Row() {
+                @Override boolean chosen() { return icon == i; }
+                @Override void choose() { icon = i; }
+                @Override void click() {
+                    // If it's already chosen, OK puts a circle behind it or takes it away.
+                    boolean animated = pour != Pour.NONE;
+                    if (icon == i && i.round()) i.saveCircled(SettingsActivity.this, animated, !i.circled(SettingsActivity.this, animated));
+                    choose();
+                }
+                @Override String hint() {
+                    if (!chosen() || !i.round()) return super.hint();
+                    return i.circled(SettingsActivity.this, pour != Pour.NONE) ? "OK to remove the circle" : "OK to put a circle behind it";
+                }
+            });
+            iconPictures[i.ordinal()] = picture;
+            if (i.round()) circleDots[i.ordinal()] = addDots(row, Icon.Circle.values());
+        }
+    }
+
+    private void addMutes(LinearLayout list) {
+        mutes = new Section(list, "When it's muted");
         for (final MuteStyle m : MuteStyle.values()) {
             PillView picture = PillView.volumeSlice(this);
             picture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
             picture.setMuteStyle(m, crossed, muteTint);
             picture.setSample(Style.NUMBER, true);
-            LinearLayout row = add(right, m.title, picture, new Row() {
+            LinearLayout row = add(mutes, m.title, picture, new Row() {
                 @Override boolean chosen() { return muteStyle == m; }
                 @Override void choose() { muteStyle = m; previewMuted = true; }
                 @Override void click() {
@@ -386,6 +611,10 @@ public class SettingsActivity extends Activity {
                     if (m == MuteStyle.WORD && muteStyle == m) muteTint = muteTint.next(Tint.mutes());
                     if (m == MuteStyle.CROSSED && muteStyle == m) crossed = crossed.next();
                     choose();
+                }
+                @Override String hint() {
+                    if (!chosen() || m == MuteStyle.ZERO) return super.hint();
+                    return m == MuteStyle.WORD ? "OK for the next color" : "OK to cross out something else";
                 }
             });
             if (m == MuteStyle.WORD) {
@@ -397,32 +626,37 @@ public class SettingsActivity extends Activity {
                 crossedDots = addDots(row, MuteStyle.Crossed.values());
             }
         }
-        header(right, "Surround sound");
+    }
+
+    private void addLabels(LinearLayout list) {
+        labels = new Section(list, "Sound labels");
+        labels.header.setText("Surround sound");
         for (final FormatStyle f : FormatStyle.values()) {
             PillView picture = PillView.formatSlice(this);
             picture.setLook(Icon.NONE, f.apply(sample, true), Modes.NONE);
-            LinearLayout row = add(right, f.title, picture, new Row() {
+            add(labels, f.title, picture, new Row() {
                 @Override boolean chosen() { return format == f; }
                 @Override void choose() { format = f; }
             });
-            if (f != FormatStyle.HIDE) formatRows[f.ordinal()] = row;
         }
-        header(right, "Plain stereo or mono");
-        for (final boolean on : new boolean[] {true, false}) {
-            PillView picture = PillView.formatSlice(this);
-            picture.setLook(Icon.NONE, on ? Format.STEREO : Format.NONE, Modes.NONE);
-            LinearLayout row = add(right, on ? "Label it" : "Hide", picture, new Row() {
-                @Override boolean chosen() { return stereo == on; }
-                @Override void choose() { stereo = on; previewStereo = true; }
-            });
-            if (on) stereoRow = row;
-        }
-        header(right, "Show an icon when it's on");
+        TextView also = label("Also show", 14, DIM);
+        also.setPadding(dp(10), dp(12), 0, dp(6));
+        labels.choices.addView(also);
+        PillView plain = PillView.formatSlice(this);
+        plain.setLook(Icon.NONE, Format.STEREO, Modes.NONE);
+        addSwitch(labels, "Plain stereo or mono", null, plain, new Toggle() {
+            @Override boolean chosen() { return stereo; }
+            @Override void choose() { stereo = previewStereo = true; }
+            @Override void click() {
+                stereo = !stereo;
+                previewStereo = true;
+            }
+        });
         for (final boolean night : new boolean[] {true, false}) {
             final Modes only = new Modes(night, !night);
             PillView picture = PillView.modeSlice(this);
             picture.setLook(Icon.NONE, Format.NONE, only);
-            add(right, night ? "Night Sound" : "Speech Enhancement", picture, new Row() {
+            addSwitch(labels, night ? "Night Sound, when on" : "Speech Enhancement, when on", null, picture, new Toggle() {
                 @Override boolean chosen() { return allowed.and(only).any(); }
                 @Override void choose() {
                     allowed = new Modes(allowed.night || night, allowed.speech || !night);
@@ -433,86 +667,197 @@ public class SettingsActivity extends Activity {
                 }
             });
         }
-        firstVolume = middle.getChildAt(volumeAt);
-        firstVolume.setId(View.generateViewId());
-        this.rotationRow = rotationRow;
-        rotationRow.setId(View.generateViewId());
-        header(left, "Icon");
-        for (final Icon i : Icon.values()) {
-            PillView picture = PillView.iconSlice(this);
-            picture.setLook(i, Format.NONE, Modes.NONE);
-            LinearLayout row = add(left, i.title, picture, new Row() {
-                @Override boolean chosen() { return icon == i; }
-                @Override void choose() { icon = i; }
-                @Override void click() {
-                    // If it's already chosen, OK puts a circle behind it or takes it away.
-                    boolean animated = pour != Pour.NONE;
-                    if (icon == i && i.round()) i.saveCircled(SettingsActivity.this, animated, !i.circled(SettingsActivity.this, animated));
-                    choose();
-                }
-            });
-            iconPictures[i.ordinal()] = picture;
-            if (i != Icon.NONE) iconRows[i.ordinal()] = row;
-            if (i.round()) circleDots[i.ordinal()] = addDots(row, Icon.Circle.values());
-        }
+    }
 
-        host = new PillHost(this);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
-                dp(PillHost.WIDTH_DP), dp(PillHost.HEIGHT_DP));
-        // Exactly where the real pill opens: against the edge, which the root's padding keeps things off.
-        int shift = 24 - VolumeNumberService.rightDp(); // these margins suit a pill 24 dp from the edge
-        p.setMargins(dp(46 + shift), 0, dp(-48 - shift), 0);
-        root.setClipToPadding(false);
-        root.setClipChildren(false); // the larger pill is bigger than its place
-        root.addView(host, p);
-        FrameLayout screen = new FrameLayout(this);
-        screen.addView(root);
-        LinearLayout corner = column();
-        addReset(corner);
-        FrameLayout.LayoutParams under = new FrameLayout.LayoutParams(dp(RESET_DP), -2, Gravity.BOTTOM | Gravity.RIGHT);
-        // Centered under the preview.
-        under.setMargins(0, 0, dp(VolumeNumberService.rightDp() + (PillView.WIDTH_DP - RESET_DP) / 2), dp(14));
-        screen.addView(corner, under);
-        // These are about all of it, so they're level with the name, as switches.
-        LinearLayout top = new LinearLayout(this);
-        largerRow = add(top, "Larger pill", PillHost.largerThumbnail(this), new Row() {
+    private void addMore(LinearLayout list) {
+        more = new Section(list, "More");
+        more.say("\u203A");
+        addSwitch(more, "Larger pill", "Easier to see from far away", PillHost.largerThumbnail(this), new Toggle() {
             @Override boolean chosen() { return larger; }
             @Override void choose() { larger = true; }
             @Override void click() { larger = !larger; }
         });
-        largerSwitch = addSwitch(largerRow);
-        anyRow = add(top, "Show on any speakers", PillHost.anySpeakersThumbnail(this), new Row() {
+        addSwitch(more, "Show on any speakers", "Not only on a soundbar or receiver", PillHost.anySpeakersThumbnail(this), new Toggle() {
             @Override boolean chosen() { return always; }
             @Override void choose() { always = true; }
             @Override void click() { always = !always; }
         });
-        anySwitch = addSwitch(anyRow);
-        anyRow.setId(View.generateViewId());
-        right.getChildAt(1).setNextFocusUpId(anyRow.getId()); // it's right above that column
-        ((LinearLayout.LayoutParams) anyRow.getLayoutParams()).leftMargin = dp(8);
-        FrameLayout.LayoutParams over = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.RIGHT);
-        over.rightMargin = dp(VolumeNumberService.rightDp());
-        screen.addView(top, over);
-        LinearLayout below = column();
-        View report = addReport(below);
-        report.setId(View.generateViewId());
-        report.setNextFocusUpId(anyRow.getId());
-        corner.getChildAt(0).setNextFocusUpId(report.getId()); // past the preview
-        anyRow.setNextFocusDownId(report.getId()); // it's right below the switch
-        FrameLayout.LayoutParams third = new FrameLayout.LayoutParams(dp(RESET_DP), -2, Gravity.TOP | Gravity.RIGHT);
-        third.rightMargin = under.rightMargin;
-        third.topMargin = dp(52); // about right, as moving with the remote goes by this and not the translation
-        screen.addView(below, third);
-        main.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
-            @Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
-                top.setTranslationY(Math.max(dp(4), t + name.getTop() + (name.getHeight() - top.getMeasuredHeight()) / 2f));
-                below.setTranslationY(top.getTranslationY() + top.getMeasuredHeight() + dp(6) - third.topMargin);
+    }
+
+    /** The two that aren't settings, below the list. */
+    private void addFoot(Lane left) {
+        LinearLayout foot = new LinearLayout(this);
+        TextView report = button("Report your TV");
+        report.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override public void onFocusChange(View v, boolean focused) {
+                ((TextView) v).setTextColor(focused ? DARK : TEXT);
+                if (!focused) return;
+                browse(null);
+                hint.setText("Tells us how Look Hear works on your TV");
             }
         });
-        setContentView(screen);
+        report.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { startActivity(new Intent(SettingsActivity.this, ReportActivity.class)); }
+        });
+        report.setId(View.generateViewId());
+        more.line.setNextFocusDownId(report.getId()); // it would go to Reset, which is closer to the middle
+        foot.addView(report, new LinearLayout.LayoutParams(-2, -1));
+        reset = button("Reset");
+        reset.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override public void onFocusChange(View v, boolean focused) {
+                reset.setTextColor(focused ? DARK : TEXT);
+                sure = false;
+                reset.setText("Reset");
+                if (!focused) return;
+                browse(null);
+                // Shows the original look. OK twice brings it back.
+                Style.withDefaults(new Runnable() {
+                    @Override public void run() { load(); }
+                });
+                show();
+                load();
+                hint.setText("Brings back the look it came with. OK twice");
+            }
+        });
+        reset.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (sure) {
+                    Style.reset(SettingsActivity.this);
+                    kept = false;
+                    load();
+                    mark();
+                    show();
+                }
+                reset.setText(sure ? "Done" : "Press OK again");
+                hint.setText(sure ? "Everything is back to how it came" : "OK again to reset everything");
+                sure = !sure;
+            }
+        });
+        LinearLayout.LayoutParams next = new LinearLayout.LayoutParams(-2, -1);
+        next.leftMargin = dp(10);
+        foot.addView(reset, next);
+        left.addView(foot, place(0, FOOT - TOP, LIST_WIDTH, 38));
+    }
+
+    /** Shows a setting's choices beside the list, without changing anything. Null shows none. */
+    private void browse(Section to) {
+        Section from = at;
+        at = to;
+        highlighted = null;
+        if (from != null && from != to) from.lane.setVisibility(View.INVISIBLE);
+        if (to != null) to.lane.setVisibility(View.VISIBLE);
+        if (from != to) kept = false;
+        for (Section s : sections) s.paint();
+        plain();
+        load(); // drop whatever the last highlighted row was previewing
         mark();
         show();
-        focus.requestFocus();
+        hint.setText(at != null && at.entry() == null ? "" : "OK or right to choose");
+    }
+
+    /** Stops previewing anything special. */
+    private void plain() {
+        previewStereo = previewMuted = previewTheme = previewLoud = false;
+        previewModes = Modes.NONE;
+    }
+
+    @Override public void onBackPressed() {
+        if (popUp != null) popUp.close(false);
+        else if (highlighted != null) at.line.requestFocus();
+        else super.onBackPressed();
+    }
+
+    /** Says what Surprise me daily does before turning it on. */
+    private final class PopUp extends Lane {
+        private final View back;
+
+        PopUp() {
+            back = getCurrentFocus();
+            setBackgroundColor(0xB8000000);
+            setClickable(true);
+            LinearLayout box = column();
+            GradientDrawable round = new GradientDrawable();
+            round.setColor(0xFF2D2E31);
+            round.setCornerRadius(dp(18));
+            box.setBackground(round);
+            box.setPadding(dp(32), dp(26), dp(32), dp(26));
+            LinearLayout pictures = new LinearLayout(SettingsActivity.this);
+            for (Object look : new Object[] {Pour.AQUARIUM, Theme.BLOCKS, Pour.FIRE, Theme.METER, Pour.TUBE_MAN, Theme.OUTLINE, Pour.ROCKET}) {
+                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(27), dp(98));
+                p.rightMargin = dp(14);
+                pictures.addView(look instanceof Pour ? moving((Pour) look) : still((Theme) look), p);
+            }
+            box.addView(pictures);
+            TextView title = label("Surprise me daily", 24, TEXT);
+            title.setPadding(0, dp(18), 0, dp(10));
+            box.addView(title);
+            TextView what = label("Wake up to a new look every day. Look Hear mixes a theme, a color and sometimes an animation.", 16, TEXT);
+            what.setLineSpacing(0, 1.2f);
+            box.addView(what);
+            TextView rest = label("Your size, icon, sound labels and loud warning stay the same. Turn it off anytime to get your own look back.", 15, DIM);
+            rest.setLineSpacing(0, 1.2f);
+            rest.setPadding(0, dp(10), 0, dp(18));
+            box.addView(rest);
+            LinearLayout buttons = new LinearLayout(SettingsActivity.this);
+            View yes = answer("Turn on", true);
+            buttons.addView(yes, new LinearLayout.LayoutParams(-2, dp(40)));
+            LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(-2, dp(40));
+            second.leftMargin = dp(10);
+            buttons.addView(answer("Not now", false), second);
+            box.addView(buttons);
+            addView(box, new FrameLayout.LayoutParams(dp(560), -2, Gravity.CENTER));
+            page.addView(this, new FrameLayout.LayoutParams(-1, -1));
+            yes.requestFocus();
+        }
+
+        private View moving(Pour look) {
+            PourPicture v = new PourPicture(SettingsActivity.this);
+            v.set(look, Tint.GRAY.top);
+            return v;
+        }
+
+        /** A whole pill, scaled down. */
+        private View still(Theme t) {
+            PillView pill = new PillView(SettingsActivity.this);
+            pill.setTheme(t, t == Theme.BLOCKS ? Tint.GREEN : t == Theme.METER ? Tint.PINK : Tint.TEAL);
+            pill.setCircle(true);
+            pill.setLook(Icon.ORIGINAL, Format.NONE, Modes.NONE);
+            pill.set(Style.FILL_NUMBER, 54, 100, false);
+            float scale = 98f / PillView.HEIGHT_DP;
+            pill.setPivotX(0);
+            pill.setPivotY(0);
+            pill.setScaleX(scale);
+            pill.setScaleY(scale);
+            FrameLayout small = new FrameLayout(SettingsActivity.this);
+            small.setClipChildren(false);
+            // Bigger than its place until it's scaled.
+            FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(dp(PillView.WIDTH_DP), dp(PillView.HEIGHT_DP));
+            small.addView(pill, p);
+            return small;
+        }
+
+        private View answer(String text, final boolean yes) {
+            TextView v = button(text);
+            v.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+                @Override public void onFocusChange(View b, boolean focused) { ((TextView) b).setTextColor(focused ? DARK : TEXT); }
+            });
+            v.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View b) { close(yes); }
+            });
+            return v;
+        }
+
+        void close(boolean on) {
+            popUp = null;
+            if (on) Daily.turn(SettingsActivity.this, true);
+            (on || back == null ? dailyRow : back).requestFocus();
+            page.removeView(this);
+            load();
+            mark();
+            show();
+        }
+
+        @Override View leave(int direction) { return null; }
     }
 
     @Override protected void onPause() {
@@ -528,6 +873,10 @@ public class SettingsActivity extends Activity {
         makeWay();
         boolean on = VolumeNumberService.enabled(this);
         status.setVisibility(on ? View.GONE : View.VISIBLE);
+        if (daily != null) { // it may be another day
+            load();
+            show();
+        }
         boolean ask = format != FormatStyle.HIDE || allowed.any(); // turned off means no network use
         system.setVisibility(ask ? View.VISIBLE : View.GONE);
         if (!ask) return;
@@ -583,9 +932,8 @@ public class SettingsActivity extends Activity {
         resize = Resize.load(this);
         growNumber = PillView.numberGrows(this);
         rotation = Rotation.load(this);
-        hidden = Rotation.hidden(this);
         pour = rotation.current(this);
-        follow();
+        daily = Daily.now(this);
         muteStyle = MuteStyle.load(this);
         crossed = MuteStyle.Crossed.load(this);
         muteTint = Tint.loadMute(this);
@@ -602,190 +950,185 @@ public class SettingsActivity extends Activity {
 
     private boolean covered() { return covers(theme, rotation, pour); }
 
-    /** The two rows start looking through from the look that was chosen. */
-    private void follow() {
-        if (rotation.turns()) return;
-        if (pour.in(Pour.SCENES)) sceneAt = pour;
-        if (pour.in(Pour.POURS)) pourAt = pour;
-    }
-
     private LinearLayout column() {
         LinearLayout v = new LinearLayout(this);
         v.setOrientation(LinearLayout.VERTICAL);
         return v;
     }
 
-    private TextView header(LinearLayout list, String text) {
-        TextView v = label(text, 13, DIM);
-        v.setPadding(0, dp(10), 0, dp(3));
-        list.addView(v);
+    /** A place on the page, in dp. */
+    private FrameLayout.LayoutParams place(int x, int y, int width, int height) {
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(dp(width), height < 0 ? height : dp(height));
+        p.setMargins(dp(x), dp(y), 0, 0);
+        return p;
+    }
+
+    /** Lets the remote highlight it. Selected shows more softly. */
+    private void light(View v, int selected, int round) {
+        StateListDrawable bg = new StateListDrawable();
+        bg.addState(new int[] {android.R.attr.state_focused}, box(TEXT, round));
+        bg.addState(new int[] {android.R.attr.state_selected}, box(selected, round));
+        v.setBackground(bg);
+        v.setFocusable(true);
+        v.setClickable(true);
+        v.setDefaultFocusHighlightEnabled(false);
+    }
+
+    private GradientDrawable box(int color, int round) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(round));
+        return d;
+    }
+
+    private TextView button(String text) {
+        TextView v = label(text, 15, TEXT);
+        v.setGravity(Gravity.CENTER);
+        v.setPadding(dp(16), 0, dp(16), 0);
+        StateListDrawable bg = new StateListDrawable();
+        bg.addState(new int[] {android.R.attr.state_focused}, box(TEXT, 9));
+        bg.addState(new int[] {android.R.attr.state_selected}, box(CHOSEN, 9));
+        bg.addState(new int[] {}, box(0xFF3C4043, 9));
+        v.setBackground(bg);
+        v.setFocusable(true);
+        v.setClickable(true);
+        v.setDefaultFocusHighlightEnabled(false);
         return v;
     }
 
-    private LinearLayout add(LinearLayout list, String text, View picture, final Row choice) {
+    private TextView addButton(Section section, LinearLayout to, String text, Row choice) {
+        TextView v = button(text);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -1);
+        if (to.getChildCount() > 0) p.leftMargin = dp(8);
+        to.addView(v, p);
+        wire(section, v, v, choice);
+        return v;
+    }
+
+    /** A row with no picture. */
+    private View addPlain(Section section, String text, Row choice) {
+        TextView v = button(text);
+        v.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(ROW_DP));
+        p.bottomMargin = dp(8);
+        section.choices.addView(v, p);
+        wire(section, v, v, choice);
+        return v;
+    }
+
+    private LinearLayout add(Section section, String text, View picture, Row choice) {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(8), dp(1), dp(10), dp(1));
-        row.setFocusable(true);
-        row.setClickable(true);
-        GradientDrawable lit = new GradientDrawable();
-        lit.setColor(TEXT);
-        lit.setCornerRadius(dp(8));
-        StateListDrawable bg = new StateListDrawable();
-        bg.addState(new int[] {android.R.attr.state_focused}, lit);
-        row.setBackground(bg);
-        row.setDefaultFocusHighlightEnabled(false);
-
-        row.addView(new Tile(this, picture), new LinearLayout.LayoutParams(dp(PillView.WIDTH_DP), dp(29)));
-
-        final TextView title = label(text, 14, TEXT);
-        title.setPadding(dp(10), 0, 0, 0);
+        row.setPadding(dp(10), 0, dp(12), 0);
+        light(row, SOFT, 9);
+        if (picture != null) row.addView(new Tile(this, picture), new LinearLayout.LayoutParams(dp(PillView.WIDTH_DP), dp(29)));
+        TextView title = label(text, 16, TEXT);
+        title.setPadding(dp(picture != null ? 13 : 0), 0, 0, 0);
         row.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        final TextView mark = label("\u2713", 15, TEXT);
-        row.addView(mark);
-        choice.mark = mark;
-        rows.add(choice);
+        choice.mark = label("\u2713", 16, TEXT);
+        row.addView(choice.mark);
+        section.choices.addView(row, new LinearLayout.LayoutParams(-1, dp(ROW_DP)));
+        wire(section, row, title, choice);
+        return row;
+    }
 
-        row.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-            @Override public void onFocusChange(View v, boolean focused) {
-                title.setTextColor(focused ? DARK : TEXT);
-                mark.setTextColor(focused ? DARK : TEXT);
+    /** One with a switch in place of the check mark, and maybe a second line. */
+    private LinearLayout addSwitch(Section section, String text, String more, View picture, final Row choice) {
+        LinearLayout row = add(section, text, picture, choice);
+        row.removeView(choice.mark);
+        choice.mark = null;
+        if (more != null) {
+            TextView title = (TextView) row.getChildAt(picture != null ? 1 : 0);
+            android.text.SpannableString both = new android.text.SpannableString(text + "\n" + more);
+            both.setSpan(new android.text.style.RelativeSizeSpan(0.82f), text.length(), both.length(), 0);
+            title.setText(both);
+            title.setLineSpacing(0, 1.15f);
+            row.getLayoutParams().height = dp(62);
+        }
+        Switch v = new Switch(this) {
+            @Override boolean on() { return choice.chosen(); }
+        };
+        switches.add(v);
+        row.addView(v, new LinearLayout.LayoutParams(dp(31), dp(17)));
+        return row;
+    }
+
+    /** Previews a choice while it's highlighted, and saves it with OK. */
+    private void wire(Section section, final View v, final TextView title, final Row choice) {
+        rows.add(choice);
+        section.views.add(v);
+        section.mine.add(choice);
+        v.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override public void onFocusChange(View x, boolean focused) {
+                if (title != null) title.setTextColor(focused ? DARK : TEXT);
+                if (choice.mark != null) choice.mark.setTextColor(focused ? DARK : TEXT);
                 if (!focused) {
                     choice.left();
                     return;
                 }
-                previewStereo = false;
-                previewMuted = false;
-                previewTheme = false;
-                previewLoud = false;
-                previewModes = Modes.NONE;
+                highlighted = choice;
+                plain();
                 load(); // drop whatever the last highlighted row was previewing
+                mark(); // what's chosen, before this one's preview
+                String hint = choice.hint();
                 choice.choose();
                 show();
                 load();
+                say(hint);
             }
         });
-        row.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
+        v.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View x) {
                 choice.click();
-                theme.save(SettingsActivity.this);
-                Theme.saveLightByDay(SettingsActivity.this, lightByDay);
-                PillHost.saveLarger(SettingsActivity.this, larger);
-                VolumeNumberService.saveAlways(SettingsActivity.this, always);
-                warning.save(SettingsActivity.this, warns);
-                for (Theme t : Theme.values()) tints[t.ordinal()].save(SettingsActivity.this, t);
-                style.save(SettingsActivity.this);
-                icon.save(SettingsActivity.this);
-                format.save(SettingsActivity.this);
-                FormatStyle.saveLabelsStereo(SettingsActivity.this, stereo);
-                allowed.saveAllowed(SettingsActivity.this);
-                GlowView.saveEnabled(SettingsActivity.this, glow);
-                glowTint.saveGlow(SettingsActivity.this);
-                move.save(SettingsActivity.this);
-                resize.save(SettingsActivity.this);
-                PillView.saveNumberGrows(SettingsActivity.this, growNumber);
-                rotation.save(SettingsActivity.this);
-                if (rotation == Rotation.SINGLE) pour.save(SettingsActivity.this); // otherwise it's only having its turn
-                muteStyle.save(SettingsActivity.this);
-                crossed.save(SettingsActivity.this);
-                muteTint.saveMute(SettingsActivity.this);
+                if (popUp != null) return; // it asks first
+                if (section(choice) != surprise) save();
+                if (section(choice) == surprise) load(); else daily = Daily.now(SettingsActivity.this);
                 mark();
                 show();
-            }
-        });
-        row.setOnLongClickListener(new View.OnLongClickListener() {
-            @Override public boolean onLongClick(View v) {
-                if (!choice.hold()) return false;
-                mark();
-                show();
-                return true;
-            }
-        });
-        list.addView(row);
-        return row;
-    }
-
-    private View addReport(LinearLayout list) {
-        ImageView picture = new ImageView(this);
-        picture.setImageResource(R.drawable.report);
-        picture.setScaleType(ImageView.ScaleType.CENTER);
-        LinearLayout row = add(list, "Report\nyour TV", picture, new Row() {
-            @Override boolean chosen() { return false; }
-            @Override void choose() { }
-        });
-        narrow(row);
-        row.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { startActivity(new Intent(SettingsActivity.this, ReportActivity.class)); }
-        });
-        return row;
-    }
-
-    /** Puts the name below the picture, for the corner. Returns the name. */
-    private TextView narrow(LinearLayout row) {
-        TextView title = (TextView) row.getChildAt(1);
-        row.setOrientation(LinearLayout.VERTICAL);
-        row.setGravity(Gravity.CENTER);
-        row.setPadding(0, dp(6), 0, dp(5));
-        row.removeViewAt(2); // it never has a check mark
-        title.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
-        title.setPadding(0, dp(3), 0, 0);
-        title.setGravity(Gravity.CENTER);
-        title.setTextSize(12);
-        title.setLines(2);
-        return title;
-    }
-
-    /** Highlighting it previews the original look; OK twice brings that back. */
-    private void addReset(LinearLayout list) {
-        final String text = "Reset to\ndefaults";
-        ImageView arrow = new ImageView(this);
-        arrow.setImageResource(R.drawable.reset);
-        arrow.setScaleType(ImageView.ScaleType.CENTER);
-        final TextView[] title = new TextView[1];
-        final boolean[] sure = new boolean[1];
-        LinearLayout row = add(list, text, arrow, new Row() {
-            @Override boolean chosen() { return false; }
-            @Override void choose() {
-                Style.withDefaults(new Runnable() {
-                    @Override public void run() { load(); }
-                });
-            }
-            @Override void left() {
-                sure[0] = false;
-                title[0].setText(text);
-            }
-        });
-        title[0] = narrow(row);
-        row.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                if (sure[0]) {
-                    Style.reset(SettingsActivity.this);
-                    load();
-                    mark();
-                    show();
+                if (highlighted != null) {
+                    String hint = highlighted.hint();
+                    say(hint);
                 }
-                title[0].setText(sure[0] ? "Done" : "Press OK\nagain");
-                sure[0] = !sure[0];
             }
         });
+    }
+
+    private Section section(Row row) {
+        for (Section s : sections) if (s.mine.contains(row)) return s;
+        return null;
+    }
+
+    private void say(String what) { hint.setText(what.isEmpty() ? "Left to go back" : what + "  \u00B7  Left to go back"); }
+
+    private void save() {
+        theme.save(this);
+        Theme.saveLightByDay(this, lightByDay);
+        PillHost.saveLarger(this, larger);
+        VolumeNumberService.saveAlways(this, always);
+        warning.save(this, warns);
+        for (Theme t : Theme.values()) tints[t.ordinal()].save(this, t);
+        style.save(this);
+        icon.save(this);
+        format.save(this);
+        FormatStyle.saveLabelsStereo(this, stereo);
+        allowed.saveAllowed(this);
+        GlowView.saveEnabled(this, glow);
+        glowTint.saveGlow(this);
+        move.save(this);
+        resize.save(this);
+        PillView.saveNumberGrows(this, growNumber);
+        rotation.save(this);
+        if (rotation == Rotation.SINGLE) pour.save(this); // otherwise it's only having its turn
+        muteStyle.save(this);
+        crossed.save(this);
+        muteTint.saveMute(this);
     }
 
     private Tint.Dots addDots(LinearLayout row, Enum<?>[] all) {
         Tint.Dots v = new Tint.Dots(this, all);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(v.widthDp()), dp(16));
-        p.rightMargin = dp(5);
+        p.rightMargin = dp(8);
         row.addView(v, 2, p);
-        return v;
-    }
-
-    /** Puts a switch in place of the check mark. */
-    private Switch addSwitch(LinearLayout row) {
-        row.removeViewAt(2);
-        row.getChildAt(1).setLayoutParams(new LinearLayout.LayoutParams(-2, -2));
-        Switch v = new Switch(this);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(26), dp(15));
-        p.leftMargin = dp(12);
-        row.addView(v, p);
         return v;
     }
 
@@ -796,50 +1139,65 @@ public class SettingsActivity extends Activity {
         row.setClickable(on);
     }
 
-    /** Grays out rows that don't matter now. They can still be picked, and look normal while they're highlighted. */
-    private static void dim(boolean dim, LinearLayout... all) {
-        for (LinearLayout row : all) row.setAlpha(dim && !row.hasFocus() ? 0.4f : 1);
-    }
+    private static void see(View v, boolean on) { v.setVisibility(on ? View.VISIBLE : View.INVISIBLE); }
 
+    /** Shows which choices are in use, here and in the list. */
     private void mark() {
-        for (Row r : rows) r.mark.setVisibility(r.chosen() ? View.VISIBLE : View.INVISIBLE);
+        for (Row r : rows) if (r.mark != null) see(r.mark, r.chosen());
+        for (Switch s : switches) s.update();
         // Only what's chosen shows its colors.
         for (Theme t : Theme.values()) {
-            dots[t.ordinal()].choose(tints[t.ordinal()]);
-            dots[t.ordinal()].setVisibility(t == theme && !covered() ? View.VISIBLE : View.INVISIBLE);
+            themeDots[t.ordinal()].choose(tints[t.ordinal()]);
+            see(themeDots[t.ordinal()], t == theme && !covered());
         }
         for (Icon i : Icon.values()) {
             Tint.Dots v = circleDots[i.ordinal()];
             if (v == null) continue;
             v.choose(i.circled(this, pour != Pour.NONE) ? Icon.Circle.WITH : Icon.Circle.WITHOUT);
-            v.setVisibility(icon == i ? View.VISIBLE : View.INVISIBLE);
+            see(v, icon == i);
         }
         muteDots.choose(muteTint);
-        muteDots.setVisibility(muteStyle == MuteStyle.WORD ? View.VISIBLE : View.INVISIBLE);
+        see(muteDots, muteStyle == MuteStyle.WORD);
         crossedDots.choose(crossed);
-        crossedDots.setVisibility(muteStyle == MuteStyle.CROSSED ? View.VISIBLE : View.INVISIBLE);
+        see(crossedDots, muteStyle == MuteStyle.CROSSED);
         warningWedge.set(warning);
-        warningWedge.setVisibility(warns ? View.VISIBLE : View.INVISIBLE);
-        boolean all = rotation.turns();
-        hidden = Rotation.hidden(this);
-        for (Tint.Dots v : new Tint.Dots[] {pourDots, sceneDots}) v.setHidden(all ? hidden : EnumSet.noneOf(Pour.class));
-        pourDots.choose(all ? pourAt : pour);
-        pourDots.setVisibility(all || pour.in(Pour.POURS) ? View.VISIBLE : View.INVISIBLE);
-        sceneDots.choose(all ? sceneAt : pour);
-        sceneDots.setVisibility(all || pour.in(Pour.SCENES) ? View.VISIBLE : View.INVISIBLE);
-        rotationDots.choose(rotation);
-        anySwitch.set(always);
-        largerSwitch.set(larger);
-        rowsDots.choose(Rotation.Rows.load(this));
+        see(warningWedge, warns);
         moveDots.choose(move);
-        moveDots.setVisibility(move != Move.NONE ? View.VISIBLE : View.INVISIBLE);
+        see(moveDots, move != Move.NONE);
         sizeDots.choose(resize);
-        sizeDots.setVisibility(resize != Resize.NONE ? View.VISIBLE : View.INVISIBLE);
+        see(sizeDots, resize != Resize.NONE);
         glowDots.choose(glowTint);
-        glowDots.setVisibility(glow ? View.VISIBLE : View.INVISIBLE);
+        see(glowDots, glow);
+        themes.header.setText(covered() ? "Theme \u2013 OK turns off the animation" : "Theme");
+        for (int i = 0; i < Rotation.values().length; i++) animations.views.get(i).setSelected(rotation.ordinal() == i);
+        for (LookPicture look : looks) look.cell.setSelected(look.chosen());
+
+        boolean on = daily != null;
+        surprise.say(on ? "On" : "Off");
+        String why = "Surprise me daily is choosing this.\n\nTo choose it yourself, turn that off, or keep today's look and change it from there.";
+        themes.replace(on ? why : null);
+        animations.replace(on ? why : null);
+        themes.say(on ? "Chosen daily" : lightByDay ? "Light by day" : theme.title);
+        themes.dot.set(tints[theme.ordinal()]);
+        themes.dot.setVisibility(on || lightByDay ? View.GONE : View.VISIBLE);
+        animations.say(on ? "Chosen daily" : rotation == Rotation.OFF ? "Off" : rotation == Rotation.SINGLE ? pour.title
+                : rotation == Rotation.ORDER ? "In order" : "Shuffled");
+        volumes.say(style.title);
+        int effects = (glow ? 1 : 0) + (move != Move.NONE ? 1 : 0) + (resize != Resize.NONE ? 1 : 0) + (growNumber && style.number ? 1 : 0);
+        changes.say(effects == 0 ? "Nothing extra" : effects > 1 ? effects + " effects" : glow ? "Glow" : move == Move.RAISE ? "Raise"
+                : move == Move.PRESS ? "Press" : resize == Resize.GROW ? "Grow" : resize == Resize.SHRINK ? "Shrink" : "Grow the number");
+        icons.say(icon == Icon.NONE ? "Hidden" : icon.title);
+        mutes.say(muteStyle.title);
+        labels.say(format == FormatStyle.HIDE ? "Hidden" : format.title);
+        today.setText(on ? daily.title() : kept ? "It's yours now" : "");
+        today.setVisibility(on || kept ? View.VISIBLE : View.GONE);
+        todayNote.setText(on ? "That's today's look. A new one arrives overnight."
+                : kept ? "You can change it like any other look." : "A theme, a color and sometimes an animation. Your own look comes back when you turn it off.");
+        anotherRow.setVisibility(on ? View.VISIBLE : View.GONE);
+        keepRow.setVisibility(on ? View.VISIBLE : View.GONE);
     }
 
-    /** Shows the current choices on the preview, and on the real pill if it's open. */
+    /** Shows the highlighted choice on the preview, and on the real pill if it's open. */
     private void show() {
         if (host == null) return;
         for (Theme t : Theme.values()) themePictures[t.ordinal()].setTheme(t, tints[t.ordinal()]);
@@ -849,64 +1207,33 @@ public class SettingsActivity extends Activity {
         warningPicture.setWarnAt(warning.volume);
         warningPicture.set(Style.FILL_NUMBER, warning.volume, 100, false);
         for (Icon i : Icon.values()) iconPictures[i.ordinal()].setCircle(i.circled(this, pour != Pour.NONE));
-        raisePicture.setVisibility(move == Move.PRESS ? View.INVISIBLE : View.VISIBLE);
-        pressPicture.setVisibility(move == Move.PRESS ? View.VISIBLE : View.INVISIBLE);
-        Theme now = previewTheme ? theme : Theme.now(theme, lightByDay);
-        // Named after what's chosen, not what's only being previewed, which would look chosen.
-        Rotation turns = Rotation.load(this);
-        Pour saved = turns.current(this);
-        boolean all = turns.turns(), pours = all || saved.in(Pour.POURS), scenes = all || saved.in(Pour.SCENES);
-        Pour poured = all ? pourAt : pours ? saved : Pour.COLOR, scene = all ? sceneAt : saved;
-        int color = tints[now.ordinal()].top;
-        if (poured.scene()) pourScene.set(poured, color); else pourPicture.set(poured, color);
-        pourScene.setVisibility(poured.scene() ? View.VISIBLE : View.INVISIBLE);
-        pourPicture.setVisibility(poured.scene() ? View.INVISIBLE : View.VISIBLE);
-        pourTitle.setText(pours ? poured.title : "Pour");
-        if (scenes) scenePicture.set(scene, color);
-        scenePicture.setVisibility(scenes ? View.VISIBLE : View.INVISIBLE);
-        motionPicture.setVisibility(scenes ? View.INVISIBLE : View.VISIBLE);
-        sceneTitle.setText(scenes ? scene.title : "Scenes");
-        Set<Pour> out = Rotation.hidden(this);
-        strike(pourTitle, all && out.contains(poured));
-        strike(sceneTitle, all && out.contains(scene));
-        rotationPicture.set(turns);
-        rotationTitle.setText(turns.title);
-        Rotation.Rows rows = Rotation.Rows.load(this);
-        rowsPicture.set(rows);
-        rowsTitle.setText(rows.title);
-        enable(rowsRow, all);
-        for (LinearLayout row : lookRows) enable(row, turns != Rotation.OFF); // or OK there would turn them back on
-        boolean off = turns == Rotation.OFF; // past them, not on to another column
-        rotationRow.setNextFocusDownId(off ? firstVolume.getId() : View.NO_ID);
-        firstVolume.setNextFocusUpId(off ? rotationRow.getId() : View.NO_ID);
-        animationsHeader.setText(all ? "Animations \u2013 hold OK to hide one" : "Animations");
-        boolean own = covers(Theme.load(this), turns, saved);
-        themeHeader.setText(own ? "Theme \u2013 OK turns off the animation" : "Theme");
-        dim(own, themeRows);
-        // What's saved counts, not what's only being previewed.
-        dim(Icon.load(this) == Icon.NONE, iconRows);
-        dim(FormatStyle.load(this) == FormatStyle.HIDE, formatRows);
-        dim(!FormatStyle.labelsStereo(this), stereoRow);
-        boolean grows = Style.load(this).number; // or there's nothing to grow
-        enable(growRow, grows);
-        aboveGrow.setNextFocusDownId(grows ? View.NO_ID : aboveGrow.getId()); // not on to another column
+        see(raisePicture, move != Move.PRESS);
+        see(pressPicture, move == Move.PRESS);
         sizePicture.setShrinks(resize == Resize.SHRINK);
+
+        // What's saved counts, not what's only being previewed.
+        Rotation turns = Rotation.load(this);
+        Set<Pour> out = Rotation.hidden(this);
+        Theme now = Theme.now(theme, lightByDay);
+        for (LookPicture look : looks) {
+            look.picture.set(look.look, tints[now.ordinal()].top);
+            look.picture.setAlpha(turns.turns() && out.contains(look.look) ? 0.25f : 1);
+        }
+        see(whichRows, turns.turns());
+        for (int i = 0; i < Rotation.values().length; i++) animations.views.get(i).setNextFocusDownId(turns.turns() ? whichRows.getId() : View.NO_ID); // or it would be passed by
+        whichRows.setText(Rotation.Rows.load(this).title);
+        boolean picture = highlighted instanceof LookPicture;
+        lookName.setText(picture ? ((LookPicture) highlighted).look.title + (turns.turns() && out.contains(pour) ? " \u2013 left out" : "")
+                : turns == Rotation.OFF ? "" : turns == Rotation.SINGLE ? turns.current(this).title : "Every 15 minutes");
+        enable(growRow, Style.load(this).number); // or there's nothing to grow
         shownStyle = style;
         draw(host);
         if (VolumeNumberService.host != null) draw(VolumeNumberService.host);
     }
 
-    /** Crosses out a look that doesn't get a turn. */
-    private static void strike(TextView title, boolean out) {
-        int flags = title.getPaintFlags();
-        title.setPaintFlags(out ? flags | Paint.STRIKE_THRU_TEXT_FLAG : flags & ~Paint.STRIKE_THRU_TEXT_FLAG);
-        title.setAlpha(out ? 0.5f : 1);
-        ((LinearLayout) title.getParent()).getChildAt(0).setAlpha(out ? 0.4f : 1);
-    }
-
     private void draw(PillHost to) {
-        Theme now = previewTheme ? theme : Theme.now(theme, lightByDay);
-        to.pill.setTheme(now, tints[now.ordinal()]);
+        Theme now = daily != null ? daily.theme : previewTheme ? theme : Theme.now(theme, lightByDay);
+        to.pill.setTheme(now, daily != null ? daily.tint : tints[now.ordinal()]);
         to.pill.setWarnAt(warns ? warning.volume : 0);
         boolean tv = always && !VolumeNumberService.isArcActive(getSystemService(AudioManager.class));
         to.setSize(larger, tv);
@@ -915,7 +1242,7 @@ public class SettingsActivity extends Activity {
         to.pill.setLook(icon, format.apply(previewStereo ? Format.STEREO : sample, stereo),
                 allowed.and(new Modes(live.night || previewModes.night, live.speech || previewModes.speech)));
         to.pill.setMuteStyle(muteStyle, crossed, muteTint);
-        to.setEffects(glow, glowTint, move, resize, growNumber, pour);
+        to.setEffects(glow, glowTint, move, resize, growNumber, daily != null ? daily.pour : pour);
         float volume = setVolume(to);
         to.settle(volume); // only the remote's volume keys pour, or it would at every row
         to.react(volume, true);
@@ -966,14 +1293,16 @@ public class SettingsActivity extends Activity {
     }
 
     /** On to the right, off to the left. */
-    private static final class Switch extends View {
+    private abstract static class Switch extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private boolean on;
 
         Switch(Context context) { super(context); }
 
-        void set(boolean on) {
-            this.on = on;
+        abstract boolean on();
+
+        void update() {
+            on = on();
             invalidate();
         }
 
@@ -983,6 +1312,27 @@ public class SettingsActivity extends Activity {
             canvas.drawRoundRect(0, 0, w, h, r, r, paint);
             paint.setColor(0xFFFFFFFF);
             canvas.drawCircle(on ? w - r : r, r, r * 0.74f, paint);
+        }
+    }
+
+    /** The theme's color, in the list. */
+    private static final class Dot extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        Dot(Context context) { super(context); }
+
+        void set(Tint tint) {
+            paint.setColor(tint.bottom);
+            invalidate();
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            float r = getWidth() / 2f;
+            int color = paint.getColor();
+            paint.setColor(0xFF80868B); // a rim, so white shows up when it's highlighted
+            canvas.drawCircle(r, r, r, paint);
+            paint.setColor(color);
+            canvas.drawCircle(r, r, r - getResources().getDisplayMetrics().density * 0.7f, paint);
         }
     }
 }
