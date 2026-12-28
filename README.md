@@ -4,7 +4,7 @@
 
 Shows your soundbar's volume inside the TV's own volume pill on Google TV, along with the live sound format from your sound system.
 
-Some TVs show a volume number for their own speakers but not for a soundbar on HDMI ARC or eARC. This small app fills that gap. It used to be called ARC Volume Number.
+Some TVs show a volume number for their own speakers but not for a soundbar on HDMI ARC or eARC. This small app fills that gap.
 
 It's free. If you like it, you can [buy me a coffee](#support-the-project).
 
