@@ -75,18 +75,39 @@ How well it knows what you're watching depends on the TV:
 
 ## What it works with
 
-Built for and tested on two setups:
+Built for two TVs, and tested on those and one streaming box:
 
 - A **Hisense U7 (100U75QG) with Android 14** and a **Sonos Arc Ultra** on eARC. It covers the TV's own volume pill.
 - A **Sony XBR-65X750D with Android 9** and a **Sonos Amp** on ARC, with an **Apple TV**. It covers the Apple TV's thin optional volume bar, which has no number (**Settings > Remotes and Devices > On-Screen Volume Display** on the Apple TV).
+- An **onn. 4K Plus** streaming box with Android 14, plugged into an LG TV. It works, but only after [changing a few settings](#streaming-boxes).
 
 - It's been tested on Android 9 and newer. Older versions haven't been tested, and the app won't install on them as it is.
-- The size and position of the pill match those two. Other TVs draw theirs differently, so it may not line up. **Move the pill**, under **More**, can fix the position but not the shape.
+- The size and position of the pill match those two TVs, and the onn. box's own volume display too. Other TVs draw theirs differently, so it may not line up. **Move the pill**, under **More**, can fix the position but not the shape.
 - On the Sony, the TV's own bar at the bottom left isn't covered.
 - It shows only while a sound system is in use, unless you turn on **Show on any speakers**. The pill is taller on the TV's own speakers, to cover the taller bar the Hisense shows then. **Larger pill** makes it wider too. Both are under **More**. On a TV that puts its own volume display somewhere else, you'd then see both.
 - The volume number works with any brand, but the TV has to know the soundbar's volume.
 - The sound format needs one of the [sound systems below](#sound-systems) on the same network. The Night Sound and Speech Enhancement icons work with Sonos, and should work with Sony's night and voice modes.
 - With more than one TV on Sonos, each TV finds its own by matching the volume. There's nothing to choose. If two have the same volume, it waits until one changes.
+
+### Streaming boxes
+
+Look Hear can run on an Android TV or Google TV box, but it can only show the box's own volume. Usually the box sends its sound at full volume and the TV sets the level, so there's nothing for the app to show. For the pill to appear, the box has to control the volume.
+
+This is what worked on an **onn. 4K Plus** with an LG TV:
+
+1. In Look Hear, turn on **More > Show on any speakers**.
+2. On the box, go to **Settings > Display & Sound > HDMI-CEC** and turn it off. With CEC on, this box keeps its volume at full and ignores volume buttons.
+3. Go to **Settings > Remotes & Accessories > Set up remote buttons > Volume control** and choose the box instead of the TV.
+4. In the same place, set **Power button** to the TV, so the remote can still turn it on and off.
+
+What to expect:
+
+- The pill shows the box's volume, which goes up to 25 on this one. The TV has a separate volume of its own, so set that to a comfortable level and leave it.
+- The pill covers the box's own volume display, but that one slides in from the side, so you can see it move underneath for a moment.
+- The TV's own remote still changes the TV's volume and shows the TV's own display. Look Hear can't see or cover that.
+- With CEC off, the box and the TV don't switch each other on or change inputs.
+
+Other boxes and TVs may behave differently, and other onn. models haven't been tested yet. If you try one, please [report how it goes](#report-your-tv).
 
 ### Sound systems
 
@@ -225,7 +246,7 @@ To update, install the new APK the same way. Your settings are kept. To remove t
 | --- | --- |
 | `INSTALL_FAILED_OLDER_SDK` | The TV has Android 8 or older, which the app doesn't support. |
 | `failed to connect` | Check the port on the Wireless debugging screen. It changes each time you turn it on. |
-| No number appears | Check that the app is on in Accessibility settings and that the sound goes through HDMI ARC or eARC. |
+| No number appears | Check that the app is on in Accessibility settings and that the sound goes through HDMI ARC or eARC. On a streaming box, see [Streaming boxes](#streaming-boxes). |
 | It stops after a restart | Wait two minutes, then check step 5. |
 | It isn't lined up with the TV's own pill | Use **More > Move the pill**. |
 | An input has the wrong look | See [A look for each input](#a-look-for-each-input). |
