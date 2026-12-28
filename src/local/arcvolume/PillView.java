@@ -159,6 +159,8 @@ class PillView extends View {
     }
 
     /** Whether the number is in pixels, and how tall it is then. */
+    private static final float SIGN = 36; // dp
+
     private boolean pixelated() { return theme.pixels() || pour == Pour.RACE; }
     private float pixelsTall() { return pour == Pour.RACE ? (numberGrows && !muted ? numberSize() : 24) * 0.63f : numberSize() * 0.72f; }
 
@@ -510,6 +512,9 @@ class PillView extends View {
         return muted && muteStyle == MuteStyle.CROSSED && crossed != MuteStyle.Crossed.NUMBER;
     }
 
+    /** Whether there's a road sign in the number's place. */
+    private boolean signed() { return muted && pour == Pour.RACE && slice < 0; }
+
     /** The icon to show at the bottom: never the same thing as the crossed-out one. */
     private Icon icon() {
         if (!silenced()) return icon;
@@ -586,6 +591,10 @@ class PillView extends View {
     /** The stepped border of an 8-bit theme, with the pill's color inside it. */
     private void drawFrame(Canvas canvas, int w, int h) {
         boolean pocket = theme == Theme.POCKET;
+        if (slice >= 0) { // a thumbnail has its own frame
+            canvas.drawColor(background());
+            return;
+        }
         paint.setColor(pocket ? theme.ink : theme.pill);
         canvas.drawPath(capsule, paint);
         if (!pocket) {
@@ -702,7 +711,8 @@ class PillView extends View {
         boolean onTop = pour == Pour.RACE; // all of it, so it never covers the car
         if (onTop) gap = 5;
         if (onTop && !silenced() && numbered()) number = pixelsTall();
-        float y = !onTop ? top + gap : numbered() ? NUMBER_ON_TOP_Y - number / 2 : 18;
+        if (signed()) number = SIGN;
+        float y = !onTop ? top + gap : signed() ? 8 : numbered() ? NUMBER_ON_TOP_Y - number / 2 : 18;
         numberSpot = formatSpot = modesSpot = Float.NaN;
         if (numbered()) {
             numberSpot = y + number / 2;
@@ -781,17 +791,23 @@ class PillView extends View {
 
     /** A border that lights up to the volume's height. */
     private void drawEdge(Canvas canvas, int w, int h) {
-        float in = EDGE * dp / 2, round = w / 2f - in;
+        float in = EDGE * dp / 2, round = w / 2f - in, first = in, last = h - in;
+        if (slice >= 0) { // around the thumbnail, just inside its frame
+            in += dp;
+            round = Tile.ROUND_DP * dp - in;
+            first = slice * dp - getHeight() / 2f + in;
+            last = slice * dp + getHeight() / 2f - in;
+        }
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(EDGE * dp);
         paint.setColor(TRACK);
-        canvas.drawRoundRect(in, in, w - in, h - in, round, round, paint);
+        canvas.drawRoundRect(in, first, w - in, last, round, round, paint);
         if (style.fill) {
             canvas.save();
             canvas.clipRect(0, h * (1 - shown), w, h);
             paint.setColor(levelTop());
             if (pour == Pour.SAND && !loud()) paint.setShader(sandTexture());
-            canvas.drawRoundRect(in, in, w - in, h - in, round, round, paint);
+            canvas.drawRoundRect(in, first, w - in, last, round, round, paint);
             paint.setShader(null);
             canvas.restore();
         }
@@ -856,6 +872,10 @@ class PillView extends View {
 
     /** The number, shrunk if it's too wide, like 100 or Mute. */
     private void drawNumber(Canvas canvas, float x) {
+        if (signed()) {
+            Pixels.noSound(canvas, x, numberY * dp, SIGN * dp, paint);
+            return;
+        }
         if (silenced()) {
             drawSilenced(canvas, x);
             return;

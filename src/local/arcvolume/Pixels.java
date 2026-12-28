@@ -15,6 +15,7 @@ final class Pixels {
             {"###", "#..", "##.", "#..", "###"}};
     private static final String ORDER = "0123456789MUTE";
     static final int ROWS = 5;
+    private static final int RED = 0xFFC62828;
 
     private Pixels() { }
 
@@ -44,6 +45,47 @@ final class Pixels {
         }
         p.setAntiAlias(true);
         return across * size;
+    }
+
+    private static final int SIGN = 18; // cells across
+
+    /** A round road sign that forbids sound, around this point and this wide. Only its edge is blocky, so the speaker is clear. */
+    static void noSound(Canvas c, float x, float y, float wide, Paint p) {
+        float cell = Math.round(wide / SIGN), left = Math.round(x - SIGN * cell / 2), top = Math.round(y - SIGN * cell / 2);
+        p.setAntiAlias(false);
+        for (int in = 0; in <= 2; in += 2) {
+            p.setColor(in == 0 ? RED : 0xFFFFFFFF);
+            float r = SIGN / 2f - in;
+            for (int j = in; j < SIGN - in; j++) {
+                float up = j + 0.5f - SIGN / 2f, half = Math.round(Math.sqrt(r * r - up * up));
+                c.drawRect(left + (SIGN / 2f - half) * cell, top + j * cell, left + (SIGN / 2f + half) * cell, top + (j + 1) * cell, p);
+            }
+        }
+        p.setAntiAlias(true);
+        x = left + SIGN * cell / 2;
+        y = top + SIGN * cell / 2;
+        float u = (SIGN - 4) * cell / 24;
+        Path speaker = new Path();
+        speaker.moveTo(x - 9 * u, y - 3.2f * u);
+        speaker.lineTo(x - 5 * u, y - 3.2f * u);
+        speaker.lineTo(x + 0.2f * u, y - 8 * u);
+        speaker.lineTo(x + 0.2f * u, y + 8 * u);
+        speaker.lineTo(x - 5 * u, y + 3.2f * u);
+        speaker.lineTo(x - 9 * u, y + 3.2f * u);
+        speaker.close();
+        p.setColor(0xFF14161F);
+        c.drawPath(speaker, p);
+        Paint.Cap cap = p.getStrokeCap();
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeCap(Paint.Cap.BUTT);
+        p.setStrokeWidth(2.1f * u);
+        for (float r = 3.6f; r < 8; r += 4) c.drawArc(x + (0.6f - r) * u, y - r * u, x + (0.6f + r) * u, y + r * u, -48, 96, false, p);
+        p.setColor(RED);
+        p.setStrokeWidth(1.9f * cell);
+        float r = (SIGN / 2f - 1) * cell * 0.7071f;
+        c.drawLine(x - r, y - r, x + r, y + r, p);
+        p.setStyle(Paint.Style.FILL);
+        p.setStrokeCap(cap);
     }
 
     static void cells(Canvas c, String[] rows, float x, float y, float size, Paint p) {

@@ -1,0 +1,229 @@
+package local.arcvolume;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import java.io.UnsupportedEncodingException;
+import java.net.URLEncoder;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * Says what this TV and its sound system told the app, and puts it in a QR code that opens a
+ * filled-in GitHub form on a phone. The app itself sends nothing.
+ */
+public class ReportActivity extends Activity {
+    private static final String FORM = "https://github.com/Fofer/look-hear/issues/new";
+    private static final int TEXT = 0xFFE8EAED, DIM = 0xFF9AA0A6, DARK = 0xFF202124;
+    private static final int CODE_DP = 330;
+    private static final long SETTLE_MS = 1200; // so the code holds still while the volume changes
+
+    private SoundSystem.Finder sounds;
+    private SoundSystem.Sound sound; // null until it has been asked
+    private LinearLayout table;
+    private Code code;
+    private static final int TRIES = 6;
+    private int tries;
+    private final Runnable ask = new Runnable() {
+        @Override public void run() { ask(); }
+    };
+    private final Runnable update = new Runnable() {
+        @Override public void run() { show(); }
+    };
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        sounds = new SoundSystem.Finder(this);
+        LinearLayout root = new LinearLayout(this);
+        root.setBackgroundColor(DARK);
+        root.setGravity(Gravity.CENTER_VERTICAL);
+        root.setPadding(dp(48), 0, dp(128), 0); // the volume pill opens on the right
+
+        LinearLayout left = new LinearLayout(this);
+        left.setOrientation(LinearLayout.VERTICAL);
+        left.addView(label("Report your TV", 24, TEXT));
+        TextView how = label("Tell us how Look Hear works on your TV. Change the volume a few times, then scan the code with your phone.", 14, DIM);
+        how.setPadding(0, dp(4), 0, dp(12));
+        left.addView(how);
+        table = new LinearLayout(this);
+        table.setOrientation(LinearLayout.VERTICAL);
+        left.addView(table);
+        TextView privacy = label("Nothing is sent until you submit the form on your phone. It has only what's listed here and your last few volume changes.", 12, DIM);
+        privacy.setPadding(0, dp(12), 0, 0);
+        left.addView(privacy);
+        String page = getString(R.string.support);
+        if (!page.isEmpty()) {
+            TextView support = label("Support the developer: " + page, 14, TEXT);
+            support.setPadding(0, dp(12), 0, 0);
+            left.addView(support);
+        }
+        root.addView(left, new LinearLayout.LayoutParams(0, -2, 1));
+
+        code = new Code(this);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(CODE_DP), dp(CODE_DP));
+        p.leftMargin = dp(36);
+        root.addView(code, p);
+        setContentView(root);
+        show();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        VolumeLog.listener = new Runnable() {
+            @Override public void run() {
+                table.removeCallbacks(update);
+                table.postDelayed(update, SETTLE_MS);
+            }
+        };
+        show();
+        tries = 0;
+        if (SoundSystem.wanted(this)) ask.run();
+    }
+
+    private void ask() {
+        sounds.read(Modes.NONE, new SoundSystem.Callback() {
+            @Override public void onSound(final SoundSystem.Sound s) {
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        // Finding one that isn't known yet takes a few seconds.
+                        boolean again = s.name == null && ++tries < TRIES;
+                        if (again) table.postDelayed(ask, 1500);
+                        else sound = s;
+                        show();
+                    }
+                });
+            }
+        });
+    }
+
+    @Override protected void onPause() {
+        VolumeLog.listener = null;
+        table.removeCallbacks(update);
+        table.removeCallbacks(ask);
+        super.onPause();
+    }
+
+    @Override protected void onDestroy() {
+        sounds.close();
+        super.onDestroy();
+    }
+
+    private void show() {
+        Map<String, String> facts = facts(this, sound);
+        table.removeAllViews();
+        for (Map.Entry<String, String> e : facts.entrySet()) {
+            LinearLayout row = new LinearLayout(this);
+            row.setPadding(0, dp(5), 0, dp(5));
+            row.addView(label(e.getKey(), 14, DIM), new LinearLayout.LayoutParams(dp(140), -2));
+            row.addView(label(e.getValue(), 14, TEXT), new LinearLayout.LayoutParams(0, -2, 1));
+            table.addView(row);
+        }
+        code.set(QrCode.of(link(facts, VolumeLog.text())));
+    }
+
+    static Map<String, String> facts(Context c, SoundSystem.Sound sound) {
+        AudioManager audio = c.getSystemService(AudioManager.class);
+        int output = VolumeNumberService.arcType(audio);
+        int max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+        Map<String, String> out = new LinkedHashMap<>();
+        out.put("TV", Build.MANUFACTURER + " " + Build.MODEL + ", Android " + Build.VERSION.RELEASE);
+        String none = SoundSystem.wanted(c) ? "Looking\u2026" : "Not checked";
+        out.put("Sound system", sound == null ? none : sound.name == null ? "Not recognized" : model(sound.name));
+        out.put("Connection", output == AudioDeviceInfo.TYPE_HDMI_ARC ? "HDMI ARC"
+                : output == 0 ? "Not HDMI ARC or eARC" : "HDMI eARC");
+        out.put("Volume from the TV", !VolumeNumberService.enabled(c) ? "Turn on Look Hear in Accessibility first"
+                : VolumeLog.verdict(max));
+        String format = sound == null ? none : sound.format.toString();
+        if (format.isEmpty()) format = "None found";
+        if (sound != null && sound.raw != null && !sound.raw.isEmpty()) {
+            format += " (" + sound.raw.substring(0, Math.min(60, sound.raw.length())) + ")"; // to see if it's been understood
+        }
+        out.put("Sound format", format);
+        out.put("Look Hear", version(c));
+        return out;
+    }
+
+    /** Leaves out the room's name, which is private: "Sonos Arc Ultra (Den)". */
+    static String model(String name) {
+        int room = name.indexOf(" (");
+        return room < 0 ? name : name.substring(0, room);
+    }
+
+    static String link(Map<String, String> facts, String log) {
+        StringBuilder body = new StringBuilder();
+        body.append("TV model, from its settings or the label on the back:\n\n");
+        body.append("Soundbar or receiver model:\n\n");
+        body.append("What do you see when you change the volume?\n\n\n---\n");
+        for (Map.Entry<String, String> e : facts.entrySet()) {
+            body.append(e.getKey()).append(": ").append(e.getValue().replace("\u2026", "")).append('\n');
+        }
+        if (!log.isEmpty()) body.append("\nVolume log, with the seconds between:\n").append(log);
+        return FORM + "?title=" + encode("TV report: " + facts.get("TV")) + "&body=" + encode(body.toString());
+    }
+
+    private static String encode(String text) {
+        try {
+            return URLEncoder.encode(text, "UTF-8");
+        } catch (UnsupportedEncodingException e) {
+            throw new AssertionError(e); // every Android has it
+        }
+    }
+
+    private static String version(Context c) {
+        try {
+            return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName;
+        } catch (PackageManager.NameNotFoundException e) {
+            return "?";
+        }
+    }
+
+    private TextView label(String text, int sp, int color) {
+        TextView v = new TextView(this);
+        v.setText(text);
+        v.setTextSize(sp);
+        v.setTextColor(color);
+        return v;
+    }
+
+    private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
+
+    /** The code on white, with every square the same whole number of pixels, or phones have trouble with it. */
+    static final class Code extends View {
+        private static final int EDGE = 4; // squares of white around it, which the standard asks for
+        private final Paint paint = new Paint();
+        private QrCode code;
+
+        Code(Context c) { super(c); }
+
+        void set(QrCode code) {
+            this.code = code;
+            invalidate();
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            if (code == null) return;
+            int all = code.size + 2 * EDGE, each = Math.max(1, Math.min(getWidth(), getHeight()) / all);
+            int x = (getWidth() - each * all) / 2, y = (getHeight() - each * all) / 2;
+            paint.setColor(0xFFFFFFFF);
+            canvas.drawRect(x, y, x + each * all, y + each * all, paint);
+            paint.setColor(0xFF000000);
+            x += EDGE * each;
+            y += EDGE * each;
+            for (int r = 0; r < code.size; r++) {
+                for (int c = 0; c < code.size; c++) {
+                    if (code.dark(r, c)) canvas.drawRect(x + c * each, y + r * each, x + (c + 1) * each, y + (r + 1) * each, paint);
+                }
+            }
+        }
+    }
+}

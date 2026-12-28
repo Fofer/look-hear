@@ -3,12 +3,12 @@ package local.arcvolume;
 import android.app.Activity;
 import android.graphics.Paint;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Canvas;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.media.AudioManager;
 import android.os.Bundle;
-import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -22,7 +22,7 @@ import java.util.Set;
 
 /** Remote-friendly settings; the preview follows the highlighted row. */
 public class SettingsActivity extends Activity {
-    private static final int RESET_DP = 84;
+    private static final int RESET_DP = 64;
     private static final int TEXT = 0xFFE8EAED, DIM = 0xFF9AA0A6, DARK = 0xFF202124;
 
     private Theme theme;
@@ -104,6 +104,10 @@ public class SettingsActivity extends Activity {
     private TextView status;
     private TextView system;
     private SoundSystem.Finder sounds;
+    private int tries;
+    private final Runnable ask = new Runnable() {
+        @Override public void run() { ask(); }
+    };
 
     /** One row. choose() previews it in memory; click() makes the change that gets saved. */
     /** What the preview acts out on an animation's row, as the volume may not change with nothing playing. Below 0 is muted. */
@@ -489,9 +493,20 @@ public class SettingsActivity extends Activity {
         FrameLayout.LayoutParams over = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.RIGHT);
         over.rightMargin = dp(VolumeNumberService.rightDp());
         screen.addView(top, over);
+        LinearLayout below = column();
+        View report = addReport(below);
+        report.setId(View.generateViewId());
+        report.setNextFocusUpId(anyRow.getId());
+        corner.getChildAt(0).setNextFocusUpId(report.getId()); // past the preview
+        anyRow.setNextFocusDownId(report.getId()); // it's right below the switch
+        FrameLayout.LayoutParams third = new FrameLayout.LayoutParams(dp(RESET_DP), -2, Gravity.TOP | Gravity.RIGHT);
+        third.rightMargin = under.rightMargin;
+        third.topMargin = dp(52); // about right, as moving with the remote goes by this and not the translation
+        screen.addView(below, third);
         main.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
             @Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
                 top.setTranslationY(Math.max(dp(4), t + name.getTop() + (name.getHeight() - top.getMeasuredHeight()) / 2f));
+                below.setTranslationY(top.getTranslationY() + top.getMeasuredHeight() + dp(6) - third.topMargin);
             }
         });
         setContentView(screen);
@@ -502,6 +517,7 @@ public class SettingsActivity extends Activity {
 
     @Override protected void onPause() {
         screen = null;
+        system.removeCallbacks(ask);
         stopActing();
         super.onPause();
     }
@@ -510,20 +526,28 @@ public class SettingsActivity extends Activity {
         super.onResume();
         screen = this;
         makeWay();
-        // The setting itself, as AccessibilityManager only lists services that have finished starting.
-        String enabled = Settings.Secure.getString(getContentResolver(),
-                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-        boolean on = enabled != null && enabled.contains(getPackageName() + "/");
+        boolean on = VolumeNumberService.enabled(this);
         status.setVisibility(on ? View.GONE : View.VISIBLE);
         boolean ask = format != FormatStyle.HIDE || allowed.any(); // turned off means no network use
         system.setVisibility(ask ? View.VISIBLE : View.GONE);
         if (!ask) return;
         system.setText("Sound system: looking\u2026");
+        tries = 0;
+        ask();
+    }
+
+    private void ask() {
         sounds.read(allowed, new SoundSystem.Callback() {
             @Override public void onSound(final SoundSystem.Sound sound) {
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
+                        if (screen != SettingsActivity.this) return;
+                        if (sound.name == null && ++tries < 6) { // finding one that isn't known yet takes a few seconds
+                            system.postDelayed(ask, 1500);
+                            return;
+                        }
                         system.setText("Sound system: " + (sound.name != null ? sound.name
+                                + (sound.raw != null ? ", which is new here. Report your TV to say if it works" : "")
                                 : "not recognized or not playing the TV, so only the volume shows"));
                         live = sound.modes;
                         Format f = sound.format;
@@ -612,16 +636,7 @@ public class SettingsActivity extends Activity {
         row.setBackground(bg);
         row.setDefaultFocusHighlightEnabled(false);
 
-        GradientDrawable corners = new GradientDrawable();
-        corners.setColor(Theme.TILE);
-        corners.setCornerRadius(dp(6));
-        picture.setBackground(corners);
-        picture.setClipToOutline(true);
-        GradientDrawable rim = new GradientDrawable(); // so dark themes stand out from the background
-        rim.setStroke(dp(1), Theme.FILL.button);
-        rim.setCornerRadius(dp(6));
-        picture.setForeground(rim);
-        row.addView(picture, new LinearLayout.LayoutParams(dp(PillView.WIDTH_DP), dp(29)));
+        row.addView(new Tile(this, picture), new LinearLayout.LayoutParams(dp(PillView.WIDTH_DP), dp(29)));
 
         final TextView title = label(text, 14, TEXT);
         title.setPadding(dp(10), 0, 0, 0);
@@ -690,6 +705,36 @@ public class SettingsActivity extends Activity {
         return row;
     }
 
+    private View addReport(LinearLayout list) {
+        ImageView picture = new ImageView(this);
+        picture.setImageResource(R.drawable.report);
+        picture.setScaleType(ImageView.ScaleType.CENTER);
+        LinearLayout row = add(list, "Report\nyour TV", picture, new Row() {
+            @Override boolean chosen() { return false; }
+            @Override void choose() { }
+        });
+        narrow(row);
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { startActivity(new Intent(SettingsActivity.this, ReportActivity.class)); }
+        });
+        return row;
+    }
+
+    /** Puts the name below the picture, for the corner. Returns the name. */
+    private TextView narrow(LinearLayout row) {
+        TextView title = (TextView) row.getChildAt(1);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setGravity(Gravity.CENTER);
+        row.setPadding(0, dp(6), 0, dp(5));
+        row.removeViewAt(2); // it never has a check mark
+        title.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
+        title.setPadding(0, dp(3), 0, 0);
+        title.setGravity(Gravity.CENTER);
+        title.setTextSize(12);
+        title.setLines(2);
+        return title;
+    }
+
     /** Highlighting it previews the original look; OK twice brings that back. */
     private void addReset(LinearLayout list) {
         final String text = "Reset to\ndefaults";
@@ -710,17 +755,7 @@ public class SettingsActivity extends Activity {
                 title[0].setText(text);
             }
         });
-        title[0] = (TextView) row.getChildAt(1);
-        // It's narrow, so the name goes below the picture.
-        row.setOrientation(LinearLayout.VERTICAL);
-        row.setGravity(Gravity.CENTER);
-        row.setPadding(0, dp(6), 0, dp(5));
-        row.removeViewAt(2); // it never has a check mark
-        title[0].setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
-        title[0].setPadding(0, dp(3), 0, 0);
-        title[0].setGravity(Gravity.CENTER);
-        title[0].setTextSize(12);
-        title[0].setLines(2);
+        title[0] = narrow(row);
         row.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (sure[0]) {

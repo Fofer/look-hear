@@ -15,6 +15,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
 import android.os.SystemClock;
+import android.provider.Settings;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.ViewTreeObserver;
@@ -40,6 +41,9 @@ public class VolumeNumberService extends AccessibilityService {
     private static final String VOLUME_CHANGED = "android.media.VOLUME_CHANGED_ACTION";
     private static final String MUTE_CHANGED = "android.media.STREAM_MUTE_CHANGED_ACTION";
     private static final String EXTRA_STREAM = "android.media.EXTRA_VOLUME_STREAM_TYPE";
+    private static final String EXTRA_VALUE = "android.media.EXTRA_VOLUME_STREAM_VALUE";
+    private static final String EXTRA_BEFORE = "android.media.EXTRA_PREV_VOLUME_STREAM_VALUE";
+    private static final String EXTRA_FLAGS = "android.media.EXTRA_VOLUME_FLAGS"; // only some makers, such as TCL, add it
 
     // From TvSystemUI: dialog timeout, pill width and right margin.
     private static final long PILL_TIMEOUT_MS = 3000;
@@ -132,6 +136,9 @@ public class VolumeNumberService extends AccessibilityService {
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
             if (intent.getIntExtra(EXTRA_STREAM, -1) != AudioManager.STREAM_MUSIC) return;
+            if (VOLUME_CHANGED.equals(intent.getAction())) {
+                VolumeLog.announced(intent.getIntExtra(EXTRA_BEFORE, -1), intent.getIntExtra(EXTRA_VALUE, -1), intent.getIntExtra(EXTRA_FLAGS, -1));
+            }
             if (isArcActive() || always(context)) refresh(); else hideNumber();
         }
     };
@@ -162,6 +169,12 @@ public class VolumeNumberService extends AccessibilityService {
         handler.postDelayed(prepare, PREPARE_MS);
     }
 
+    /** The setting itself, as AccessibilityManager only lists services that have finished starting. */
+    static boolean enabled(Context c) {
+        String all = Settings.Secure.getString(c.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+        return all != null && all.contains(c.getPackageName() + "/");
+    }
+
     /** Whether to show it on any speakers, and not only on a sound system. */
     static boolean always(Context c) { return Style.prefs(c).getBoolean("always", false); }
 
@@ -170,21 +183,25 @@ public class VolumeNumberService extends AccessibilityService {
     /** The TV already draws its own number for its built-in speakers. */
     private boolean isArcActive() { return isArcActive(audio); }
 
-    static boolean isArcActive(AudioManager audio) {
+    static boolean isArcActive(AudioManager audio) { return arcType(audio) != 0; }
+
+    /** AudioDeviceInfo's type for ARC or eARC, or 0 if neither is in use. */
+    static int arcType(AudioManager audio) {
         // Before Android 13 there's no way to ask what's in use, only what's connected.
         List<AudioDeviceInfo> devices = Build.VERSION.SDK_INT >= 33 ? audio.getAudioDevicesForAttributes(MEDIA)
                 : Arrays.asList(audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS));
         for (AudioDeviceInfo d : devices) {
             int type = d.getType();
-            if (type == AudioDeviceInfo.TYPE_HDMI_ARC || type == AudioDeviceInfo.TYPE_HDMI_EARC) return true;
+            if (type == AudioDeviceInfo.TYPE_HDMI_ARC || type == AudioDeviceInfo.TYPE_HDMI_EARC) return type;
         }
-        return false;
+        return 0;
     }
 
     /** Shows the current volume; restarts the timeout only if it changed. */
     private void refresh() {
         int volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
         boolean muted = audio.isStreamMute(AudioManager.STREAM_MUSIC);
+        VolumeLog.read(volume, muted);
         Style style = Style.load(this);
         String text = style + (muted ? " Mute" : " " + volume);
         if (number != null && text.equals(shown)) return;
@@ -365,6 +382,7 @@ public class VolumeNumberService extends AccessibilityService {
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
         CharSequence name = event.getClassName();
         if (name == null || !name.toString().contains(".volume.") || !(isArcActive() || always(this))) return;
+        VolumeLog.popup();
         if (number == null) pillAt = event.getEventTime();
         refresh();
     }

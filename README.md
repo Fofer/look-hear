@@ -2,9 +2,11 @@
 
 **The On-Screen Volume Display Enhancer**
 
-Shows your soundbar's volume inside the TV's own volume pill on Google TV, along with the live sound format from Sonos.
+Shows your soundbar's volume inside the TV's own volume pill on Google TV, along with the live sound format from your sound system.
 
 Some TVs show a volume number for their own speakers but not for a soundbar on HDMI ARC or eARC. This small app fills that gap. It used to be called ARC Volume Number.
+
+It's free. If you like it, you can [buy me a coffee](#support-the-project).
 
 ## The themes
 
@@ -19,7 +21,7 @@ Some TVs show a volume number for their own speakers but not for a soundbar on H
 ## What it does
 
 - Shows the volume as a number, a level, or both.
-- Shows the sound format a Sonos soundbar is receiving, such as Dolby Atmos or DTS 5.1. Labels for plain stereo are optional.
+- Shows the sound format the soundbar or receiver is getting, such as Dolby Atmos or DTS 5.1. That works with Sonos, and [four more brands need testers](#sound-systems). Labels for plain stereo are optional.
 - Shows an icon when Night Sound or Speech Enhancement is on.
 - Spaces everything to suit what you've chosen to show.
 - Lets you choose the icon at the bottom of the pill, with or without a circle behind it.
@@ -37,7 +39,7 @@ Some TVs show a volume number for their own speakers but not for a soundbar on H
 
 ## The settings
 
-![The settings screen, with a live preview of the pill on the right](https://files.catbox.moe/4niand.png)
+![The settings screen, with a live preview of the pill on the right](https://files.catbox.moe/j091xm.png)
 
 ## What it works with
 
@@ -50,9 +52,24 @@ Built for and tested on two setups:
 - The size and position of the pill match those two. Other TVs draw theirs differently, so it probably won't line up.
 - On the Sony, the TV's own bar at the bottom left isn't covered.
 - It shows only while a sound system is in use, unless you turn on **Show on any speakers**. The pill is taller on the TV's own speakers, to cover the taller bar the Hisense shows then. **Larger pill** makes it wider too. On a TV that puts its own volume display somewhere else, you'd then see both.
-- The volume number doesn't depend on Sonos, but the TV has to know the soundbar's volume.
-- The sound format, Night Sound and Speech Enhancement need a Sonos soundbar on the same network.
+- The volume number works with any brand, but the TV has to know the soundbar's volume.
+- The sound format needs one of the [sound systems below](#sound-systems) on the same network. The Night Sound and Speech Enhancement icons work with Sonos, and should work with Sony's night and voice modes.
 - With more than one TV on Sonos, each TV finds its own by matching the volume. There's nothing to choose. If two have the same volume, it waits until one changes.
+
+### Sound systems
+
+| Brand | Sound format | Tried on a real one? | What it needs |
+|---|---|---|---|
+| Sonos soundbars and Amp | Yes | Yes | Nothing |
+| Denon and Marantz receivers | Yes | **Not yet** | Network control on, and no other app holding its only connection |
+| Samsung soundbars, about 2022 and newer | Yes, but Atmos may show as "MAT" | **Not yet** | **IP control** on, in the SmartThings app under the soundbar's settings |
+| JBL Bar soundbars that use the JBL One app | Yes, after the format first changes | **Not yet** | Nothing |
+| Sony Bravia Theatre Bar 8, Bar 9 and Quad | No, only the night and voice icons. The format needs a Sony account | **Not yet** | **External control** on, in the BRAVIA Connect app under **Settings > Network settings** |
+| Older Sony soundbars and receivers on the network, such as the HT-A7000, HT-ZF9 and STR-DN1080 | Only if the model says it, and many don't. Night and voice icons too | **Not yet** | Nothing |
+
+Everything marked "Not yet" follows what other projects found out. If you have one, please [report how it goes](#report-your-tv), even if it works. The report includes exactly what your sound system said, which is what's needed to fix a wrong label.
+
+If you have a Sonos on another TV and one of these on this TV, the Sonos may be picked by mistake.
 
 ## Install
 
@@ -152,7 +169,13 @@ Turn it off in Developer options when you're done. Some TVs do this by themselve
 
 ### Installing with the Downloader app
 
-This should work without a computer, but it hasn't been tested. Enter the APK's web address in Downloader, allow it to install unknown apps, then carry on from step 4.
+This should work without a computer, but it hasn't been tested. Install Downloader from the Play Store and enter this address:
+
+```
+github.com/Fofer/look-hear/releases/latest/download/look-hear.apk
+```
+
+Allow it to install unknown apps when the TV asks, then carry on from step 4.
 
 Android may refuse to turn on accessibility for apps installed this way, calling it a "restricted setting". If it does, install with `adb` instead, or connect with `adb` and run:
 
@@ -174,14 +197,18 @@ To update, install the new APK the same way. Your settings are kept. To remove t
 | It stops after a restart | Wait two minutes, then check step 5. |
 | Two volume displays | Your TV draws its own somewhere else. See [What it works with](#what-it-works-with). |
 
+### Report your TV
+
+Works on your TV, or doesn't? Either helps. Open **Look Hear**, choose **Report your TV** at the top right, change the volume a few times, and scan the code with your phone. It opens a GitHub form with your TV's details and the last few volume changes filled in. Nothing is sent until you submit it, and it leaves out your room names.
+
 ## Privacy
 
 - The app uses an accessibility service because that's the only way an ordinary app can draw above the volume pill. It reacts when the volume pill opens.
-- It talks only to Sonos players on your home network, and only reads from them. Nothing is sent to the internet.
+- It looks for sound systems on your home network and only reads from them. A Samsung soundbar is asked for the access token it requires, and a JBL is asked to send its format changes to the TV. Nothing is sent to the internet.
 
 ## Adding another sound system
 
-Only Sonos is supported so far. Each brand is one class that extends [`SoundSystem`](src/local/arcvolume/SoundSystem.java) and reports a name, a sound format and any sound modes. [`Sonos`](src/local/arcvolume/Sonos.java) is the example to follow. The volume, layout and settings don't need to change.
+Each brand is one class that reports a name, a sound format and any sound modes. Extend [`Neighbor`](src/local/arcvolume/Neighbor.java), which finds devices on the network for you, and add it to `Finder` in [`SoundSystem`](src/local/arcvolume/SoundSystem.java). [`Denon`](src/local/arcvolume/Denon.java) is a good example. The volume, layout and settings don't need to change.
 
 ## Build
 
@@ -197,4 +224,14 @@ The first build makes a signing key, `signing.jks`. Keep it safe and private: An
 
 Sonos doesn't document the sound format value, so a Sonos update could break that part. Its meanings come from the [SoCo](https://github.com/SoCo/SoCo) project.
 
-This is an unofficial personal project. It isn't affiliated with or endorsed by Sonos, Dolby, Hisense or Google. Their names and logos are trademarks of their owners.
+What the other brands say was worked out by [Denon AVR Plus](https://github.com/johnnyh1975/ha_denonavr_plus), [SmartHomeNG](https://github.com/smarthomeNG/plugins), [Samsung Soundbar (IP control)](https://github.com/kjanko/samsung-homeassistant-soundbar), [JBL Soundbar](https://github.com/MrBearPresident/JBL_Soundbar), [JBL Bar](https://github.com/SH1FT-W/jbl-bar), [python-songpal](https://github.com/rytilahti/python-songpal), [Gladys Songpal](https://github.com/guim31/gladys-songpal), [Bravia Theatre for Home Assistant](https://github.com/steamEngineer/bravia-quad-homeassistant) and [Bravissima](https://github.com/rock3r/bravissima). None of their code is used here.
+
+This is an unofficial personal project. It isn't affiliated with or endorsed by Sonos, Denon, Marantz, Samsung, JBL, Sony, Dolby, Hisense or Google. Their names and logos are trademarks of their owners.
+
+## Support the project
+
+Look Hear is free. If it's useful to you, a coffee is always appreciated.
+
+<a href="https://ko-fi.com/fofer"><img src="https://storage.ko-fi.com/cdn/brandasset/v2/support_me_on_kofi_dark.png" height="48" alt="Support me on Ko-fi"></a>
+&nbsp;
+<a href="https://buymeacoffee.com/fofer"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" height="48" alt="Buy me a coffee"></a>

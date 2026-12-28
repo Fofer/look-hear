@@ -45,6 +45,30 @@ final class Format {
     }
 
     /**
+     * Makes sense of a name such as "Dolby Audio - DD+", "DDP" or "MAT_PCM", with channels such as
+     * "5.1" if they're known. Unknown names show nothing.
+     */
+    static Format named(String name, String channels) {
+        String n = " " + name.toUpperCase(java.util.Locale.ROOT).replaceAll("[^A-Z0-9+:]+", " ").trim() + " ";
+        boolean small = channels.startsWith("1.") || channels.startsWith("2.");
+        if (n.contains("ATMOS")) return new Format(true, "Atmos");
+        if (n.contains("DTS:X") || n.contains(" DTSX ") || n.contains(" DTS X ")) return new Format(false, "DTS:X");
+        if (n.contains("TRUEHD") || n.contains("TRUE HD") || n.contains("MLP") || n.contains("DOLBY HD")) return new Format(true, ("HD " + channels).trim());
+        if (n.contains(" DD+") || n.contains(" DDP") || n.contains("DIGITAL PLUS") || n.contains("DIGITAL+") || n.contains("EAC3") || n.contains("E AC 3")
+                || n.contains("E AC3")) return new Format(true, ("DD+ " + channels).trim());
+        if (n.contains(" DD ") || n.contains("DOLBY DIGITAL") || n.contains(" AC3") || n.contains(" AC 3")) return new Format(true, small ? channels : ("DD " + channels).trim());
+        // A Dolby wrapper that holds Atmos or uncompressed sound, and it doesn't say which.
+        if (n.contains(" MAT ")) return new Format(true, "MAT");
+        if (n.contains(" DTS")) return new Format(false, ("DTS\n" + channels).trim());
+        if (n.contains(" AAC ")) return new Format(false, ("AAC\n" + channels).trim());
+        if (n.contains(" ZERO ")) return NONE; // silence
+        if (n.contains("PCM ") || n.contains(" ANALOG ")) {
+            return channels.startsWith("1.") ? MONO : small ? STEREO : n.contains("PCM ") ? new Format(false, ("PCM\n" + channels).trim()) : NONE;
+        }
+        return NONE;
+    }
+
+    /**
      * Mono or stereo, whatever the codec, which can be left unlabelled so surround stands out.
      * Atmos never counts: its label has no channel numbers.
      */

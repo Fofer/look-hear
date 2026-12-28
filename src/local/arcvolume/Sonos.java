@@ -1,7 +1,6 @@
 package local.arcvolume;
 
 import android.content.Context;
-import android.media.AudioManager;
 import android.text.Html;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -115,13 +114,7 @@ class Sonos extends SoundSystem {
 
     void save(String address) { Style.prefs(context).edit().putString("soundbar", address).apply(); }
 
-    /** The TV's volume in percent; 0 if it's muted. */
-    int tvVolume() {
-        AudioManager audio = context.getSystemService(AudioManager.class);
-        if (audio.isStreamMute(AudioManager.STREAM_MUSIC)) return 0;
-        int max = Math.max(1, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
-        return Math.round(audio.getStreamVolume(AudioManager.STREAM_MUSIC) * 100f / max);
-    }
+    int tvVolume() { return tvVolume(context); }
 
     /** One player's volume in percent, or -1 if it can't be read. */
     int volume(String address) {
