@@ -920,6 +920,17 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             }
         });
         volumes.choices.addView(under("The number", 10));
+        fontRow = addValue(volumes, "Number font", null, null, new Row() {
+            @Override boolean chosen() { return false; }
+            @Override void choose() { previewTheme = true; }
+            @Override void click() {
+                setFont(fontNow().next());
+                previewTheme = true;
+            }
+            @Override String hint() { return "OK for the next one"; }
+            @Override String value() { return daily != null ? "Chosen daily" : fontNow().title; }
+            @Override boolean text() { return true; }
+        });
         sizeRow = addValue(volumes, "Number size", null, null, new Row() {
             @Override boolean chosen() { return false; }
             @Override void choose() { previewTheme = true; }
@@ -939,24 +950,14 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
                 previewTheme = true;
             }
             @Override String hint() {
-                if (match() == 0) return pour != Pour.NONE ? "An animation is on, so it's plain" : "Only Meter, Outline and Blocks have a color to match";
+                if (match() == 0) return "This can only be plain now";
                 return textMatches ? "OK for white" : "OK to match the theme's color";
             }
             @Override String value() { return textMatches && match() != 0 ? "The theme's" : "Plain"; }
             @Override boolean text() { return true; }
         });
-        fontRow = addValue(volumes, "Number font", null, null, new Row() {
-            @Override boolean chosen() { return false; }
-            @Override void choose() { previewTheme = true; }
-            @Override void click() {
-                setFont(fontNow().next());
-                previewTheme = true;
-            }
-            @Override String hint() { return "OK for the next one"; }
-            @Override String value() { return daily != null ? "Chosen daily" : fontNow().title; }
-            @Override boolean text() { return true; }
-        });
         for (View v : new View[] {sizeRow, colorRow, fontRow}) v.getLayoutParams().height = dp(LABEL_DP);
+        explainPlain((LinearLayout) colorRow, "Number color", false);
     }
 
     private void addChanges(LinearLayout list) {
@@ -1064,13 +1065,13 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
                 if (match() != 0) Icon.saveColored(iconLook, pour != Pour.NONE, !Icon.colored(iconLook, pour != Pour.NONE));
             }
             @Override String hint() {
-                return match() == 0 ? pour != Pour.NONE ? "An animation is on, so it's plain" : "Only Meter, Outline and Blocks have a color to match" : Icon.colored(iconLook, pour != Pour.NONE) ? "OK for white" : "OK to match the theme's color";
+                return match() == 0 ? "This can only be plain now" : Icon.colored(iconLook, pour != Pour.NONE) ? "OK for white" : "OK to match the theme's color";
             }
             @Override String value() {
                 return !icon.matches() ? "" : match() != 0 && Icon.colored(iconLook, pour != Pour.NONE) ? "The theme's" : "Plain";
             }
         });
-        colorIconRow.getLayoutParams().height = dp(LABEL_DP);
+        explainPlain((LinearLayout) colorIconRow, "Icon color", true);
         circleRow.getLayoutParams().height = dp(LABEL_DP);
     }
 
@@ -1240,6 +1241,20 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             @Override public void run() { v.setText(choice.value()); }
         });
         return row;
+    }
+
+    /** Says under a color's name why it can only be plain, while it can't match the theme. */
+    private void explainPlain(final LinearLayout row, final String text, final boolean icons) {
+        final TextView title = (TextView) row.getChildAt(0);
+        values.add(new Runnable() {
+            @Override public void run() {
+                String why = icons && !icon.matches() ? icon == Icon.NONE ? "There's no icon to color" : "This icon keeps its own color"
+                        : match() != 0 ? null : pour != Pour.NONE && daily == null ? "Always plain on this animation" : "Only Meter, Outline and Blocks have a color to match";
+                if (why == null) title.setText(text); else explain(row, title, text, why);
+                row.getLayoutParams().height = dp(why == null ? LABEL_DP : 48);
+                row.requestLayout();
+            }
+        });
     }
 
     /** Puts a smaller second line under a row's name. */
