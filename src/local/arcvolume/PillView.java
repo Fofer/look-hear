@@ -7,9 +7,12 @@ import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RadialGradient;
+import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -35,7 +38,7 @@ class PillView extends View {
     // Where the number goes to leave even gaps around a sound format below it.
     private static final float RAISED_NUMBER_Y = 64, NUMBER_ON_TOP_Y = 25;
     // Over an animation, what's written is smaller and stays in the top third, clear of what there is to see.
-    private static final float NUMBER_OVER_Y = 23, NUMBER_OVER_SIZE = 20;
+    private static final float NUMBER_OVER_Y = 23, NUMBER_OVER_SIZE = 20, NUMBER_LOUD_Y = 30;
     // With mode icons, everything moves closer to fit them in.
     private static final float NUMBER_WITH_MODES_Y = 72, NUMBER_WITH_BOTH_Y = 61, FORMAT_SHIFT = -6;
     private static final float MODES_Y = 104, MODES_BELOW_FORMAT_Y = 121, MODE_SIZE = 11;
@@ -46,6 +49,7 @@ class PillView extends View {
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path capsule = new Path();
+    private final RectF snapped = new RectF();
     private final float dp;
     private static final float CELL = 2; // an 8-bit look's pixels, in dp
     private static final float CROSSED = 0.85f; // so the red line doesn't take over the pill
@@ -54,7 +58,8 @@ class PillView extends View {
     private Tint tint = Tint.GRAY, chosenTint = tint;
     private Style style = Style.NUMBER;
     private Icon icon = Icon.ORIGINAL;
-    private boolean circle; // behind the icon
+    private boolean circle, iconMatches; // behind the icon, and whether it's in the theme's color
+    private int sampleMatch; // a thumbnail's color for matching
     private Format format = Format.NONE;
     private Modes modes = Modes.NONE;
     // Where things are now, and where they belong. NaN means not showing.
@@ -63,8 +68,10 @@ class PillView extends View {
     private float meterTop = Float.NaN, meterBottom = Float.NaN, meterTopSpot, meterBottomSpot;
     private String text = "";
     private boolean muted;
-    private boolean numberGrows, plainNumber;
+    private boolean numberGrows;
+    private NumberFont numberFont; // null for the look's usual one
     private int warnAt;
+    private boolean loudPicture;
     private MuteStyle muteStyle = MuteStyle.WORD;
     private MuteStyle.Crossed crossed = MuteStyle.Crossed.NUMBER;
     private Tint muteTint = Tint.GRAY;
@@ -95,6 +102,9 @@ class PillView extends View {
     /** The middle of the slice to show, in dp from the pill's top, or -1 for the whole pill. */
     private final float slice;
     private int tall = HEIGHT_DP;
+
+    /** A picture of the number shows the icon instead while that's what is crossed out. */
+    private float middle() { return slice == NUMBER_Y && silenced() ? iconY() : slice; }
 
     PillView(Context context) { this(context, -1); }
 
@@ -162,34 +172,43 @@ class PillView extends View {
 
     /** Whether the number is in pixels, and how tall it is then. */
     private static final float SIGN = 36; // dp
+    private static final int MUTED_FRAME = 0xFF8A8F9C;
 
     /** The color of what's written. */
     private int ink() { return theme == Theme.CONTRAST_LIGHT ? theme.ink : theme == Theme.CONTRAST && tint == Tint.WHITE ? 0xFFFFFFFF : theme.ink; }
 
     /** Writes an 8-bit theme's number like the rest of what's on the pill. */
-    void setPlainNumber(boolean on) {
-        plainNumber = on;
+    void setNumberFont(NumberFont font) {
+        numberFont = font;
         invalidate();
     }
 
-    private boolean blocky() { return pour == Pour.RACE || (theme.pixels() && !plainNumber); }
+    private NumberFont font() { return pour == Pour.RACE ? NumberFont.PIXELS : NumberFont.or(numberFont, theme.pixels()); }
 
     private boolean pixelated() { return theme.pixels() || pour == Pour.RACE; }
-    private float pixelsTall() { return pour == Pour.RACE ? (numberGrows && !muted ? numberSize() : 24) * 0.63f : numberSize() * 0.72f; }
+    private float pixelsTall() { return pour == Pour.RACE ? (numberGrows && !muted ? numberSize() : 24 * scale) * 0.63f : numberSize() * 0.72f; }
 
     /** Whether an animation fills the pill, so that what's written belongs at the top. A meter or an outline leaves room for it. */
     private boolean over() { return slice < 0 && (scene != null || (pour != Pour.NONE && !metered() && !theme.edged())); }
 
+    private float scale = 1;
+
+    /** How big the number is next to its largest; see NumberSize. */
+    void setNumberScale(float scale) {
+        this.scale = scale;
+        invalidate();
+    }
+
     private float numberSize() {
         if (slice >= 0) return 16;
-        float usual = over() ? NUMBER_OVER_SIZE : theme.numberSize;
-        if (muted && muteStyle == MuteStyle.CROSSED) return usual * CROSSED;
+        float usual = (over() || snap() != null ? NUMBER_OVER_SIZE : theme.numberSize) * scale;
+        if (muted && muteStyle == MuteStyle.CROSSED && !silenced()) return usual * CROSSED;
         if (!numberGrows || muted) return usual;
         float volume = shown * 100;
         int i = 1;
         while (i < GROW_AT.length - 1 && volume > GROW_AT[i]) i++;
-        return GROW_TO[i - 1] + (GROW_TO[i] - GROW_TO[i - 1])
-                * (volume - GROW_AT[i - 1]) / (GROW_AT[i] - GROW_AT[i - 1]);
+        return scale * (GROW_TO[i - 1] + (GROW_TO[i] - GROW_TO[i - 1])
+                * (volume - GROW_AT[i - 1]) / (GROW_AT[i] - GROW_AT[i - 1]));
     }
 
     /** Comes before set(), which decides what to write. */
@@ -277,7 +296,9 @@ class PillView extends View {
 
     /** Forgets what it showed, as if it had never been drawn. */
     void rewind() {
-        shown = -1;
+        shown = came = last = -1;
+        rolledFrom = null;
+        muted = false;
         numberY = formatShift = modesY = meterTop = meterBottom = Float.NaN;
     }
 
@@ -498,6 +519,67 @@ class PillView extends View {
         invalidate();
     }
 
+    private Snap only;
+
+    /** For a thumbnail with nothing but this. */
+    void setSnap(Snap only) { this.only = only; }
+
+    /** Whether the warning comes with an emoji or a picture. */
+    void setLoudPicture(boolean on) {
+        loudPicture = on;
+        invalidate();
+    }
+
+    /** The user's own picture that takes over the pill now, if any. */
+    private Snap snap() {
+        if (slice >= 0 && only != null) return only;
+        return muted ? muteStyle == MuteStyle.PICTURE ? Snap.MUTED : null : slice < 0 && loudPicture && loud() ? Snap.LOUD : null;
+    }
+
+    /** Only what's in a picture, no taller or wider than this. */
+    private void drawSmall(Canvas canvas, Snap snap, float x, float y, float most) {
+        Bitmap b = snap.load(from(snap));
+        if (b == null) {
+            paint.setColor(0xFFFFFFFF);
+            paint.setTextSize(most * 0.8f);
+            canvas.drawText(snap.sample, x, y - (paint.ascent() + paint.descent()) / 2f, paint);
+            return;
+        }
+        Rect in = snap.inside(from(snap));
+        float k = most / Math.max(in.width(), in.height()), w = in.width() * k / 2, h = in.height() * k / 2;
+        snapped.set(x - w, y - h, x + w, y + h);
+        canvas.drawBitmap(b, in, snapped, stamping);
+    }
+
+    private void drawSnap(Canvas canvas, Snap snap, float x) {
+        Bitmap b = snap.load(from(snap));
+        boolean icon = snap == Snap.ICON;
+        float y = slice >= 0 ? slice : icon ? iconY() : tall / 2f;
+        if (b == null) { // an example, until there is one
+            paint.setColor(0xFFFFFFFF);
+            paint.setTextSize((slice >= 0 ? 20 : icon ? 28 : 34) * dp);
+            canvas.drawText(snap.sample, x, y * dp - (paint.ascent() + paint.descent()) / 2f, paint);
+            return;
+        }
+        Rect from = null;
+        float w = (icon ? Snap.ICON_DP : WIDTH_DP) * dp, h = w * snap.height / snap.width;
+        if (slice >= 0) { // only what's in it, as large as fits
+            Rect in = snap.inside(from(snap));
+            int most = Math.min(in.height(), in.width() * 3 / 2);
+            from = new Rect(in.left, in.centerY() - most / 2, in.right, in.centerY() - most / 2 + most);
+            h = 25 * dp;
+            w = h * from.width() / from.height();
+        } else if (!icon && snap.fills(getContext())) { // a taller pill cuts off its sides
+            w *= tall / (float) HEIGHT_DP;
+            h *= tall / (float) HEIGHT_DP;
+        }
+        snapped.set(x - w / 2, y * dp - h / 2, x + w / 2, y * dp + h / 2);
+        canvas.save();
+        if (slice < 0) canvas.clipPath(capsule);
+        canvas.drawBitmap(b, from, snapped, stamping);
+        canvas.restore();
+    }
+
     private boolean loud() { return warnAt > 0 && !muted && target * 100 >= warnAt; }
 
     private LoudWarning heat() { return LoudWarning.at(target * 100); }
@@ -525,23 +607,63 @@ class PillView extends View {
         return reversed() ? LIGHT_FILL : theme.pill;
     }
 
-    /** Whether a crossed-out picture takes the number's place. */
-    private boolean silenced() {
-        return muted && muteStyle == MuteStyle.CROSSED && crossed != MuteStyle.Crossed.NUMBER;
-    }
+    /** Whether it's the icon that's crossed out. */
+    private boolean silenced() { return muted && muteStyle == MuteStyle.CROSSED && crossed == MuteStyle.Crossed.ICON; }
+
+    /** Or the number. */
+    private boolean struck() { return muted && muteStyle == MuteStyle.CROSSED && !silenced() && !text.equals("Mute"); }
 
     /** Whether there's a road sign in the number's place. */
     private boolean signed() { return muted && pour == Pour.RACE && slice < 0; }
 
-    /** The icon to show at the bottom: never the same thing as the crossed-out one. */
-    private Icon icon() {
-        if (!silenced()) return icon;
-        boolean same = crossed == MuteStyle.Crossed.LOGO ? icon == Icon.SONOS || icon == Icon.SONOS_TEXT
-                : icon == Icon.ORIGINAL || icon == Icon.WAVES;
-        return same ? Icon.NONE : icon;
-    }
+    /** The icon to show at the bottom. There has to be one to cross out. */
+    private Icon icon() { return icon == Icon.NONE && silenced() ? Icon.ORIGINAL : icon; }
 
     private boolean circled() { return circle && icon().round(); }
+
+    /** The color an icon can have to match this look, or 0 if there's none, or it would blend in. */
+    static int match(Theme theme, Tint tint, Pour pour) {
+        if (pour.scene() || (theme.pixels() && pour != Pour.NONE)) return 0;
+        if (theme != Theme.METER && theme != Theme.OUTLINE && theme != Theme.BLOCKS) return 0;
+        return pour == Pour.SAND || pour == Pour.WATER ? Tint.mix(pour.color(true, false), 0xFFFFFFFF, 0.2f) : tint.top;
+    }
+
+    private Context iconFrom; // whose picture the icon is
+
+    void setIconFrom(Context c) {
+        iconFrom = c;
+        invalidate();
+    }
+
+    private Context from(Snap snap) { return snap == Snap.ICON && iconFrom != null ? iconFrom : getContext(); }
+
+    void setSampleMatch(int color) {
+        sampleMatch = color;
+        invalidate();
+    }
+
+    private int iconInk(Icon icon) {
+        return iconMatches && icon.matches() ? matched() : ink();
+    }
+
+    private boolean textMatches;
+
+    /** Whether what's written is in the theme's color, where there is one. */
+    void setTextMatches(boolean on) {
+        textMatches = on;
+        invalidate();
+    }
+
+    /** Not on the loud warning, where it would be red on red. */
+    private int textInk() { return textMatches && (slice >= 0 || !loud()) ? matched() : ink(); }
+
+    private int matched() {
+        if (colored()) return ink();
+        if (slice >= 0 && sampleMatch != 0) return sampleMatch;
+        int color = match(theme, tint, pour);
+        if (color == 0) return ink();
+        return theme == Theme.BLOCKS && muted ? MUTED_FRAME : loud() ? levelTop() : color;
+    }
 
     private int button() {
         if (colored()) { // a shade away from the pill
@@ -555,8 +677,8 @@ class PillView extends View {
         return theme == Theme.POCKET && tint == Tint.GRAY ? 0xFFA6ABB0 : theme.button;
     }
 
-    /** Being muted is always written out, even if the volume isn't. */
-    private boolean numbered() { return style.number || muted; }
+    /** Being muted is always written out, even if the volume isn't, unless the icon says it. */
+    private boolean numbered() { return silenced() ? style.number && !text.equals("Mute") : style.number || muted; }
 
     private boolean metered() { return theme.column() && style.fill && !colored(); }
 
@@ -564,6 +686,14 @@ class PillView extends View {
     /** While muted, volume is what it was before, or -1 if that's not known. */
     void set(Style style, int volume, int max, boolean muted) {
         this.style = style;
+        if (last < 0 && came >= 0) last = Math.round(came * max);
+        came = -1;
+        if (rolls && slice < 0 && !muted && !this.muted && last >= 0 && last != volume) {
+            rolledFrom = String.valueOf(last);
+            rollsUp = volume > last;
+            rolledAt = SystemClock.uptimeMillis();
+        } else if (muted || last != volume) rolledFrom = null;
+        last = muted ? -1 : volume;
         this.muted = muted;
         if (!muted || (muteStyle == MuteStyle.CROSSED && volume >= 0)) text = String.valueOf(volume);
         else text = muteStyle == MuteStyle.ZERO ? "0" : "Mute";
@@ -580,8 +710,13 @@ class PillView extends View {
         invalidate();
     }
 
-    void setCircle(boolean circle) {
-        this.circle = circle;
+    void setCircle(boolean on) {
+        circle = on;
+        invalidate();
+    }
+
+    void setIconMatches(boolean on) {
+        iconMatches = on;
         invalidate();
     }
 
@@ -618,7 +753,7 @@ class PillView extends View {
         canvas.drawPath(capsule, paint);
         if (!pocket) {
             Pixels.pill(surface, w, h, CELL * dp, CELL * dp);
-            paint.setColor(muted ? 0xFF8A8F9C : levelTop());
+            paint.setColor(muted ? MUTED_FRAME : levelTop());
             canvas.drawPath(surface, paint);
             Pixels.pill(surface, w, h, 3 * CELL * dp, CELL * dp);
         } else {
@@ -632,7 +767,7 @@ class PillView extends View {
         canvas.save();
         int w = getWidth(), h = getHeight();
         if (slice >= 0) {
-            canvas.translate(0, h / 2f - slice * dp);
+            canvas.translate(0, h / 2f - middle() * dp);
             h = Math.round(tall * dp);
         }
         float left = target - shown;
@@ -657,6 +792,13 @@ class PillView extends View {
             paint.setColor(background());
             canvas.drawPath(capsule, paint);
         }
+        Snap snap = snap();
+        if (snap == Snap.MUTED || (slice >= 0 && snap != null)) { // nothing else to see
+            drawSnap(canvas, snap, w / 2f);
+            canvas.restore();
+            if (scene != null) postInvalidateOnAnimation(); // or it would be late when the sound's back
+            return;
+        }
         if (scene != null) {
             canvas.save();
             canvas.clipPath(capsule);
@@ -664,7 +806,7 @@ class PillView extends View {
             scene.goal = target;
             scene.clear = topped;
             Icon below = icon();
-            scene.foot = below == Icon.NONE ? 5 : tall - iconY() + (circled() ? 20 : below == Icon.SONOS || below == Icon.SONOS_TEXT ? 8 : 13);
+            scene.foot = below == Icon.NONE ? 5 : tall - iconY() + (circled() || below == Icon.PICTURE ? 20 : below == Icon.SONOS || below == Icon.SONOS_TEXT ? split(iconText()) > 0 ? 13 : 8 : 13);
             scene.draw(canvas, shown, sceneTime(), levelTop(), colored() || loud());
             canvas.restore();
             lastScene = SystemClock.uptimeMillis();
@@ -676,12 +818,21 @@ class PillView extends View {
             tubes.draw(canvas, outlineLevel());
             postInvalidateOnAnimation();
         }
+        if (snap != null) { // with the number, but not the rest
+            drawSnap(canvas, snap, w / 2f);
+            numberY = slide(numberY, NUMBER_LOUD_Y);
+            formatShift = modesY = meterTop = meterBottom = Float.NaN;
+            if (numbered()) drawNumber(canvas, w / 2f);
+            canvas.restore();
+            return;
+        }
         if (circled()) {
             paint.setColor(button());
             canvas.drawCircle(w / 2f, iconY() * dp, 18 * dp, paint);
         }
-        paint.setColor(ink());
+        paint.setColor(iconInk(icon()));
         drawIcon(canvas, w / 2f);
+        if (silenced()) slashIcon(canvas, w / 2f);
         arrange();
         numberY = slide(numberY, numberSpot);
         formatShift = slide(formatShift, formatSpot);
@@ -718,8 +869,8 @@ class PillView extends View {
         Icon icon = icon();
         // Share the free space, from the pill's top down to the icon or the pill's end.
         float top = theme == Theme.METER ? 8 : theme == Theme.POCKET ? 6 : 12;
-        float bottom = icon == Icon.NONE ? tall - 10 : iconY() - (circled() ? 18 : icon == Icon.SONOS || icon == Icon.SONOS_TEXT ? 6 : 14);
-        float number = silenced() ? crossed == MuteStyle.Crossed.LOGO ? 16 : 26 * CROSSED : numbered() ? numberSize() * 0.72f : 0, mode = modes.any() ? MODE_SIZE : 0;
+        float bottom = icon == Icon.NONE ? tall - 10 : iconY() - (circled() || icon == Icon.PICTURE ? 18 : icon == Icon.SONOS || icon == Icon.SONOS_TEXT ? split(iconText()) > 0 ? 11 : 6 : 14);
+        float number = numbered() ? numberSize() * 0.72f : 0, mode = modes.any() ? MODE_SIZE : 0;
         float formatTop = formatTop(), tall = formatted ? formatBottom() - formatTop : 0;
         boolean metered = metered();
         int count = (numbered() ? 1 : 0) + (formatted ? 1 : 0) + (modes.any() ? 1 : 0) + (metered ? 1 : 0);
@@ -729,7 +880,7 @@ class PillView extends View {
         float meter = metered ? room - gap * (count + 1) : 0;
         boolean onTop = over();
         if (onTop) gap = 5;
-        if (pour == Pour.RACE && !silenced() && numbered()) number = pixelsTall();
+        if (pour == Pour.RACE && numbered()) number = pixelsTall();
         if (signed()) number = SIGN;
         float y = !onTop ? top + gap : signed() ? 8 : numbered() ? Math.max(9, (pour == Pour.RACE ? NUMBER_ON_TOP_Y : NUMBER_OVER_Y) - number / 2) : 16;
         numberSpot = formatSpot = modesSpot = Float.NaN;
@@ -814,8 +965,8 @@ class PillView extends View {
         if (slice >= 0) { // around the thumbnail, just inside its frame
             in += dp;
             round = Tile.ROUND_DP * dp - in;
-            first = slice * dp - getHeight() / 2f + in;
-            last = slice * dp + getHeight() / 2f - in;
+            first = middle() * dp - getHeight() / 2f + in;
+            last = middle() * dp + getHeight() / 2f - in;
         }
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(EDGE * dp);
@@ -889,24 +1040,92 @@ class PillView extends View {
         paint.setAntiAlias(true);
     }
 
-    /** The number, shrunk if it's too wide, like 100 or Mute. */
+    private static final float ROLL_MS = 260;
+    private boolean rolls, rollsUp;
+    private String rolledFrom; // what the number was before, while it rolls
+    private long rolledAt;
+    private int last = -1; // the last volume that was written, if any
+    private float came = -1; // the one from before the pill opened, from 0 to 1
+
+    static boolean rolls(Context c) { return Style.prefs(c).getBoolean("roll_number", false); }
+
+    static void saveRolls(Context c, boolean on) { Style.prefs(c).edit().putBoolean("roll_number", on).apply(); }
+
+    void setRolls(boolean on) {
+        rolls = on;
+        if (!on) rolledFrom = null;
+    }
+
+    /** Comes before set(), for a pill that's only just opening. */
+    void cameFrom(float level) { came = level; }
+
+    /** The number, or while it rolls like a car's odometer, the old one and the new one: up when it's louder. */
     private void drawNumber(Canvas canvas, float x) {
+        float t = rolledFrom == null || muted ? 1 : (SystemClock.uptimeMillis() - rolledAt) / ROLL_MS;
+        if (t >= 1) {
+            rolledFrom = null;
+            writeNumber(canvas, x);
+            return;
+        }
+        t = 1 - (1 - t) * (1 - t);
+        float half = numberSize() * 0.55f * dp, y = numberY * dp, way = (rollsUp ? 2 : -2) * half, same = stays(x);
+        String now = text;
+        if (same > 0) {
+            canvas.save();
+            canvas.clipRect(0, y - 2 * half, same, y + 2 * half);
+            writeNumber(canvas, x);
+            canvas.restore();
+        }
+        canvas.save();
+        canvas.clipRect(same, y - half, getWidth(), y + half);
+        canvas.translate(0, way * (1 - t));
+        writeNumber(canvas, x);
+        canvas.translate(0, -way);
+        text = rolledFrom;
+        writeNumber(canvas, x);
+        text = now;
+        canvas.restore();
+        postInvalidateOnAnimation();
+    }
+
+    /** Where the digits that change start, if those before them can stay where they are, or 0. All of the regular font's are as wide. */
+    private float stays(float x) {
+        if (font() != NumberFont.REGULAR || numberGrows || text.length() != rolledFrom.length()) return 0;
+        int i = 0;
+        while (i < text.length() - 1 && text.charAt(i) == rolledFrom.charAt(i)) i++;
+        paint.setTextSize(numberSize() * dp);
+        float wide = paint.measureText(text);
+        return i == 0 || wide > (WIDTH_DP - 10) * dp ? 0 : x - wide / 2 + paint.measureText(text, 0, i);
+    }
+
+    /** The number, shrunk if it's too wide, like 100 or Mute. */
+    private void writeNumber(Canvas canvas, float x) {
         if (signed()) {
             Pixels.noSound(canvas, x, numberY * dp, SIGN * dp, paint);
             return;
         }
-        if (silenced()) {
-            drawSilenced(canvas, x);
-            return;
-        }
-        if (blocky() && Pixels.knows(text)) {
-            paint.setColor(pour == Pour.RACE ? 0xFFFFFFFF : ink()); // the road is as dark in every theme
+        NumberFont font = font();
+        if (font == NumberFont.PIXELS && Pixels.knows(text)) {
+            paint.setColor(numberInk());
             float tall = slice >= 0 ? 12 : pixelsTall();
-            float wide = Pixels.write(canvas, text, x, numberY * dp, tall * dp, (slice >= 0 ? 24 : pour == Pour.RACE ? 28 : 34) * dp, paint);
-            if (muted && muteStyle == MuteStyle.CROSSED && !text.equals("Mute")) slash(canvas, x, wide / 2 + 2 * dp, tall * 0.6f * dp);
+            if (shaded() && pour != Pour.RACE) paint.setShadowLayer(2 * dp, 0, 0.5f * dp, 0xD0000000);
+            float wide = Pixels.write(canvas, text, x, numberY * dp, tall * dp, (slice >= 0 ? 24 : (pour == Pour.RACE ? 28 : 34) * scale) * dp, paint);
+            paint.clearShadowLayer();
+            if (struck()) slash(canvas, x, wide / 2 + 2 * dp, tall * 0.6f * dp);
             return;
         }
-        float size = numberSize(), room = (WIDTH_DP - (numberGrows && !muted ? 8 : 10)) * dp;
+        float size = numberSize(), room = (WIDTH_DP - (numberGrows && !muted ? 8 : 10)) * scale * dp;
+        if (font.drawn() && Digits.knows(text)) {
+            float tall = (slice >= 0 ? 12 : size * 0.72f) * dp;
+            Path p = Digits.write(font, text, x, numberY * dp, tall, slice >= 0 ? 24 * dp : room, numberGrows && !muted);
+            p.computeBounds(snapped, true);
+            paint.setColor(numberInk());
+            if (shaded()) paint.setShadowLayer(2 * dp, 0, 0.5f * dp, 0xD0000000);
+            canvas.drawPath(p, paint);
+            paint.clearShadowLayer();
+            if (struck()) slash(canvas, x, snapped.width() / 2 + 2 * dp, tall * 0.6f);
+            return;
+        }
         paint.setTextSize(size * dp);
         float wide = paint.measureText(text);
         if (wide > room) {
@@ -914,41 +1133,39 @@ class PillView extends View {
             if (numberGrows && !muted) paint.setTextScaleX(room / wide);
             else size *= room / wide;
         }
-        line(canvas, text, x, numberY, size);
+        line(canvas, text, x, numberY, size, numberInk());
         paint.setTextScaleX(1);
-        if (muted && muteStyle == MuteStyle.CROSSED && !text.equals("Mute")) {
+        if (struck()) {
             slash(canvas, x, Math.min(wide, room) / 2 + 2 * dp, size * 0.42f * dp);
         }
     }
 
-    private void drawSilenced(Canvas canvas, float x) {
-        float scale = slice >= 0 ? 0.7f : CROSSED;
-        if (crossed == MuteStyle.Crossed.LOGO) {
-            picture(canvas, R.drawable.sonos, x, numberY, SONOS_WIDE);
-            slash(canvas, x, 14 * dp, 8 * dp);
-            return;
-        }
-        if (crossed == MuteStyle.Crossed.ORIGINAL) {
-            canvas.save();
-            canvas.translate(x, numberY * dp);
-            canvas.scale(1.25f * scale, 1.25f * scale);
-            canvas.translate(0, -iconY() * dp);
-            paint.setColor(ink());
-            drawOriginal(canvas, 0, background());
-            canvas.restore();
-        } else {
-            picture(canvas, R.drawable.speaker, x, numberY, 32 * scale);
-        }
-        slash(canvas, x, 15 * scale * dp, 13 * scale * dp);
+    private boolean named() { return icon() == Icon.SONOS || icon() == Icon.SONOS_TEXT; }
+
+    /** What the number will be again stays, but fainter, while the icon is crossed out. */
+    private int numberInk() {
+        int color = pour == Pour.RACE ? 0xFFFFFFFF : textInk(); // the road is as dark in every theme
+        return silenced() ? (color & 0xFFFFFF) | 0x73000000 : color;
     }
 
     /** A red line through the number's spot, reaching this far across and up from its middle. */
-    private void slash(Canvas canvas, float x, float across, float up) {
-        float y = numberY * dp, thin = slice >= 0 ? 1 : CROSSED;
+    private void slash(Canvas canvas, float x, float across, float up) { slash(canvas, x, numberY * dp, across, up, background()); }
+
+    /** And through the icon, wherever that is. */
+    private void slashIcon(Canvas canvas, float x) {
+        Icon what = icon();
+        boolean two = named() && split(iconText()) > 0;
+        float across = named() ? 17 : what == Icon.SOUNDBAR ? 15 : circled() || what == Icon.PICTURE ? 13 : 12;
+        float up = named() ? two ? 11 : 7 : what == Icon.SOUNDBAR ? 9 : circled() || what == Icon.PICTURE ? 13 : 12;
+        slash(canvas, x, iconY() * dp, across * dp, up * dp, circled() ? button() : background());
+    }
+
+    private void slash(Canvas canvas, float x, float y, float across, float up, int behind) {
+        float thin = slice >= 0 ? 1 : CROSSED;
         paint.setStrokeCap(Paint.Cap.ROUND);
         // A gap in the pill's color keeps the slash clear of what it crosses.
         for (int i = 0; i < 2; i++) {
-            paint.setColor(i == 0 ? background() : SLASH);
+            paint.setColor(i == 0 ? behind : SLASH);
             paint.setStrokeWidth((i == 0 ? 5 : 2.5f) * thin * dp);
             canvas.drawLine(x - across, y + up, x + across, y - up, paint);
         }
@@ -974,6 +1191,17 @@ class PillView extends View {
         paint.clearShadowLayer();
     }
 
+    private void drawShape(Canvas canvas, Path shape, float x) {
+        Matrix m = new Matrix();
+        m.setScale(dp, dp);
+        m.postTranslate(x, iconY() * dp);
+        Path p = new Path();
+        shape.transform(m, p);
+        if (shaded() && !circled()) paint.setShadowLayer(2 * dp, 0, 0.5f * dp, 0xD0000000);
+        canvas.drawPath(p, paint);
+        paint.clearShadowLayer();
+    }
+
     /** A copy of the TV's own speaker icon, with its cones in the color behind it. */
     private void drawOriginal(Canvas canvas, float x, int behind) {
         float y = iconY() * dp;
@@ -991,11 +1219,14 @@ class PillView extends View {
             case SONOS:
                 picture(canvas, R.drawable.sonos, x, iconY(), SONOS_WIDE);
                 break;
+            case PICTURE:
+                drawSnap(canvas, Snap.ICON, x);
+                break;
             case SONOS_TEXT:
-                line(canvas, "Sonos", iconY(), 12);
+                words(canvas, x, iconY());
                 break;
             case WAVES:
-                picture(canvas, muted ? R.drawable.speaker_muted : R.drawable.speaker, x, iconY(), 24);
+                picture(canvas, muted && !silenced() ? R.drawable.speaker_muted : R.drawable.speaker, x, iconY(), 24, iconInk(icon()));
                 break;
             case SOUNDBAR:
                 if (!circled()) {
@@ -1013,7 +1244,68 @@ class PillView extends View {
                 else drawOpen(canvas, x, false);
                 break;
             default:
+                if (Shapes.of(icon()) != null) drawShape(canvas, Shapes.of(icon()), x);
         }
+    }
+
+    private static final float NAME = 10; // the same, for Sonos in place of the icon
+    private static final float LETTERS = 7.5f; // dp, so that 8-bit ones have three of a TV's pixels each
+
+    /** A line of a label, in the number's font. */
+    private void written(Canvas canvas, String s, float x, float y) { written(canvas, s, x, y, LETTERS, 8.5f); }
+
+    private String sampleText; // while it's being typed
+
+    void setSampleText(String s) {
+        sampleText = s;
+        invalidate();
+    }
+
+    private String iconText() { return sampleText != null ? sampleText : Icon.text(iconFrom != null ? iconFrom : getContext()); }
+
+    private float wordsRoom() { return theme.pixels() ? 32 : 40; }
+
+    /** Where to break the icon's words into two lines, at the space nearest the middle, or 0 if they fit on one or have no space. */
+    private int split(String s) {
+        paint.setTextSize(12 * dp);
+        if (paint.measureText(s) <= wordsRoom() * dp) return 0;
+        int best = 0;
+        for (int i = s.indexOf(' '); i > 0; i = s.indexOf(' ', i + 1)) if (best == 0 || Math.abs(2 * i - s.length()) < Math.abs(2 * best - s.length())) best = i;
+        return best;
+    }
+
+    /** The words in place of the icon, smaller if they're long. */
+    private void words(Canvas canvas, float x, float y) {
+        String s = iconText().replace('\u2019', '\'');
+        boolean plain = !Pixels.knows(s); // both lines, or there would be two fonts
+        int at = split(s);
+        if (at == 0) {
+            fitted(canvas, s, x, y, NAME, 12, plain);
+            return;
+        }
+        fitted(canvas, s.substring(0, at), x, y - 5.5f, 7.5f, 10, plain);
+        fitted(canvas, s.substring(at + 1).trim(), x, y + 5.5f, 7.5f, 10, plain);
+    }
+
+    private void fitted(Canvas canvas, String s, float x, float y, float tall, float size, boolean plain) {
+        paint.setTextSize(size * dp);
+        size = Math.min(size, size * wordsRoom() * dp / Math.max(1, paint.measureText(s)));
+        if (plain) line(canvas, s, x, y, size, textInk());
+        else written(canvas, s, x, y, tall, size);
+    }
+
+    /** This tall, or at this text size in the regular font. */
+    private void written(Canvas canvas, String s, float x, float y, float tall, float size) {
+        NumberFont font = font();
+        if (font == NumberFont.REGULAR || !Pixels.knows(s) || !Digits.knows(s)) {
+            line(canvas, s, x, y, size, textInk());
+            return;
+        }
+        paint.setColor(textInk());
+        if (shaded()) paint.setShadowLayer(2 * dp, 0, 0.5f * dp, 0xD0000000);
+        if (font == NumberFont.PIXELS) Pixels.write(canvas, s, x, y * dp, tall * dp, 38 * dp, paint);
+        else canvas.drawPath(Digits.write(font, s, x, y * dp, tall * dp, (theme.pixels() ? 32 : 38) * dp, false), paint);
+        paint.clearShadowLayer();
     }
 
     private void drawFormat(Canvas canvas, float x) {
@@ -1030,10 +1322,10 @@ class PillView extends View {
         }
         String[] lines = format.text.split("\n");
         if (lines.length == 1) {
-            line(canvas, lines[0], 104, 8.5f);
+            written(canvas, lines[0], x, 104);
         } else {
-            line(canvas, lines[0], 99.5f, 8.5f);
-            line(canvas, lines[1], 109, 8.5f);
+            written(canvas, lines[0], x, 99.5f);
+            written(canvas, lines[1], x, 109);
         }
     }
 
@@ -1041,15 +1333,17 @@ class PillView extends View {
     private float sceneTime() { return Math.min(50, SystemClock.uptimeMillis() - lastScene) / 1000f; }
 
     /** Whether what's written needs a shadow to stand out. */
-    private boolean shaded() { return scene != null; }
+    private boolean shaded() { return scene != null || (slice < 0 && snap() != null); }
 
     /** Text centred on a height, both in dp. */
     private void line(Canvas canvas, String s, float y, float size) {
         line(canvas, s, getWidth() / 2f, y, size);
     }
 
-    private void line(Canvas canvas, String s, float x, float y, float size) {
-        paint.setColor(ink());
+    private void line(Canvas canvas, String s, float x, float y, float size) { line(canvas, s, x, y, size, ink()); }
+
+    private void line(Canvas canvas, String s, float x, float y, float size, int color) {
+        paint.setColor(color);
         paint.setTextSize(size * dp);
         if (shaded()) paint.setShadowLayer(2 * dp, 0, 0.5f * dp, 0xD0000000); // whatever is behind it
         canvas.drawText(s, x, y * dp - (paint.ascent() + paint.descent()) / 2f, paint);
@@ -1080,7 +1374,9 @@ class PillView extends View {
     private final Map<Long, Stamp> stamps = new HashMap<>();
     private final Paint stamping = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
 
-    private void picture(Canvas canvas, int id, float x, float y, float size) {
+    private void picture(Canvas canvas, int id, float x, float y, float size) { picture(canvas, id, x, y, size, ink()); }
+
+    private void picture(Canvas canvas, int id, float x, float y, float size, int color) {
         int wide = 2 * Math.round(size * dp / 2) * FINE;
         long key = (long) id << 16 | wide;
         Stamp s = stamps.get(key);
@@ -1096,7 +1392,7 @@ class PillView extends View {
             stamping.setColor(0xB0000000);
             canvas.drawBitmap(s.shadow, s.left, s.top + FINE * 0.5f * dp, stamping);
         }
-        stamping.setColor(ink());
+        stamping.setColor(color);
         canvas.drawBitmap(s.shape, 0, 0, stamping);
         canvas.restore();
     }

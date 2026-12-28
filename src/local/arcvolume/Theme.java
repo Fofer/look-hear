@@ -64,13 +64,6 @@ enum Theme {
         Style.prefs(c).edit().putInt("day_from", day.from).putInt("day_until", day.until).apply();
     }
 
-    /** Whether an 8-bit theme writes the number in the same letters as everything else. */
-    static boolean plainNumber(Context c, Theme t) { return Style.prefs(c).getBoolean(Look.key(c, "plain_number_" + t.name()), false); }
-
-    static void savePlainNumber(Context c, Theme t, boolean on) {
-        Style.prefs(c).edit().putBoolean(Look.key(c, "plain_number_" + t.name()), on).apply();
-    }
-
     /** The theme to use right now: with lightByDay, Light during the day and a dark one at night. */
     static Theme now(Context c, Theme chosen, boolean lightByDay) {
         if (!lightByDay) return chosen;

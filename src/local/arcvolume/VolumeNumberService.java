@@ -50,6 +50,7 @@ public class VolumeNumberService extends AccessibilityService {
     private static final long PILL_TIMEOUT_MS = 3000;
     // Extra time to stay up, so the TV's pill can't show through as ours fades.
     private static final long COVER_MS = 600;
+    private static final long LEAVES_MS = 3020; // when an onn. box's own pill starts to slide out, after the last change
     private static final long POLL_MS = 50;
     private static final long PREPARE_MS = 400; // once the pill has finished fading, or the settings have settled
     private static final long FORMAT_POLL_MS = 1000;
@@ -63,6 +64,12 @@ public class VolumeNumberService extends AccessibilityService {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable hide = new Runnable() {
+        @Override public void run() {
+            if (host != null && slidIn) host.slideOut(gone);
+            else hideNumber();
+        }
+    };
+    private final Runnable gone = new Runnable() {
         @Override public void run() { hideNumber(); }
     };
     private final Runnable poll = new Runnable() {
@@ -81,6 +88,10 @@ public class VolumeNumberService extends AccessibilityService {
             if (Daily.on(c)) handler.postDelayed(this, Daily.untilNext(System.currentTimeMillis())); // so tomorrow's is ready too
             boolean arc = isArcActive();
             if (!arc && !always(c)) return;
+            for (Snap s : Snap.values()) { // so it's there at once
+                Context from = s == Snap.ICON ? Look.icon(VolumeNumberService.this, input()) : c;
+                if (s.used(from)) s.load(from);
+            }
             Backstage.prepare(c, PillHost.high(PillHost.larger(c), !arc), Math.max(0, lastLevel), Quiet.now(c) ? new Pour[0] : Rotation.comingUp(c));
             Backstage.afterwards(new Runnable() {
                 @Override public void run() {
@@ -136,6 +147,7 @@ public class VolumeNumberService extends AccessibilityService {
     private Inputs inputs;
     private static VolumeNumberService running;
     private WindowManager.LayoutParams shownAt; // the open pill's window
+    private boolean slidIn; // whether the open pill slid in, so it leaves that way too
     private boolean arc; // whether a sound system was in use when the pill opened
 
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
@@ -154,6 +166,7 @@ public class VolumeNumberService extends AccessibilityService {
 
     @Override protected void onServiceConnected() {
         if (registered) return;
+        Style.settle(this);
         audio = getSystemService(AudioManager.class);
         windows = getSystemService(WindowManager.class);
         sounds = new SoundSystem.Finder(this);
@@ -239,9 +252,12 @@ public class VolumeNumberService extends AccessibilityService {
             format = Format.NONE; // never show anything left over from last time
             modes = Modes.NONE;
             nextFormatCheck = 0;
+            slidIn = PillHost.slides(this) && (PillHost.BOX_SLIDES || !Quiet.now(this)); // a box's own moves at night too
             addNumber();
+            if (slidIn) host.slideIn();
             checkFormat();
         }
+        host.comeBack();
         touched = now;
         updateLook();
         int max = Math.max(1, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
@@ -253,11 +269,14 @@ public class VolumeNumberService extends AccessibilityService {
         if (!muted) lastVolume = volume;
         shown = text;
         handler.removeCallbacks(hide);
-        handler.postDelayed(hide, Math.max(PILL_TIMEOUT_MS, 1000L * Spot.stay(this)) + COVER_MS);
+        handler.postDelayed(hide, leavesTogether() ? LEAVES_MS : Math.max(PILL_TIMEOUT_MS, 1000L * Spot.stay(this)) + COVER_MS);
         if (opening) handler.postDelayed(poll, POLL_MS);
         Log.i(TAG, "show " + text + (opening ? ", opened in " + (SystemClock.elapsedRealtime() - now) + " ms" : ""));
         if (opening) logFirstFrame();
     }
+
+    /** Not if it's set to stay longer than the box's own. */
+    private boolean leavesTogether() { return slidIn && PillHost.BOX_SLIDES && 1000L * Spot.stay(this) <= PILL_TIMEOUT_MS; }
 
     /** Says how long the TV's own pill could be seen for, about. */
     private void logFirstFrame() {
@@ -280,10 +299,9 @@ public class VolumeNumberService extends AccessibilityService {
     private void updateLook() { dress(host); }
 
     /** The settings of the input that's showing, or in the settings, of the one that's being changed. */
-    private Context look() {
-        String input = SettingsActivity.open() ? SettingsActivity.editing() : inputs == null ? null : inputs.current();
-        return Look.of(this, input);
-    }
+    private Context look() { return Look.of(this, input()); }
+
+    private String input() { return SettingsActivity.open() ? SettingsActivity.editing() : inputs == null ? null : inputs.current(); }
 
     /** Puts the open pill where the user has just moved it. */
     static void follow() {
@@ -302,6 +320,7 @@ public class VolumeNumberService extends AccessibilityService {
         host.setSize(PillHost.larger(this), !arc);
         host.setDown(Spot.down(this));
         host.setDim(quiet);
+        host.setMore(PillView.rolls(this) && !quiet, RippleView.enabled(this) && !quiet);
         host.setEffects(GlowView.enabled(this) && !quiet, Tint.loadGlow(this), quiet ? Move.NONE : Move.load(this),
                 quiet ? Resize.NONE : Resize.load(this), PillView.numberGrows(this),
                 quiet ? Pour.NONE : daily != null ? daily.pour : own);
@@ -309,12 +328,19 @@ public class VolumeNumberService extends AccessibilityService {
         boolean pale = quiet && theme.pale();
         if (pale) theme = Theme.FILL;
         number.setWarnAt(LoudWarning.enabled(this) ? LoudWarning.load(this).volume : 0);
+        number.setLoudPicture(Snap.loud(this));
         number.setMuteStyle(MuteStyle.load(this), MuteStyle.Crossed.load(this), Tint.loadMute(this));
         number.setTheme(theme, pale ? Tint.GRAY : daily != null ? daily.tint : Tint.load(look, theme));
-        number.setPlainNumber(Theme.plainNumber(look, theme));
-        Icon icon = Icon.load(this);
-        if (!arc) icon = icon.withoutSoundSystem();
-        number.setCircle(icon.circled(this, own != Pour.NONE && !quiet));
+        Context fontLook = Look.font(this, input());
+        number.setNumberFont(NumberFont.load(fontLook, theme));
+        number.setTextMatches(NumberFont.matches(fontLook));
+        number.setNumberScale(NumberSize.load(fontLook).scale);
+        Context iconLook = Look.icon(this, input());
+        Icon icon = Icon.load(iconLook);
+        number.setIconFrom(iconLook);
+        if (!arc) icon = icon.withoutSoundSystem(iconLook);
+        number.setCircle(Icon.circled(iconLook, own != Pour.NONE && !quiet));
+        number.setIconMatches(Icon.colored(iconLook, own != Pour.NONE && !quiet));
         number.setLook(icon, FormatStyle.load(this).apply(format, FormatStyle.labelsStereo(this)),
                 modes.and(Modes.allowed(this)));
     }

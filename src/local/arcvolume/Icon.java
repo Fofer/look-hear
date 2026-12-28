@@ -1,14 +1,22 @@
 package local.arcvolume;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 
 /** What sits at the bottom of the pill while sound goes to the soundbar. */
 enum Icon {
     ORIGINAL("Original speaker"),
-    WAVES("New speaker"),
+    WAVES("Speaker"),
     SOUNDBAR("Soundbar"),
+    PAIR("Speaker pair"), // see Shapes for these
+    TV("TV and soundbar"),
+    SUB("Soundbar and sub"),
+    HEADPHONES("Headphones"),
+    NOTES("Music note"),
+    KNOB("Volume knob"),
     SONOS("Sonos logo"),
-    SONOS_TEXT("Sonos in plain text"),
+    SONOS_TEXT("Text"), // Sonos, or the user's own words
+    PICTURE("Emoji or picture"), // see Snap
     NONE("Hide");
 
     final String title;
@@ -16,33 +24,78 @@ enum Icon {
     Icon(String title) { this.title = title; }
 
     /** For the TV's own speakers or headphones, where a soundbar or its name would be wrong. */
-    Icon withoutSoundSystem() { return this == SOUNDBAR || this == SONOS || this == SONOS_TEXT ? ORIGINAL : this; }
+    Icon withoutSoundSystem(Context c) {
+        return this == SOUNDBAR || this == TV || this == SUB || this == SONOS || this == SONOS_TEXT && !ownText(c) ? ORIGINAL : this;
+    }
+
+    static final int MOST_TEXT = 12; // letters
+
+    /** The words for SONOS_TEXT. */
+    static String text(Context c) { return ownText(c) ? typed(c) : "Sonos"; }
+
+    static boolean ownText(Context c) { return Style.prefs(c).getBoolean(Look.key(c, "icon_text_own"), false) && !typed(c).isEmpty(); }
+
+    /** What the user last typed, even if it isn't in use. */
+    static String typed(Context c) { return Style.prefs(c).getString(Look.key(c, "icon_text"), ""); }
+
+    /** Null is for Sonos. */
+    static void saveText(Context c, String own) {
+        SharedPreferences.Editor e = Style.prefs(c).edit().putBoolean(Look.key(c, "icon_text_own"), own != null);
+        if (own != null) e.putString(Look.key(c, "icon_text"), own);
+        e.apply();
+    }
 
     static Icon load(Context c) {
         try {
-            return valueOf(Style.prefs(c).getString("icon", ORIGINAL.name()));
+            return valueOf(Style.prefs(c).getString(Look.key(c, "icon"), ORIGINAL.name()));
         } catch (IllegalArgumentException e) {
             return ORIGINAL;
         }
     }
 
+    /** One of those that share a line in the settings. */
+    boolean extra() { return ordinal() >= WAVES.ordinal() && ordinal() <= KNOB.ordinal(); }
+
+    /** The next of those. */
+    Icon next() { return this == KNOB ? WAVES : values()[ordinal() + 1]; }
+
     /** Can have a circle behind it. */
-    boolean round() { return this == ORIGINAL || this == WAVES || this == SOUNDBAR || this == SONOS; }
+    boolean round() { return matches() || this == SONOS; }
 
-    /** With a circle or not. There's a choice for animations of its own, as it hides part of them. */
-    boolean circled(Context c, boolean animated) {
-        return round() && Style.prefs(c).getBoolean(circle(animated), this == ORIGINAL && !animated); // like the TV's own
+    /** Can be in the theme's color. A logo keeps its own. */
+    boolean matches() { return this != SONOS && this != SONOS_TEXT && this != PICTURE && this != NONE; }
+
+    /**
+     * Whether there's a circle behind it, whichever icon it is. Animations have a choice of their own, as a circle
+     * hides part of them. Each icon used to have one, so until it's chosen again it's that of the icon in use.
+     */
+    static boolean circled(Context c, boolean animated) {
+        Icon i = load(c);
+        return Style.prefs(c).getBoolean(Look.key(c, "icon_circle" + animated(animated)),
+                Style.prefs(c).getBoolean(Look.key(c, "circle_" + i + animated(animated)), i == ORIGINAL && !animated)); // like the TV's own
     }
 
-    void saveCircled(Context c, boolean animated, boolean on) {
-        Style.prefs(c).edit().putBoolean(circle(animated), on).apply();
+    static void saveCircled(Context c, boolean animated, boolean on) {
+        Style.prefs(c).edit().putBoolean(Look.key(c, "icon_circle" + animated(animated)), on).apply();
     }
 
-    private String circle(boolean animated) { return "circle_" + name() + (animated ? "_animated" : ""); }
+    /** Whether it's in the theme's color, where it can be. */
+    static boolean colored(Context c, boolean animated) {
+        return Style.prefs(c).getBoolean(Look.key(c, "icon_color" + animated(animated)),
+                Style.prefs(c).getBoolean(Look.key(c, "match_" + load(c) + animated(animated)), false));
+    }
 
-    enum Circle { WITH, WITHOUT }
+    static void saveColored(Context c, boolean animated, boolean on) {
+        Style.prefs(c).edit().putBoolean(Look.key(c, "icon_color" + animated(animated)), on).apply();
+    }
+
+    private static String animated(boolean animated) { return animated ? "_animated" : ""; }
 
     void save(Context c) {
-        Style.prefs(c).edit().putString("icon", name()).apply();
+        for (boolean animated : new boolean[] {false, true}) { // these stay as they are when the icon changes
+            saveCircled(c, animated, circled(c, animated));
+            saveColored(c, animated, colored(c, animated));
+        }
+        Style.prefs(c).edit().putString(Look.key(c, "icon"), name()).apply();
     }
 }

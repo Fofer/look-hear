@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Network access is used only to ask the soundbar or receiver, on the home network, for its sound format and settings. -->
+<!-- Network access is used only to ask the soundbar or receiver, on the home network, for its sound format and settings,
+     and to show a page to a phone on that network while the user is choosing a picture with it. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.arcvolume"
-    android:versionCode="86" android:versionName="2.64">
+    android:versionCode="88" android:versionName="2.65">
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.INTERNET" />
@@ -32,6 +33,10 @@
             </intent-filter>
         </activity>
         <activity android:name=".ReportActivity" android:exported="false"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+        <activity android:name=".PhoneActivity" android:exported="false"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+        <activity android:name=".TextActivity" android:exported="false" android:windowSoftInputMode="adjustNothing"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
         <service android:name=".VolumeNumberService" android:exported="true"
             android:label="@string/service_name"

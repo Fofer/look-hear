@@ -86,6 +86,12 @@ final class Format {
         return dolby ? new Format(false, "Dolby\n" + text) : this;
     }
 
+    /** The same format in as few words as will do, on one line. */
+    Format brief() {
+        String s = text.replace('\n', ' ');
+        return new Format(false, dolby && !s.isEmpty() && Character.isDigit(s.charAt(0)) ? "DD " + s : s);
+    }
+
     @Override public boolean equals(Object o) {
         return o instanceof Format && ((Format) o).dolby == dolby && ((Format) o).full == full
                 && ((Format) o).text.equals(text);

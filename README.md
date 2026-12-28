@@ -30,14 +30,16 @@ It's free. If you like it, you can [buy me a coffee](#support-the-project).
 - Shows the sound format the soundbar or receiver is getting, such as Dolby Atmos or DTS 5.1. That works with Sonos, and [four more brands need testers](#sound-systems). Labels for plain stereo are optional.
 - Shows an icon when Night Sound or Speech Enhancement is on.
 - Spaces everything to suit what you've chosen to show. On an animation, the number and labels are smaller and stay in the top third, out of the way.
-- Lets you choose the icon at the bottom of the pill, with or without a circle behind it.
+- Lets you choose the icon at the bottom of the pill: a speaker, soundbar, TV and soundbar, soundbar and sub, headphones, music note or volume knob, the Sonos logo, a few words of your own, or an emoji or picture. It can have a circle behind it and match the theme's color.
+- Can show an emoji or picture when it's muted, when it's loud, or as the icon. You choose it on your phone, by scanning a code on the TV. See [Emoji and pictures](#emoji-and-pictures).
 - Has eight themes: Fill, Meter, Outline, Light, two in 8-bit style, Blocks and Pocket screen, and two for easy reading with a bigger number: High contrast, in yellow or white on black, and High contrast, light, in black on yellow or white. Most come in ten colors, Light can be reversed, and Pocket screen comes in green or gray: press OK again for the next one.
-- Can give each input its own theme and animation, such as an 8-bit look for a game console and a plain one for an Apple TV. See [A look for each input](#a-look-for-each-input).
-- Lets you choose the number's font in the 8-bit themes: 8-bit, or the regular one.
+- Can give each input its own theme, animation, icon and number font, such as an 8-bit look for a game console and a plain one for an Apple TV. See [A look for each input](#a-look-for-each-input).
+- Lets you choose the number's size, its color (plain or the theme's) and its font: regular, 8-bit, digital, dots or round.
 - Can switch to Light by day and your own theme at night. Day is 7 am to 7 pm unless you change when it starts and ends.
 - Comes in two sizes.
 - Can warn you when it's loud, from a volume you choose, going from gold to red as it gets louder.
-- Can glow, in ten colors, and grow or shrink when the volume changes. The number can grow on its own too.
+- Can glow, in ten colors, and grow or shrink when the volume changes. The number can grow on its own too, or roll like a counter, and ripples can spread from the pill.
+- Can slide in and out from the side. This covers the display of a streaming box that slides in too. See [Streaming boxes](#streaming-boxes).
 - Can pour in more color, sand, water, soda, coffee, beer, champagne, red wine or mercury when it gets louder, which drains to the bottom of the screen when it gets quieter. Or it can be a snow globe, a lava lamp, a melting candle, a fireplace, smoke, a storm, an aquarium, a plasma globe, a popcorn machine, fireworks, a rocket, a vine, a balloon, holiday lights, a tower of blocks, falling blocks, an inflatable tube man, a thermometer or an 8-bit race car, which crashes when you mute it.
 - Can have the animations take turns, in order or at random, changing at most every 15 minutes. Use only scenes, only pours or both, and press OK on one to leave it out.
 - Can surprise you daily, with a new theme, color or animation every morning. **Try another for today** swaps it, **Keep this look** makes it yours, and turning it off brings back your own look. It favors holiday looks at the right time: fireworks at New Year (and on July 4 in the US), and holiday lights and snow in December.
@@ -46,27 +48,42 @@ It's free. If you like it, you can [buy me a coffee](#support-the-project).
 - Can be moved up, down, left or right, to line up with your TV's own pill. It says how far it's been moved, such as "3 left, 2 up", so you can tell others with the same TV.
 - Can rise off the screen and cast a faint light below it when the volume changes, or sink in like a pressed button.
 - Goes back to a plain look with **Reset**.
-- Shows mute as a word in any of ten colors, a zero, or a crossed-out number, speaker or logo.
+- Shows mute as a word in any of ten colors, a zero, your icon or the number crossed out, or an emoji or picture.
+- Has two menu styles to pick from: a list, or tiles.
 
 ## The settings
 
-Everything is on one page. Move down the list on the left, and the choices for each setting appear beside it. Press right or OK to go in, OK to choose, and left or Back to return. The preview on the right follows along, and acts out the volume while you look through the animations.
+Everything is on one page, in two styles. **Menu style**, at the bottom left, switches between them, and your settings stay the same. Tell us [which one you like better](../../issues).
 
-![The settings screen: a list of settings, small pictures of all 28 animations, and a live preview of the pill on the right](https://files.catbox.moe/dzq4tz.png)
+**Menu style A** is a list. Move down the list on the left, and the choices for each setting appear beside it. Press right or OK to go in, OK to choose, and left or Back to return. The preview on the right follows along, and acts out the volume while you look through the animations.
 
-**More** has the size, how long the pill stays, **Quiet at night** and **Move the pill**. To move it, use the arrow keys, and hold one to go faster. Press OK to keep the new place, or Back to leave it where it was. Changing the volume while you're there shows the TV's own pill, so you can line them up. How far you've moved it shows there, in **More** and in **Report your TV**.
+![The settings screen: a list of settings, small pictures of all 28 animations, and a live preview of the pill on the right](https://files.catbox.moe/gqe66b.png)
 
-![The More settings: Larger pill, Show on any speakers, Stay on screen, Quiet at night from 10 pm to 7 am, and Move the pill, at 3 left, 2 up](https://files.catbox.moe/cpkxd4.png)
+**Menu style B** has a tile for each setting. Press OK on one to open its choices, and Back to close them.
+
+![Menu style B: ten tiles with a picture of each setting, from Surprise me daily to More](https://files.catbox.moe/rrybq0.png)
+
+**Volume** has the number's size, color and font at the bottom.
+
+![The Volume settings: number, level or both, warnings when it's loud, and the number's size, color and font](https://files.catbox.moe/2w9k8z.png)
+
+**More** has **Show on any speakers**, **Move the pill**, how long the pill stays, **Quiet at night** and **Emoji or picture**. **Larger pill** is in **Theme**. To move it, use the arrow keys, and hold one to go faster. Press OK to keep the new place, or Back to leave it where it was. Changing the volume while you're there shows the TV's own pill, so you can line them up. How far you've moved it shows there, in **More** and in **Report your TV**.
+
+![The More settings: Show on any speakers, Move the pill, at 3 left, 2 up, Stay on screen, Quiet at night from 10 pm to 7 am, and Emoji or picture](https://files.catbox.moe/t0kn39.png)
 
 **Light by day** (in **Theme**) and **Quiet at night** (in **More**) each open a box that says what they do and lets you set when they start and end.
 
 ![Light by day, turned on, starting at 7 am and ending at 7 pm](https://files.catbox.moe/vk15ub.png)
 
+### Emoji and pictures
+
+Choose **Emoji or picture** under **Icon**, **When it's muted** or **Volume**, or open it in **More**. The TV shows a code. Scan it with a phone on the same home network, and a page opens where you can type an emoji, choose a photo or take one, then size and place it on the pill. Nothing needs installing on the phone.
+
 ### A look for each input
 
-Open **Inputs** and pick one, then choose a theme or an animation. It belongs to that input only, and the list says which one it is, such as "Its own look (Blocks)". Press OK again on an input with its own look to go back to the usual one. Everything else, such as the icon and the size, is shared. **Surprise me daily** changes only the inputs without their own look.
+Open **Inputs** and pick one, then choose a theme, animation, icon or number font. It belongs to that input only, and the list says what's its own, such as "Its own: Blocks". Press OK again on an input with its own look to go back to the usual one. Everything else, such as the size of the pill, is shared. **Surprise me daily** changes only the inputs without their own look. On streaming boxes, and TVs that don't tell apps about their inputs, **Inputs** is grayed out.
 
-![The Inputs settings: the Xbox has its own green 8-bit look, and the Apple TV and Steam Machine have the usual one](https://files.catbox.moe/5e1afc.png)
+![The Inputs settings: HDMI 1 has its own green 8-bit look, and the others have the usual one](https://files.catbox.moe/3m6ubj.png)
 
 How well it knows what you're watching depends on the TV:
 
@@ -82,9 +99,9 @@ Built for two TVs, and tested on those and one streaming box:
 - An **onn. 4K Plus** streaming box with Android 14, plugged into an LG TV. It works, but only after [changing a few settings](#streaming-boxes).
 
 - It's been tested on Android 9 and newer. Older versions haven't been tested, and the app won't install on them as it is.
-- The size and position of the pill match those two TVs, and the onn. box's own volume display too. Other TVs draw theirs differently, so it may not line up. **Move the pill**, under **More**, can fix the position but not the shape.
+- The size and position of the pill match those two TVs, and the onn. box's own volume display too. Other TVs draw theirs differently, so it may not line up. **Move the pill**, in **More**, can fix the position but not the shape.
 - On the Sony, the TV's own bar at the bottom left isn't covered.
-- It shows only while a sound system is in use, unless you turn on **Show on any speakers**. The pill is taller on the TV's own speakers, to cover the taller bar the Hisense shows then. **Larger pill** makes it wider too. Both are under **More**. On a TV that puts its own volume display somewhere else, you'd then see both.
+- It shows only while a sound system is in use, unless you turn on **Show on any speakers**. The pill is taller on the TV's own speakers, to cover the taller bar the Hisense shows then. That's in **More**. **Larger pill**, in **Theme**, makes it wider too. On a TV that puts its own volume display somewhere else, you'd then see both.
 - The volume number works with any brand, but the TV has to know the soundbar's volume.
 - The sound format needs one of the [sound systems below](#sound-systems) on the same network. The Night Sound and Speech Enhancement icons work with Sonos, and should work with Sony's night and voice modes.
 - With more than one TV on Sonos, each TV finds its own by matching the volume. There's nothing to choose. If two have the same volume, it waits until one changes.
@@ -103,9 +120,13 @@ This is what worked on an **onn. 4K Plus** with an LG TV:
 What to expect:
 
 - The pill shows the box's volume, which goes up to 25 on this one. The TV has a separate volume of its own, so set that to a comfortable level and leave it.
-- The pill covers the box's own volume display, but that one slides in from the side, so you can see it move underneath for a moment.
+- The box's own volume display slides in from the side, so Look Hear's pill slides in and out with it to keep it covered. That's **When it changes > Slide in**. It's on from the start on onn. boxes. In our recordings, only a faint edge of the box's own showed, for a few frames.
+- Leave **More > Stay on screen** at 3 seconds, so they leave together. If yours stays longer, the box's own slides away behind it.
+- **Inputs** is grayed out, because the box can't tell which input the TV is showing.
 - The TV's own remote still changes the TV's volume and shows the TV's own display. Look Hear can't see or cover that.
 - With CEC off, the box and the TV don't switch each other on or change inputs.
+
+**Slide in** is there on every TV if you like the effect, but it's off to begin with. On a TV whose own pill doesn't slide, that pill may show for a moment before ours covers it. We haven't tested that yet.
 
 Other boxes and TVs may behave differently, and other onn. models haven't been tested yet. If you try one, please [report how it goes](#report-your-tv).
 
@@ -260,6 +281,7 @@ Works on your TV, or doesn't? Either helps. Open **Look Hear**, choose **Report 
 
 - The app uses an accessibility service because that's the only way an ordinary app can draw above the volume pill. It reacts when the volume pill opens. On TVs that don't say which input is showing, it also notices when the TV opens an input or its home screen, and looks for the input's name there.
 - It reads the names of the TV's inputs, and which devices are awake, to give each input its own look. That stays on the TV.
+- While the code for **Emoji or picture** is on the screen, the TV runs a small web page that only your home network can reach. Its address has a secret in it that changes, and it stops when the code goes away. The picture goes straight from your phone to the TV and stays there.
 - It looks for sound systems on your home network and only reads from them. A Samsung soundbar is asked for the access token it requires, and a JBL is asked to send its format changes to the TV. Nothing is sent to the internet.
 
 ## Adding another sound system

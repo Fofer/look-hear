@@ -2,6 +2,8 @@ package local.arcvolume;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.os.Looper;
 
 /** How the volume is drawn inside the pill, and where that choice is saved. */
@@ -29,11 +31,37 @@ enum Style {
         ignoreSaved = false;
     }
 
+    /**
+     * New installs start as the TV's own pill with only the number added, and a reset goes back to that. Until 2.64 it
+     * started with the number, a Dolby label and two icons, so an update keeps those for anyone who never chose.
+     */
+    static void settle(Context c) {
+        SharedPreferences p = prefs(c);
+        if (p.contains("basics")) return;
+        SharedPreferences.Editor e = p.edit().putBoolean("basics", true);
+        if (updated(c)) {
+            if (!p.contains("style")) e.putString("style", NUMBER.name());
+            if (!p.contains("format")) e.putString("format", FormatStyle.LOGO.name());
+            if (!p.contains("night")) e.putBoolean("night", true);
+            if (!p.contains("speech")) e.putBoolean("speech", true);
+        }
+        e.apply();
+    }
+
+    private static boolean updated(Context c) {
+        try {
+            PackageInfo i = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
+            return i.lastUpdateTime > i.firstInstallTime;
+        } catch (PackageManager.NameNotFoundException e) {
+            return false;
+        }
+    }
+
     /** Forgets every choice, but not which soundbar was found. */
     static void reset(Context c) {
         SharedPreferences p = prefs(c);
         String soundbar = p.getString("soundbar", null), model = p.getString("model", null);
-        p.edit().clear().putString("soundbar", soundbar).putString("model", model).apply();
+        p.edit().clear().putBoolean("basics", true).putString("soundbar", soundbar).putString("model", model).apply();
     }
 
     static SharedPreferences prefs(Context c) {
@@ -45,9 +73,9 @@ enum Style {
 
     static Style load(Context c) {
         try {
-            return valueOf(prefs(c).getString("style", NUMBER.name()));
+            return valueOf(prefs(c).getString("style", FILL_NUMBER.name()));
         } catch (IllegalArgumentException e) {
-            return NUMBER;
+            return FILL_NUMBER;
         }
     }
 

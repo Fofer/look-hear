@@ -6,24 +6,33 @@ import android.content.Context;
 enum MuteStyle {
     WORD("The word"), // Mute, in a pill of any color
     ZERO("Zero"),
-    CROSSED("Crossed out");
+    CROSSED("Crossed out"),
+    PICTURE("Emoji or picture"); // see Snap
 
-    /** What gets crossed out. */
+    /** What gets crossed out: the icon, where it is, or the number. */
     enum Crossed {
-        NUMBER, ORIGINAL, SPEAKER, LOGO;
+        ICON("your icon"), NUMBER("the number");
 
-        Crossed next() { return values()[(ordinal() + 1) % values().length]; }
+        final String title;
+
+        Crossed(String title) { this.title = title; }
+
+        Crossed next() { return this == ICON ? NUMBER : ICON; }
 
         static Crossed load(Context c) {
             try {
-                return valueOf(Style.prefs(c).getString("crossed", NUMBER.name()));
+                String name = Style.prefs(c).getString("crosses", null);
+                if (name != null) return valueOf(name);
             } catch (IllegalArgumentException e) {
-                return NUMBER;
+                return ICON; // there used to be more of them
             }
+            // Until 2.64 it began with the number, and an icon had to be chosen again here.
+            boolean number = MuteStyle.load(c) == CROSSED && Style.prefs(c).getString("crossed", NUMBER.name()).equals(NUMBER.name());
+            return number ? NUMBER : ICON;
         }
 
         void save(Context c) {
-            Style.prefs(c).edit().putString("crossed", name()).apply();
+            Style.prefs(c).edit().putString("crosses", name()).apply();
         }
     }
 

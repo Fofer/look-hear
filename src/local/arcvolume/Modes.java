@@ -15,7 +15,7 @@ final class Modes {
 
     /** The icons the user wants to see. */
     static Modes allowed(Context c) {
-        return new Modes(Style.prefs(c).getBoolean("night", true), Style.prefs(c).getBoolean("speech", true));
+        return new Modes(Style.prefs(c).getBoolean("night", false), Style.prefs(c).getBoolean("speech", false));
     }
 
     void saveAllowed(Context c) {

@@ -1,5 +1,7 @@
 package local.arcvolume;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -8,6 +10,7 @@ import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.os.Build;
 import android.view.Gravity;
 import android.view.View;
 import android.view.animation.AccelerateDecelerateInterpolator;
@@ -35,6 +38,8 @@ class PillHost extends FrameLayout {
     final PillView pill;
     private final FrameLayout moving;
     private final GlowView glow;
+    private final RippleView ripple;
+    private boolean ripples;
     private final DropLightView dropLight;
     private final WellView back, front;
     private final PourView drain;
@@ -50,6 +55,9 @@ class PillHost extends FrameLayout {
     private Move move = Move.NONE;
     private float height, goal; // see setHeight()
     private ValueAnimator moves;
+    private static final int SLIDE_DP = 40;
+    private ValueAnimator slides; // in or out
+    private boolean leaving;
     private final Runnable settle = new Runnable() {
         @Override public void run() { moveTo(0); }
     };
@@ -71,6 +79,9 @@ class PillHost extends FrameLayout {
                 Math.round((PillView.HEIGHT_DP + 2 * DropLightView.END_DP) * dp), Gravity.CENTER));
         moving.addView(glow, new LayoutParams(Math.round(WIDTH_DP * dp),
                 Math.round((PillView.HEIGHT_DP + 2 * GlowView.PAD_DP) * dp), Gravity.CENTER));
+        ripple = new RippleView(context);
+        moving.addView(ripple, new LayoutParams(Math.round(WIDTH_DP * dp),
+                Math.round((PillView.HEIGHT_DP + 2 * GlowView.PAD_DP) * dp), Gravity.CENTER));
         drain = new PourView(context);
         back = new WellView(context, WellView.Part.BACK);
         front = new WellView(context, WellView.Part.FRONT);
@@ -85,6 +96,63 @@ class PillHost extends FrameLayout {
 
     /** Moves it down from the middle of the screen, or up. What it pours out still goes all the way to the bottom. */
     void setDown(int down) { moving.setTranslationY(down * getResources().getDisplayMetrics().density); }
+
+    /** An onn. box slides its own pill in and out, so ours has to go along with it, or it would show. */
+    static final boolean BOX_SLIDES = "onn".equalsIgnoreCase(Build.MANUFACTURER);
+
+    static boolean slides(Context c) { return Style.prefs(c).getBoolean("slide", BOX_SLIDES); }
+
+    static void saveSlides(Context c, boolean on) { Style.prefs(c).edit().putBoolean("slide", on).apply(); }
+
+    /** Comes in from the right, just as the box's own pill does behind it. Measured from a recording of an onn. 4K Plus. */
+    void slideIn() {
+        ValueAnimator in = ValueAnimator.ofFloat(1, 0);
+        in.setDuration(770);
+        in.setInterpolator(new DecelerateInterpolator(2.5f));
+        in.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            @Override public void onAnimationUpdate(ValueAnimator a) { setAside((Float) a.getAnimatedValue()); }
+        });
+        slide(in);
+        setAside(1);
+    }
+
+    /** Leaves with the box's own pill, and then runs this. */
+    void slideOut(final Runnable then) {
+        ValueAnimator out = ValueAnimator.ofFloat(0, 1);
+        out.setDuration(350);
+        out.setInterpolator(null); // steady, as the two below have their own curves
+        out.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            @Override public void onAnimationUpdate(ValueAnimator a) {
+                float t = (Float) a.getAnimatedValue();
+                setAside(t * t * t);
+                moving.setAlpha(1 - (float) Math.pow(t, 6));
+            }
+        });
+        out.addListener(new AnimatorListenerAdapter() {
+            private boolean stopped;
+            @Override public void onAnimationCancel(Animator a) { stopped = true; }
+            @Override public void onAnimationEnd(Animator a) { if (!stopped) then.run(); }
+        });
+        leaving = true;
+        slide(out);
+    }
+
+    /** The volume changed again while it was leaving. */
+    void comeBack() {
+        if (!leaving) return;
+        leaving = false;
+        slides.cancel();
+        setAside(0);
+        moving.setAlpha(1);
+    }
+
+    private void slide(ValueAnimator next) {
+        if (slides != null) slides.cancel();
+        slides = next;
+        next.start();
+    }
+
+    private void setAside(float aside) { moving.setTranslationX(aside * SLIDE_DP * getResources().getDisplayMetrics().density); }
 
     /** Less bright, but still solid, so the TV's own pill can't show through. */
     void setDim(boolean dim) {
@@ -124,6 +192,13 @@ class PillHost extends FrameLayout {
         moving.requestLayout();
     }
 
+    /** For the number and the rings. */
+    void setMore(boolean rolls, boolean ripples) {
+        pill.setRolls(rolls);
+        if (this.ripples && !ripples) ripple.stop();
+        this.ripples = ripples;
+    }
+
     void setEffects(boolean glows, Tint light, Move move, Resize resize, boolean numberGrows,
             Pour pour) {
         if (pour != this.pour) drain.stop();
@@ -159,6 +234,7 @@ class PillHost extends FrameLayout {
     void startFrom(float volume) {
         this.volume = volume;
         if (pour != Pour.NONE) pill.startFrom(volume);
+        pill.cameFrom(volume);
     }
 
     /** Draws it once where nobody sees it, as the first time takes the longest. */
@@ -175,6 +251,7 @@ class PillHost extends FrameLayout {
 
     private void rewind() {
         pill.rewind();
+        ripple.stop();
         glow.flare(); // it had started to fade
         volume = -1;
     }
@@ -196,6 +273,7 @@ class PillHost extends FrameLayout {
     /** Plays the effects for a volume from 0 to 1. */
     void react(float volume, boolean louder) {
         glow.flare();
+        if (ripples) ripple.ring();
         if (pour != Pour.NONE && volume != this.volume) {
             // Longer for bigger changes, like muting.
             long ms = this.volume < 0 ? 450 : Math.min(1200, 450 + Math.round(1500 * Math.abs(volume - this.volume)));
@@ -251,6 +329,7 @@ class PillHost extends FrameLayout {
         back.setDepth(-height);
         front.setDepth(-height);
         scale(glow, 1 + RAISED * up, up);
+        scale(ripple, 1 + RAISED * up, up);
         scale(pill, height < 0 ? 1 + PRESSED * height : 1 + RAISED * up, up);
     }
 
@@ -341,6 +420,66 @@ class PillHost extends FrameLayout {
                     paint.setTextSize((9 + 5.5f * i) * dp);
                     canvas.drawText(String.valueOf(i + 1), getWidth() / 2f + (new float[] {-12, -2.5f, 10})[i] * dp, base, paint);
                 }
+            }
+        };
+    }
+
+    /** A number halfway between two others. */
+    static View rollThumbnail(Context context) {
+        final float dp = context.getResources().getDisplayMetrics().density;
+        return new View(context) {
+            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+            @Override protected void onDraw(Canvas canvas) {
+                paint.setColor(Theme.FILL.ink);
+                paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+                paint.setTextAlign(Paint.Align.CENTER);
+                paint.setTextSize(15 * dp);
+                float x = getWidth() / 2f, base = getHeight() / 2f + 5.5f * dp;
+                paint.setAlpha(255);
+                canvas.drawText("2", x, base, paint);
+                paint.setAlpha(110);
+                canvas.drawText("1", x, base - 15 * dp, paint);
+                canvas.drawText("3", x, base + 15 * dp, paint);
+            }
+        };
+    }
+
+    static View rippleThumbnail(Context context) {
+        final float dp = context.getResources().getDisplayMetrics().density;
+        return new View(context) {
+            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+            @Override protected void onDraw(Canvas canvas) {
+                float x = getWidth() / 2f, y = getHeight() / 2f;
+                paint.setColor(Theme.FILL.ink);
+                paint.setStyle(Paint.Style.FILL);
+                canvas.drawCircle(x, y, 2.5f * dp, paint);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(1.2f * dp);
+                for (int i = 1; i <= 2; i++) {
+                    paint.setAlpha(i == 1 ? 180 : 90);
+                    canvas.drawCircle(x, y, (2.5f + 4 * i) * dp, paint);
+                }
+                paint.setAlpha(255);
+            }
+        };
+    }
+
+    static View slideThumbnail(Context context) {
+        final float dp = context.getResources().getDisplayMetrics().density;
+        return new View(context) {
+            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+            @Override protected void onDraw(Canvas canvas) {
+                float x = getWidth() / 2f, y = getHeight() / 2f;
+                paint.setColor(Theme.FILL.ink);
+                for (int i = 2; i >= 0; i--) { // where it was, fainter
+                    float left = x - 8 * dp + 6 * i * dp;
+                    paint.setAlpha(i == 0 ? 255 : i == 1 ? 110 : 50);
+                    canvas.drawRoundRect(left, y - 8 * dp, left + 5 * dp, y + 8 * dp, 2.5f * dp, 2.5f * dp, paint);
+                }
+                paint.setAlpha(255);
             }
         };
     }

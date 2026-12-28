@@ -7,6 +7,7 @@ enum FormatStyle {
     LOGO("Dolby symbol"),
     FULL("Full Dolby logo"),
     TEXT("Plain text"),
+    SHORT("Plain text, shorter"),
     HIDE("Hide");
 
     final String title;
@@ -15,9 +16,9 @@ enum FormatStyle {
 
     static FormatStyle load(Context c) {
         try {
-            return valueOf(Style.prefs(c).getString("format", LOGO.name()));
+            return valueOf(Style.prefs(c).getString("format", HIDE.name()));
         } catch (IllegalArgumentException e) {
-            return LOGO;
+            return HIDE;
         }
     }
 
@@ -36,6 +37,6 @@ enum FormatStyle {
 
     Format apply(Format f, boolean labelStereo) {
         if (f.ordinary() ? !labelStereo : this == HIDE) return Format.NONE;
-        return this == TEXT ? f.plain() : this == FULL ? f.full() : f;
+        return this == TEXT ? f.plain() : this == SHORT ? f.brief() : this == FULL ? f.full() : f;
     }
 }

@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Look Hear</title>
+<style>
+:root{color-scheme:dark light;--bg:#17181b;--card:#25272b;--line:#3c4043;--text:#e8eaed;--dim:#a3a9b0;--on:#8ab4f8;--onText:#10233f;--good:#81c995;--bad:#f28b82}
+@media (prefers-color-scheme:light){:root{--bg:#f3f4f6;--card:#fff;--line:#d3d7dc;--text:#1f2125;--dim:#5b6168;--on:#1a5fd0;--onText:#fff;--good:#1b7a3b;--bad:#b3261e}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.4 -apple-system,system-ui,Roboto,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:480px;margin:0 auto;padding:18px 16px 150px}
+h1{font-size:24px;margin:0 0 2px}h2{font-size:17px;margin:22px 0 8px}
+p{margin:0 0 10px}.dim{color:var(--dim);font-size:15px}
+button,input{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:12px;min-height:46px;padding:8px 14px;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid var(--on);outline-offset:2px}
+.seg{display:flex;gap:6px;margin:14px 0 16px}.seg button{flex:1;padding:8px 4px;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--on);color:var(--onText);border-color:var(--on)}
+.top{display:flex;gap:18px}.top canvas{width:104px;height:377px;flex:none;touch-action:none;border-radius:52px;cursor:grab;box-shadow:0 0 0 1px var(--line)}
+.top>div{flex:1;min-width:0}
+.emoji{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 14px}
+.emoji button{font-size:38px;line-height:1;padding:0;height:62px}
+.emoji button[aria-pressed=true]{border:3px solid var(--on)}
+label{display:block;font-size:15px;color:var(--dim);margin:0 0 4px}
+input[type=text]{width:100%;height:50px;font-size:26px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0 12px}
+input[type=range]{width:100%;height:36px;margin:0 0 8px;accent-color:var(--on)}
+.wide{width:100%}.main{background:var(--on);color:var(--onText);border-color:var(--on);font-weight:600}
+.card{background:var(--card);border-radius:16px;padding:16px;margin-top:16px}
+.two{display:flex;gap:10px}.two>*{flex:1;text-align:center;font-size:14px;line-height:1.3}
+.two svg{display:block;margin:0 auto 6px;width:54px;height:98px}
+.check{display:flex;gap:10px;align-items:center;font-size:17px;color:var(--text);min-height:44px}.check input{width:24px;height:24px;accent-color:var(--on)}
+.tv{width:100%;aspect-ratio:16/9;border-radius:8px;border:4px solid #000;background:linear-gradient(#33475b,#5a6b5d);position:relative}
+.tv canvas{position:absolute;right:1.6%;top:33.9%;width:5%;height:32.2%}
+footer{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 16px calc(12px + env(safe-area-inset-bottom))}
+footer>div{max-width:448px;margin:0 auto}footer .main{min-height:52px;font-size:18px}
+#says{min-height:24px;text-align:center;font-size:15px;margin:0 0 6px}
+.good{color:var(--good)}.bad{color:var(--bad)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Look Hear</h1>
+<p class="dim">Put an emoji or a picture on your TV&rsquo;s volume pill.</p>
+<div class="seg" role="group" aria-label="Where it goes">
+<button data-i="0" aria-pressed="true">Muted</button><button data-i="1" aria-pressed="false">Icon</button><button data-i="2" aria-pressed="false">Loud</button>
+</div>
+<div class="top">
+<canvas id="pill" width="240" height="870" role="img" aria-label="Preview of the pill. Drag to move the picture."></canvas>
+<div>
+<b id="when"></b>
+<div class="emoji" id="popular" role="group" aria-label="Suggestions"></div>
+<label for="typed" id="typedLabel"></label>
+<input type="text" id="typed" autocomplete="off" autocorrect="off" spellcheck="false">
+</div>
+</div>
+<button class="wide" id="open" style="margin-top:16px" aria-expanded="false" aria-controls="advice">&#128247;&nbsp; Use a picture instead</button>
+<section class="card" id="advice" hidden>
+<b>Before you pick one: think sticker, not portrait</b>
+<p class="dim" style="margin:4px 0 14px">It’s one small spot on the TV. A full photo of you would just look silly.</p>
+<div class="two">
+<div><svg viewBox="0 0 54 98" aria-hidden="true"><rect width="54" height="98" rx="27" fill="#303134"/><circle cx="27" cy="49" r="22" fill="#f0bf94"/><path d="M5 45a22 22 0 0 1 44 0q-11-10-22-10T5 45z" fill="#5b3a22"/><circle cx="19" cy="49" r="2.6" fill="#222"/><circle cx="35" cy="49" r="2.6" fill="#222"/><path d="M21 60h12" stroke="#a33" stroke-width="3" stroke-linecap="round"/><path d="M27 82V56" stroke="#d99f72" stroke-width="7" stroke-linecap="round"/></svg><b class="good">Yes</b><br>Just the face or the thing, cropped tight</div>
+<div><svg viewBox="0 0 54 98" aria-hidden="true"><rect width="54" height="98" rx="27" fill="#303134"/><circle cx="27" cy="49" r="22" fill="#7fa8c9"/><path d="M5 57h44a22 22 0 0 1-44 0z" fill="#6d8f5a"/><circle cx="27" cy="43" r="3.4" fill="#f0bf94"/><path d="M22 49h10l1 10H21z" fill="#b5473c"/><path d="M23 59h3v8h-3zM28 59h3v8h-3z" fill="#2c3e57"/></svg><b class="bad">No</b><br>A full-length portrait with a background</div>
+</div>
+<p style="margin-top:14px"><b>Best: a PNG with a see-through background.</b> On an iPhone, open the photo, hold your finger on the person or thing until it glows, then tap Share and Save Image. Choose that one here.</p>
+<div class="two" style="margin-top:12px"><button id="take">Take a picture</button><button class="main" id="choose">Choose one</button></div>
+</section>
+<input type="file" id="camera" accept="image/*" capture="user" hidden><input type="file" id="album" accept="image/png,image/*" hidden>
+<section class="card">
+<label for="size">Size</label><input type="range" id="size" min="40" max="300" value="100">
+<label for="up">Up or down</label><input type="range" id="up" min="-60" max="60" value="0">
+<label class="check" id="fillRow"><input type="checkbox" id="fill"> Fill the whole pill</label>
+<p class="dim" style="margin:0">You can also drag it, or pinch with two fingers.</p>
+</section>
+<h2>How big it really looks</h2>
+<div class="tv"><canvas id="small" width="48" height="174" role="img" aria-label="The pill at its real size on a TV"></canvas></div>
+</main>
+<footer><div>
+<p id="says" role="status"></p>
+<div style="display:flex;gap:10px"><button id="remove">Remove</button><button class="main wide" id="send">Put it on the TV</button></div>
+</div></footer>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), W = 240, H = 870; // five pixels for each of the TV's
+const SPOTS = [
+  {path: 'muted', name: 'Muted', when: 'When it\u2019s muted', y: 435, size: 200, most: 3, popular: ['🤫', '🙊', '🤐', '🔇', '😶', '😴', '🤭', '💤', '🧘']},
+  {path: 'icon', name: 'Icon', when: 'In place of the speaker', y: 745, size: 165, most: 1, popular: ['🍿', '🎧', '📺', '🎮', '🐶', '❤️', '🐱', '🏈', '🎵']},
+  {path: 'loud', name: 'Loud', when: 'When it\u2019s loud', y: 480, size: 195, most: 3, popular: ['🙉', '🤯', '📢', '🔥', '😱', '💥', '🚨', '🦁', '🎸']},
+];
+const looks = SPOTS.map(s => ({text: s.popular[0], image: null, cut: false, size: 100, up: 0, x: 0, y: 0, fill: false}));
+const input = 'INPUT'; // the TV puts its name here if the icon is only for one input
+if (input) SPOTS[1].when = 'In place of the speaker, on ' + input + ' only';
+let now = Math.max(0, SPOTS.findIndex(s => '#' + s.path === location.hash)); // the TV's code can say which one
+
+function letters(text) {
+  text = text.replace(/\s/g, '');
+  return window.Intl && Intl.Segmenter ? [...new Intl.Segmenter().segment(text)].map(s => s.segment) : Array.from(text);
+}
+
+/** Draws the picture where it belongs on a whole pill, with nothing around it. */
+function layer(g, i) {
+  const s = SPOTS[i], o = looks[i], k = o.size / 100, fill = o.fill && i !== 1;
+  const x = W / 2, y = (fill ? H / 2 : s.y) + o.up * 5 * (i === 1 ? 0.2 : 1);
+  g.save();
+  if (i === 1) { g.beginPath(); g.rect(W / 2 - 90, s.y - 90, 180, 180); g.clip(); } // all that the TV has room for
+  if (o.image) {
+    const m = o.image, round = !o.cut && !fill;
+    let scale = fill ? Math.max(W / m.width, H / m.height) : o.cut ? s.size / Math.max(m.width, m.height) * 1.12 : s.size / Math.min(m.width, m.height);
+    scale *= k;
+    if (round) { g.beginPath(); g.arc(x, y, s.size / 2, 0, 7); g.clip(); }
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(m, x + o.x - m.width * scale / 2, y + o.y - m.height * scale / 2, m.width * scale, m.height * scale);
+  } else {
+    const all = letters(o.text).slice(0, s.most);
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = '#fff';
+    const font = px => { g.font = px + 'px "Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",sans-serif'; };
+    all.forEach((each, n) => {
+      font(100); // to fit it by what it really covers, as each phone's are different
+      const a = g.measureText(each), wide = Math.max(a.width, a.actualBoundingBoxLeft + a.actualBoundingBoxRight, a.actualBoundingBoxAscent + a.actualBoundingBoxDescent) || 100;
+      const px = 100 * (fill ? H * 0.8 : s.size) / wide * k;
+      font(px);
+      const b = g.measureText(each), step = (fill ? H * 0.8 : s.size) * k * 1.06;
+      g.fillText(each, x + o.x + (b.actualBoundingBoxLeft - b.actualBoundingBoxRight) / 2, y + o.y + (n - (all.length - 1) / 2) * step + (b.actualBoundingBoxAscent - b.actualBoundingBoxDescent) / 2);
+    });
+  }
+  g.restore();
+}
+
+function preview(canvas) {
+  const g = canvas.getContext('2d'), k = canvas.width / W;
+  g.setTransform(k, 0, 0, k, 0, 0);
+  g.clearRect(0, 0, W, H);
+  g.save();
+  g.beginPath(); g.moveTo(0, 120); g.arc(120, 120, 120, Math.PI, 0); g.lineTo(W, H - 120); g.arc(120, H - 120, 120, 0, Math.PI); g.closePath(); g.clip();
+  g.fillStyle = '#202124'; g.fillRect(0, 0, W, H);
+  if (now === 1) { g.fillStyle = '#3e7fbd'; g.fillRect(0, H * 0.62, W, H); }
+  if (now === 2) { g.fillStyle = '#d63a2f'; g.fillRect(0, H * 0.14, W, H); }
+  layer(g, now);
+  if (now) {
+    g.fillStyle = '#fff'; g.font = '500 100px Roboto,-apple-system,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.shadowColor = '#000c'; g.shadowBlur = 10; g.fillText(now === 1 ? '38' : '86', 120, now === 1 ? 400 : 150);
+  }
+  g.restore();
+}
+
+function draw() { preview($('pill')); preview($('small')); }
+
+function say(text, kind) { $('says').textContent = text; $('says').className = kind || ''; }
+
+function show() {
+  const s = SPOTS[now], o = looks[now];
+  document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.i == now));
+  $('when').textContent = s.when;
+  $('popular').textContent = '';
+  s.popular.forEach(each => {
+    const b = document.createElement('button');
+    b.textContent = each;
+    b.setAttribute('aria-pressed', !o.image && o.text === each);
+    b.onclick = () => { put(each); show(); };
+    $('popular').append(b);
+  });
+  $('typedLabel').textContent = s.most > 1 ? 'Or type any, up to three' : 'Or type any one';
+  $('typed').value = o.image || s.popular.includes(o.text) ? '' : o.text;
+  $('size').value = o.size; $('up').value = o.up; $('fill').checked = o.fill;
+  $('fillRow').hidden = now === 1;
+  $('remove').textContent = 'Remove';
+  draw();
+}
+
+function put(text) { Object.assign(looks[now], {text, image: null, size: 100, up: 0, x: 0, y: 0, fill: false}); say(''); }
+
+document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { now = +b.dataset.i; say(''); show(); });
+$('typed').oninput = e => {
+  const all = letters(e.target.value), s = SPOTS[now];
+  if (!all.length) return;
+  put(all.join(''));
+  if (all.length > s.most) say(s.most > 1 ? 'Only the first three fit.' : 'Only the first one fits.');
+  document.querySelectorAll('.emoji button').forEach(b => b.setAttribute('aria-pressed', b.textContent === looks[now].text));
+  $('size').value = 100; $('up').value = 0; $('fill').checked = false;
+  draw();
+};
+$('size').oninput = e => { looks[now].size = +e.target.value; draw(); };
+$('up').oninput = e => { looks[now].up = +e.target.value; draw(); };
+$('fill').onchange = e => { Object.assign(looks[now], {fill: e.target.checked, x: 0, y: 0}); draw(); };
+
+$('open').onclick = () => {
+  const open = $('advice').hidden;
+  $('advice').hidden = !open;
+  $('open').setAttribute('aria-expanded', open);
+  if (open) $('advice').scrollIntoView({behavior: 'smooth', block: 'center'});
+};
+$('take').onclick = () => $('camera').click();
+$('choose').onclick = () => $('album').click();
+for (const id of ['camera', 'album']) $(id).onchange = e => {
+  const file = e.target.files[0], spot = now;
+  e.target.value = '';
+  if (!file) return;
+  const m = new Image(), url = URL.createObjectURL(file);
+  m.onload = () => {
+    // Smaller, so that dragging it stays smooth.
+    const k = Math.min(1, 1400 / Math.max(m.naturalWidth, m.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(m.naturalWidth * k)); c.height = Math.max(1, Math.round(m.naturalHeight * k));
+    c.getContext('2d').drawImage(m, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    const found = trim(c);
+    Object.assign(looks[spot], {image: found.image, cut: found.cut, size: 100, up: 0, x: 0, y: 0, fill: false});
+    now = spot;
+    $('advice').hidden = true; $('open').setAttribute('aria-expanded', false);
+    show();
+    say(found.cut ? 'Nice, it has a see-through background.' : 'Pinch or use Size to get in close.');
+    $('pill').scrollIntoView({behavior: 'smooth', block: 'center'});
+  };
+  m.onerror = () => { URL.revokeObjectURL(url); say('That picture couldn\u2019t be opened. Try another one.', 'bad'); };
+  m.src = url;
+};
+
+/** Whether it's a cut-out, and if so, without the empty space around it. */
+function trim(c) {
+  const w = c.width, h = c.height, data = c.getContext('2d').getImageData(0, 0, w, h).data;
+  let clear = 0, l = w, t = h, r = -1, b = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (data[(y * w + x) * 4 + 3] < 24) { clear++; continue; }
+    if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y;
+  }
+  if (clear < w * h * 0.03 || r < 0) return {image: c, cut: false};
+  const small = document.createElement('canvas');
+  small.width = r - l + 1; small.height = b - t + 1;
+  small.getContext('2d').drawImage(c, -l, -t);
+  return {image: small, cut: true};
+}
+
+const fingers = new Map();
+let apart = 0;
+$('pill').onpointerdown = e => { $('pill').setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); apart = 0; };
+$('pill').onpointermove = e => {
+  const was = fingers.get(e.pointerId), o = looks[now];
+  if (!was) return;
+  const k = W / $('pill').clientWidth;
+  if (fingers.size === 1) {
+    o.x = Math.max(-300, Math.min(300, o.x + (e.clientX - was[0]) * k));
+    o.y = Math.max(-435, Math.min(435, o.y + (e.clientY - was[1]) * k));
+  }
+  fingers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (fingers.size === 2) {
+    const [a, b] = [...fingers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    if (apart) { o.size = Math.max(40, Math.min(300, o.size * d / apart)); $('size').value = o.size; }
+    apart = d;
+  }
+  draw();
+};
+$('pill').onpointerup = $('pill').onpointercancel = e => { fingers.delete(e.pointerId); apart = 0; };
+
+async function ask(path, body) {
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15000);
+  try {
+    const got = await fetch(location.pathname.replace(/\/$/, '') + '/' + path, {method: 'POST', body, signal: stop.signal});
+    if (got.status === 404) throw new Error('Scan the code on the TV again.');
+    if (!got.ok) throw new Error('The TV couldn\u2019t use that. Try another one.');
+  } catch (e) {
+    throw e.message.endsWith('.') && !(e instanceof TypeError) && e.name !== 'AbortError' ? e : new Error('Can\u2019t reach the TV. Is the page with the code still open there?');
+  } finally { clearTimeout(timer); }
+}
+
+$('send').onclick = async () => {
+  const i = now, s = SPOTS[i], c = document.createElement('canvas'), g = c.getContext('2d');
+  c.width = W; c.height = i === 1 ? W : H;
+  if (i === 1) { const k = W / 180; g.setTransform(k, 0, 0, k, W / 2 - W / 2 * k, W / 2 - s.y * k); } // only its corner of the pill
+  layer(g, i);
+  $('send').disabled = true;
+  say('Sending\u2026');
+  try {
+    const png = await new Promise(done => c.toBlob(done, 'image/png'));
+    await ask(s.path + (looks[i].fill && i !== 1 ? '?fill=1' : ''), png);
+    say(s.name + (input && now === 1 ? ' for ' + input : '') + ' is on the TV. Change the volume to see it.', 'good');
+  } catch (e) { say(e.message, 'bad'); }
+  $('send').disabled = false;
+};
+$('remove').onclick = async () => {
+  const s = SPOTS[now];
+  try { await ask(s.path + '/remove'); say(s.name + ' is back to normal.', 'good'); } catch (e) { say(e.message, 'bad'); }
+};
+show();
+</script>
+</body>
+</html>

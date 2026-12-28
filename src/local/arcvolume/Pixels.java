@@ -12,14 +12,45 @@ final class Pixels {
             {"###", "#..", "###", "#.#", "###"}, {"###", "..#", "..#", "..#", "..#"}, {"###", "#.#", "###", "#.#", "###"},
             {"###", "#.#", "###", "..#", "###"},
             {"#...#", "##.##", "#.#.#", "#...#", "#...#"}, {"#.#", "#.#", "#.#", "#.#", "###"}, {"###", ".#.", ".#.", ".#.", ".#."},
-            {"###", "#..", "##.", "#..", "###"}};
-    private static final String ORDER = "0123456789MUTE";
+            {"###", "#..", "##.", "#..", "###"},
+            {".#.", "#.#", "###", "#.#", "#.#"},
+            {"##.", "#.#", "##.", "#.#", "##."},
+            {"###", "#..", "#..", "#..", "###"},
+            {"##.", "#.#", "#.#", "#.#", "##."},
+            {"#.#", "#.#", "###", "#.#", "#.#"},
+            {"#..", "#..", "#..", "#..", "###"},
+            {"#..#", "##.#", "#.##", "#..#", "#..#"},
+            {"###", "#.#", "#.#", "#.#", "###"},
+            {"###", "#.#", "###", "#..", "#.."},
+            {"##.", "#.#", "##.", "#.#", "#.#"},
+            {"###", "#..", "###", "..#", "###"},
+            {"#.#", "#.#", ".#.", "#.#", "#.#"},
+            {"#.#", "#.#", "###", ".#.", ".#."},
+            {"...", ".#.", "###", ".#.", "..."},
+            {".", ".", ".", ".", "#"},
+            {".", "#", ".", "#", "."},
+            {".", ".", ".", ".", "."},
+            {"###", "#..", "##.", "#..", "#.."},
+            {"###", "#..", "#.#", "#.#", "###"},
+            {"###", ".#.", ".#.", ".#.", "###"},
+            {"..#", "..#", "..#", "#.#", "###"},
+            {"#.#", "#.#", "##.", "#.#", "#.#"},
+            {"###", "#.#", "#.#", "###", "..#"},
+            {"#.#", "#.#", "#.#", "#.#", ".#."},
+            {"#...#", "#...#", "#.#.#", "##.##", "#...#"},
+            {"###", "..#", ".#.", "#..", "###"},
+            {"..", "..", "##", "..", ".."},
+            {"#", "#", ".", ".", "."},
+            {"#", "#", "#", ".", "#"},
+            {"###", "..#", ".##", "...", ".#."},
+            {".#..", "#.#.", ".##.", "#.#.", ".#.#"}};
+    private static final String ORDER = "0123456789MUTEABCDHLNOPRSXY+.: FGIJKQVWZ-'!?&";
     static final int ROWS = 5;
     private static final int RED = 0xFFC62828;
 
     private Pixels() { }
 
-    /** Whether it can write this: a volume, or Mute. */
+    /** Whether it can write this: a volume, Mute, or the name of a sound format. */
     static boolean knows(String s) {
         for (char c : s.toUpperCase().toCharArray()) if (ORDER.indexOf(c) < 0) return false;
         return !s.isEmpty();
@@ -38,11 +69,17 @@ final class Pixels {
         float size = Math.max(1, (float) Math.floor(Math.min(tall / ROWS, wide / across) + 0.01f)); // whole pixels stay sharp
         float left = Math.round(x - across * size / 2), top = Math.round(y - ROWS * size / 2);
         p.setAntiAlias(false); // or there are seams
+        Path all = new Path(); // so that any shadow is behind all of it
         for (char sign : s.toCharArray()) {
             String[] rows = SIGNS[ORDER.indexOf(sign)];
-            cells(c, rows, left, top, size, p);
+            for (int j = 0; j < rows.length; j++) {
+                for (int i = 0; i < rows[j].length(); i++) {
+                    if (rows[j].charAt(i) == '#') all.addRect(left + i * size, top + j * size, left + (i + 1) * size, top + (j + 1) * size, Path.Direction.CW);
+                }
+            }
             left += (rows[0].length() + 1) * size;
         }
+        c.drawPath(all, p);
         p.setAntiAlias(true);
         return across * size;
     }

@@ -99,7 +99,7 @@ enum Tint {
     /** A row of dots, one per color or other choice, with the chosen one bigger. */
     static final class Dots extends View {
         private static final int SPARE = 2, STEP = 9; // dp at each end, as the chosen one is wider, and between them
-        private final Enum<?>[] all;
+        private Enum<?>[] all;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private Enum<?> chosen;
 
@@ -115,25 +115,24 @@ enum Tint {
             invalidate();
         }
 
+        /** Shows other choices, but no more than at first. */
+        void offer(Enum<?>[] choices) {
+            all = choices;
+            invalidate();
+        }
+
         @Override protected void onDraw(Canvas canvas) {
             float dp = getResources().getDisplayMetrics().density;
             for (int i = 0; i < all.length; i++) {
                 Tint t = all[i] instanceof Tint ? (Tint) all[i] : GRAY;
-                int color = t.bottom;
                 float y = getHeight() / 2f, x = (SPARE + (i + 0.5f) * STEP) * dp, r = (all[i] == chosen ? 5 : 3) * dp;
                 if (t == WHITE) { // a rim, to show up on the highlighted row
                     paint.setColor(0xFF80868B);
                     canvas.drawCircle(x, y, r, paint);
                     r -= dp;
                 }
-                paint.setColor(color);
-                if (all[i] == Icon.Circle.WITHOUT) {
-                    paint.setStyle(Paint.Style.STROKE);
-                    paint.setStrokeWidth(0.8f * dp);
-                    r -= 0.4f * dp;
-                }
+                paint.setColor(t.bottom);
                 canvas.drawCircle(x, y, r, paint);
-                paint.setStyle(Paint.Style.FILL);
             }
         }
     }
