@@ -651,12 +651,22 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         });
     }
 
-    /** Which of them are in use. */
+    /** Which of them are in use, and on which inputs if the icon isn't for all of them. Empty if none is. */
     private String snaps() {
-        String[] names = {"Muted", "Icon", "Loud"};
-        String all = "";
-        for (Snap s : Snap.values()) if (s.used(s == Snap.ICON ? iconLook : this)) all += (all.isEmpty() ? "" : ", ") + names[s.ordinal()];
-        return all.isEmpty() ? "None" : all;
+        List<String> on = new ArrayList<>();
+        for (Inputs.Input i : plugged) if (Look.hasIcon(this, i.id) && Snap.ICON.used(new Look(this, i.id))) on.add(i.name);
+        String named = "icon on ";
+        for (int i = 0; i < on.size(); i++) named += (i == 0 ? "" : i == on.size() - 1 ? " and " : ", ") + on.get(i);
+        String all = snaps(named);
+        return all.length() <= 44 ? all : snaps("icon on " + on.size() + (on.size() == 1 ? " input" : " inputs"));
+    }
+
+    private String snaps(String onInputs) {
+        String all = Snap.MUTED.used(this) ? ", muted" : "";
+        if (Snap.ICON.used(this)) all += ", icon";
+        else if (!onInputs.equals("icon on ") && !onInputs.equals("icon on 0 inputs")) all += ", " + onInputs;
+        if (Snap.LOUD.used(this)) all += ", loud";
+        return all.isEmpty() ? "" : all.substring(2, 3).toUpperCase(java.util.Locale.ROOT) + all.substring(3);
     }
 
     private static PillView plainFace(PillView v) {
@@ -1213,12 +1223,18 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     }
 
     private void addPhone() {
-        addValue(more, "Emoji or picture", "From your phone, for muted, icon or loud", null, new Row() {
+        final LinearLayout row = addValue(more, "Emoji or picture", "From your phone, for muted, icon or loud", null, new Row() {
             @Override boolean chosen() { return false; }
             @Override void choose() { }
             @Override void click() { phone(null); }
             @Override String hint() { return "OK for a code to scan"; }
-            @Override String value() { return snaps(); }
+            @Override String value() { return snaps().isEmpty() ? "None" : "In use"; }
+        });
+        values.add(new Runnable() {
+            @Override public void run() {
+                String used = snaps();
+                explain(row, (TextView) row.getChildAt(0), "Emoji or picture", used.isEmpty() ? "From your phone, for muted, icon or loud" : used);
+            }
         });
     }
 
