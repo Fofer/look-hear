@@ -457,7 +457,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
                 system.setTextColor(focused ? DARK : TEXT);
                 if (!focused) return;
                 browse(null);
-                hint.setText("OK to choose the Sonos, or to show on any speakers");
+                hint.setText("OK for the soundbar or receiver it found, and to show on any speakers");
             }
         });
         system.setOnClickListener(new View.OnClickListener() {

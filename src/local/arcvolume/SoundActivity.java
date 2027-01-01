@@ -24,7 +24,7 @@ public class SoundActivity extends Activity {
 
     private LinearLayout list;
     private final java.util.Map<String, android.graphics.Bitmap> pictures = new java.util.concurrent.ConcurrentHashMap<>();
-    private TextView searching, any, denon;
+    private TextView searching, any, denon, why;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -33,8 +33,9 @@ public class SoundActivity extends Activity {
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         list.addView(label("Sound system", 24, TEXT));
-        TextView about = label("Look Hear listens to a Sonos for its real volume. It finds the one with a TV plugged in, or "
-                + "the one whose volume matches the TV's. Choose one here if it picks the wrong one.", 14, DIM);
+        TextView about = label("Look Hear looks for the soundbar or receiver on your home network, for its sound format and, "
+                + "where it can, its real volume. It works with Sonos, and Denon, Marantz, Samsung, JBL and Sony are being tested. "
+                + "With any other, the pill follows the TV's own volume.", 14, DIM);
         about.setLineSpacing(0, 1.15f);
         about.setPadding(0, dp(8), 0, 0);
         list.addView(about);
@@ -45,10 +46,10 @@ public class SoundActivity extends Activity {
                 finish();
             }
         }, 16).requestFocus();
-        searching = label("Looking for Sonos speakers…", 14, DIM);
+        searching = label("Looking on the network…", 14, DIM);
         searching.setPadding(dp(16), dp(10), 0, dp(2));
         list.addView(searching);
-        choice("Type its address", new Runnable() {
+        choice("Type a Sonos's address", new Runnable() {
             @Override public void run() {
                 startActivity(new Intent(SoundActivity.this, AddressActivity.class));
                 finish();
@@ -60,10 +61,13 @@ public class SoundActivity extends Activity {
                 denon.setText(denonText());
             }
         }, 20);
-        TextView why = label("A Denon or Marantz takes one app at a time on this connection, so while it's on, another app "
+        why = label("A Denon or Marantz takes one app at a time on this connection, so while it's on, another app "
                 + "such as Home Assistant may not get in.", 13, DIM);
         why.setPadding(dp(16), dp(6), 0, 0);
         list.addView(why);
+        boolean known = DenonWatch.on(this); // shown only once one is found, or if it's on already
+        denon.setVisibility(known ? View.VISIBLE : View.GONE);
+        why.setVisibility(known ? View.VISIBLE : View.GONE);
         any = choice(anyText(), new Runnable() {
             @Override public void run() {
                 VolumeNumberService.saveAlways(SoundActivity.this, !VolumeNumberService.always(SoundActivity.this));
@@ -90,6 +94,10 @@ public class SoundActivity extends Activity {
         new Thread("sonos-list") {
             @Override public void run() {
                 final Sonos sonos = new Sonos(SoundActivity.this);
+                boolean receiver = false;
+                Denon denons = new Denon(SoundActivity.this);
+                for (Nearby.Device d : Nearby.search()) receiver |= denons.makes(d);
+                final boolean hasReceiver = receiver;
                 final List<String[]> found = new ArrayList<>();
                 for (String address : sonos.search()) {
                     if (sonos.input(address) <= 0) continue;
@@ -99,22 +107,35 @@ public class SoundActivity extends Activity {
                     if (picture != null) pictures.put(address, picture);
                 }
                 runOnUiThread(new Runnable() {
-                    @Override public void run() { show(found, sonos.saved()); }
+                    @Override public void run() {
+                        if (hasReceiver) {
+                            denon.setVisibility(View.VISIBLE);
+                            why.setVisibility(View.VISIBLE);
+                        }
+                        show(found, sonos.saved(), hasReceiver);
+                    }
                 });
             }
         }.start();
     }
 
-    private void show(List<String[]> found, String using) {
+    private void show(List<String[]> found, String using, boolean receiver) {
         if (isFinishing()) return;
         int at = list.indexOfChild(searching);
         list.removeView(searching);
         if (found.isEmpty()) {
-            TextView none = label("No Sonos with a TV was found. If it's on another part of the network, type its address.", 14, DIM);
+            String says = receiver ? "Found a Denon or Marantz receiver. Its volume can be followed below."
+                    : Sonos.manual(this) != null ? "Using the Sonos at " + Sonos.manual(this) + "."
+                    : "Nothing it knows was found, so the pill follows the TV's own volume. A Sonos on another part of the network can be typed in.";
+            TextView none = label(says, 14, DIM);
+            none.setLineSpacing(0, 1.15f);
             none.setPadding(dp(16), dp(10), 0, dp(2));
             list.addView(none, at);
             return;
         }
+        TextView heading = label("Sonos", 14, DIM); // only when there's one
+        heading.setPadding(dp(16), dp(12), 0, 0);
+        list.addView(heading, at++);
         String manual = Sonos.manual(this);
         for (final String[] s : found) {
             boolean mine = s[0].equals(manual) || (manual == null && s[0].equals(using));
