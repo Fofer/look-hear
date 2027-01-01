@@ -62,17 +62,27 @@ It's free. If you like it, you can [buy me a coffee](#support-the-project).
 
 Everything is on one page, with a tile for each setting. Press OK on one to open its choices, and Back to close them. **Enabled**, at the bottom left, switches Look Hear off for a while and shows the TV's own pill, without going to Android's accessibility settings. OK again switches it back on.
 
-![Ten tiles with a picture of each setting](https://files.catbox.moe/rrybq0.png)
+![Ten tiles with a picture of each setting, and Enabled, Send TV report, Send thanks and Reset at the bottom](docs/settings.png)
 
-**Volume** has the number's size, color and font at the bottom.
+**Volume** has the four styles at the top, then the number's font, size and color, then the warning when it's loud and your own emoji or pictures.
 
 **On the TV's pill**, in **Volume**, leaves the TV's own pill showing and adds only the number, at its top, in its middle, to its left, above it or below it. Press OK again for the next place, then off. The number is white with a shadow, or the theme's color, and turns red when it's loud. The pill's effects and animations are off while it's on. If it isn't lined up, use **Move the pill**.
 
-![The Volume settings: number, level or both, warnings when it's loud, and the number's size, color and font](https://files.catbox.moe/2w9k8z.png)
+![The Volume settings: Number only, Level only, Number and level, and On the TV's pill, then the number's font, size and color, Warn when loud and Emoji or picture](docs/volume.png)
 
-**More** has **Move the pill**, how long the pill stays, **Quiet at night** and **Saved looks**, with the installed version at the top right and a code for this page. **Saved looks** keeps up to five looks on the TV, each with a picture of its pill, such as one for each HDMI input. Each can be used again, saved over, cleared or copied to another TV. **Warn when loud**, **Emoji or picture when loud** and **Emoji or picture** are in **Volume**. **Larger pill** is in **Theme**. To move it, use the arrow keys, and hold one to go faster. Press OK to keep the new place, or Back to leave it where it was. Changing the volume while you're there shows the TV's own pill, so you can line them up. How far you've moved it shows there, in **More** and in **Send TV report**.
+**When it changes** is a grid of effects. Each lights up while it's on. **Raise the pill** and **Grow the pill** say which way they go, so OK goes on to **Press** or **Shrink**, then off.
 
-![The More settings: Show on any speakers, Move the pill, at 3 left, 2 up, Stay on screen, Quiet at night from 10 pm to 7 am, and Emoji or picture](https://files.catbox.moe/t0kn39.png)
+![When it changes: Slide in, Glow, Press the pill, Grow the pill, Ripple, Grow the number, Roll the number, Flip the number and Sparkle on tens](docs/changes.png)
+
+**More** has **Move the pill**, how long the pill stays, **Quiet at night** and **Saved looks**, with the installed version at the top right and a code for this page. **Larger pill** is in **Theme**.
+
+To move the pill, use the arrow keys, and hold one to go faster. Press OK to keep the new place, or Back to leave it where it was. Changing the volume while you're there shows the TV's own pill, so you can line them up. How far you've moved it shows there, in **More** and in **Send TV report**.
+
+![The More settings: Move the pill, Stay on screen, Quiet at night and Saved looks, with the version and a code for the GitHub page](docs/more.png)
+
+**Saved looks** keeps up to five looks on the TV, such as one for each HDMI input. Each shows its pill, its animation and what's in it, and can be used again, saved over, cleared or copied to another TV with your phone.
+
+![Saved looks: two saved, each with a picture of its pill, and three empty](docs/saved.png)
 
 **Light by day** (in **Theme**) and **Quiet at night** (in **More**) each open a box that says what they do and lets you set when they start and end.
 
@@ -86,7 +96,7 @@ Choose **Emoji or picture** under **Icon**, **When it's muted** or **Volume**. T
 
 Open **HDMI inputs** and pick one, then choose a theme, animation, icon or number font. It belongs to that input only, and the list says what's its own, such as "Its own: Blocks". Press OK again on an input with its own look to go back to the usual one. It asks first, as that erases what you chose for it. Everything else, such as the size of the pill, is shared. **Surprise me daily** changes only the inputs without their own look. On streaming boxes, and TVs that don't tell apps about their inputs, **HDMI inputs** is grayed out.
 
-![The Inputs settings: HDMI 1 has its own green 8-bit look, and the others have the usual one](https://files.catbox.moe/3m6ubj.png)
+![HDMI inputs: the usual look, and each input by name](docs/inputs.png)
 
 How well it knows what you're watching depends on the TV:
 
