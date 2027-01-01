@@ -35,7 +35,15 @@ final class PhoneServer implements Closeable {
         /** Called on a thread of its own. */
         void changed(Snap snap, boolean added);
         void locked();
+
+        /** Settings from another TV were loaded. */
+        default void settingsLoaded() { }
     }
+
+    /** What belongs to this TV and not another: its sound system, where its pill was moved to, and the switch. */
+    private static final java.util.Set<String> OWN = new java.util.HashSet<>(java.util.Arrays.asList(
+            "soundbar", "soundbar_manual", "model", "sonos_picture_of", "move_left", "move_down", "on"));
+    private static final int MOST_SETTINGS = 256 * 1024;
 
     private static final int PORT = 8642, MOST_HEADER = 16 * 1024, MOST_BODY = 3 * 1024 * 1024, TRIES = 20;
     private static final int TIMEOUT_MS = 8000, WHOLE_MS = 30000;
@@ -167,6 +175,24 @@ final class PhoneServer implements Closeable {
             send(out, "200 OK", "text/html; charset=utf-8", page());
             return;
         }
+        if (parts.length == 2 && parts[1].equals("settings")) { // copying the look to or from another TV
+            if (!post) {
+                send(out, "200 OK", "application/json; charset=utf-8", bytes(exportSettings()), "Content-Disposition: attachment; filename=\"look-hear-settings.json\"\r\n");
+                return;
+            }
+            int length = length(lines);
+            if (length <= 0 || length > MOST_SETTINGS) {
+                send(out, "413 Payload Too Large", "text/plain", bytes("Too large"));
+                return;
+            }
+            if (!importSettings(new String(body(in, length, until), StandardCharsets.UTF_8))) {
+                send(out, "415 Unsupported Media Type", "text/plain", bytes("Not Look Hear settings"));
+                return;
+            }
+            listener.settingsLoaded();
+            send(out, "200 OK", "text/plain", bytes("Loaded"));
+            return;
+        }
         Snap snap = null;
         if (post && parts.length >= 2) for (Snap each : Snap.values()) if (each.name().toLowerCase(Locale.ROOT).equals(parts[1])) snap = each;
         if (snap == null || parts.length > 3 || (parts.length == 3 && !parts[2].equals("remove"))) {
@@ -272,8 +298,57 @@ final class PhoneServer implements Closeable {
 
     private static byte[] bytes(String s) { return s.getBytes(StandardCharsets.UTF_8); }
 
-    private static void send(OutputStream out, String status, String type, byte[] body) throws IOException {
-        out.write(bytes("HTTP/1.1 " + status + "\r\nContent-Type: " + type + "\r\nContent-Length: " + body.length
+    /** Every setting but this TV's own, with the kind of each, so it can be put back as it was. */
+    private String exportSettings() {
+        org.json.JSONObject all = new org.json.JSONObject();
+        try {
+            all.put("lookHear", 1);
+            org.json.JSONObject values = new org.json.JSONObject();
+            for (java.util.Map.Entry<String, ?> e : Style.prefs(context).getAll().entrySet()) {
+                if (OWN.contains(e.getKey()) || e.getValue() == null) continue;
+                Object v = e.getValue();
+                String kind = v instanceof Boolean ? "b" : v instanceof Integer ? "i" : v instanceof Long ? "l" : v instanceof Float ? "f" : v instanceof String ? "s" : null;
+                if (kind == null) continue;
+                values.put(e.getKey(), new org.json.JSONArray().put(kind).put(v));
+            }
+            all.put("settings", values);
+        } catch (org.json.JSONException e) {
+            return "{}";
+        }
+        return all.toString();
+    }
+
+    /** Puts back what exportSettings wrote on another TV. This TV's own settings stay as they are. */
+    private boolean importSettings(String text) {
+        try {
+            org.json.JSONObject all = new org.json.JSONObject(text);
+            if (all.optInt("lookHear") != 1) return false;
+            org.json.JSONObject values = all.getJSONObject("settings");
+            android.content.SharedPreferences.Editor e = Style.prefs(context).edit();
+            for (java.util.Iterator<String> keys = values.keys(); keys.hasNext(); ) {
+                String key = keys.next();
+                if (OWN.contains(key) || key.length() > 200) continue;
+                org.json.JSONArray kv = values.getJSONArray(key);
+                switch (kv.getString(0)) {
+                    case "b": e.putBoolean(key, kv.getBoolean(1)); break;
+                    case "i": e.putInt(key, kv.getInt(1)); break;
+                    case "l": e.putLong(key, kv.getLong(1)); break;
+                    case "f": e.putFloat(key, (float) kv.getDouble(1)); break;
+                    case "s": if (kv.getString(1).length() <= 2000) e.putString(key, kv.getString(1)); break;
+                    default: break;
+                }
+            }
+            e.apply();
+            return true;
+        } catch (org.json.JSONException | RuntimeException ex) {
+            return false;
+        }
+    }
+
+    private static void send(OutputStream out, String status, String type, byte[] body) throws IOException { send(out, status, type, body, ""); }
+
+    private static void send(OutputStream out, String status, String type, byte[] body, String more) throws IOException {
+        out.write(bytes("HTTP/1.1 " + status + "\r\n" + more + "Content-Type: " + type + "\r\nContent-Length: " + body.length
                 + "\r\nConnection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY"
                 + "\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; img-src blob: data:; "
                 + "style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'\r\n\r\n"));

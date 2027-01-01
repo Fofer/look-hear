@@ -14,6 +14,7 @@ h1{font-size:24px;margin:0 0 2px}h2{font-size:17px;margin:22px 0 8px}
 p{margin:0 0 10px}.dim{color:var(--dim);font-size:15px}
 button,input{font:inherit;color:inherit}
 button{background:var(--card);border:1px solid var(--line);border-radius:12px;min-height:46px;padding:8px 14px;touch-action:manipulation}
+a.button{display:flex;align-items:center;justify-content:center;background:var(--card);border:1px solid var(--line);border-radius:12px;min-height:46px;padding:8px 14px;color:inherit;text-decoration:none}
 button:focus-visible,input:focus-visible{outline:3px solid var(--on);outline-offset:2px}
 .seg{display:flex;gap:6px;margin:14px 0 16px}.seg button{flex:1;padding:8px 4px;font-weight:600}
 .seg button[aria-pressed=true]{background:var(--on);color:var(--onText);border-color:var(--on)}
@@ -75,6 +76,13 @@ footer>div{max-width:448px;margin:0 auto}footer .main{min-height:52px;font-size:
 </section>
 <h2>How big it really looks</h2>
 <div class="tv"><canvas id="small" width="48" height="174" role="img" aria-label="The pill at its real size on a TV"></canvas></div>
+<section class="card" id="settings" style="margin-top:22px">
+<b>Copy the look to another TV</b>
+<p class="dim" style="margin:4px 0 12px">Save this TV&rsquo;s settings to your phone, then open Look Hear&rsquo;s code on the other TV and load them there. It&rsquo;s also a backup. Emoji, pictures, the sound system and where the pill was moved to stay with each TV.</p>
+<div class="two"><a id="save" class="button" download="look-hear-settings.json">Save to phone</a><button class="main" id="load">Load onto this TV</button></div>
+<p id="copied" class="dim" role="status" style="margin:10px 0 0"></p>
+</section>
+<input type="file" id="settingsFile" accept=".json,application/json" hidden>
 </main>
 <footer><div>
 <p id="says" role="status"></p>
@@ -280,6 +288,19 @@ $('remove').onclick = async () => {
   const s = SPOTS[now];
   try { await ask(s.path + '/remove'); say(s.name + ' is back to normal.', 'good'); } catch (e) { say(e.message, 'bad'); }
 };
+$('save').href = location.pathname.replace(/\/$/, '') + '/settings';
+$('load').onclick = () => $('settingsFile').click();
+$('settingsFile').onchange = async () => {
+  const f = $('settingsFile').files[0];
+  $('settingsFile').value = '';
+  if (!f) return;
+  $('copied').textContent = 'Loading\u2026';
+  try {
+    await ask('settings', await f.text());
+    $('copied').textContent = 'Loaded. This TV has the same look now.';
+  } catch (e) { $('copied').textContent = e.message.startsWith('The TV couldn') ? 'That isn\u2019t a Look Hear settings file.' : e.message; }
+};
+if (location.hash === '#settings') $('settings').scrollIntoView();
 show();
 </script>
 </body>

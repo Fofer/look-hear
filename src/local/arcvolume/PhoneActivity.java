@@ -136,6 +136,12 @@ public class PhoneActivity extends Activity implements PhoneServer.Listener {
         }
     }
 
+    @Override public void settingsLoaded() {
+        runOnUiThread(new Runnable() {
+            @Override public void run() { news.setText("Settings from the other TV are loaded."); }
+        });
+    }
+
     @Override public void changed(final Snap snap, final boolean added) {
         runOnUiThread(new Runnable() {
             @Override public void run() {

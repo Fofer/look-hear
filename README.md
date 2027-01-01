@@ -51,6 +51,7 @@ It's free. If you like it, you can [buy me a coffee](#support-the-project).
 - Stays on screen for 3 to 8 seconds.
 - Can be moved up, down, left or right, to line up with your TV's own pill. It says how far it's been moved, such as "3 left, 2 up", so you can tell others with the same TV.
 - Can rise off the screen and cast a faint light below it when the volume changes, or sink in like a pressed button.
+- Copies its look to another TV, or keeps a backup, through your phone: **More > Copy the look to another TV**. Emoji, pictures, the sound system and where the pill was moved to stay with each TV.
 - Goes back to a plain look with **Reset**.
 - Can keep a mute sign in the corner until you unmute, say how long it's been muted, and breathe while muted.
 - Shows mute as a word in any of ten colors, on a pill of that color or with only the word colored (**Color only the word**), a zero, your icon or the number crossed out, or an emoji or picture.

@@ -671,6 +671,17 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         });
     }
 
+    @Override public void settingsLoaded() {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (screen != SettingsActivity.this) return;
+                load();
+                mark();
+                show();
+            }
+        });
+    }
+
     @Override public void locked() {
         runOnUiThread(new Runnable() {
             @Override public void run() {
@@ -1414,6 +1425,16 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             @Override String value() { return Quiet.on(SettingsActivity.this) ? Quiet.hours(SettingsActivity.this).toString() : "Off"; }
         });
         addPhone();
+        addValue(more, "Copy the look to another TV", "Or keep a backup, with your phone", null, new Row() {
+            @Override boolean chosen() { return false; }
+            @Override void choose() { }
+            @Override void click() {
+                back = true;
+                startActivity(new Intent(SettingsActivity.this, PhoneActivity.class).putExtra(PhoneActivity.SECRET, secret)
+                        .putExtra(PhoneActivity.FIRST, "settings"));
+            }
+            @Override String hint() { return "OK for a code to scan. Save on one TV, then load on the other"; }
+        });
     }
 
     private void addPhone() {
