@@ -144,7 +144,7 @@ public class SoundActivity extends Activity {
     }
 
     private String anyText() {
-        return "Show on any speakers: " + (VolumeNumberService.always(this) ? "On" : "Off, only on a soundbar or receiver");
+        return "Show on any speakers: " + (VolumeNumberService.always(this) ? "On" : "Off, only on a soundbar, receiver or amp");
     }
 
     /** The Sonos speakers with a TV plugged in, by room and model. */
