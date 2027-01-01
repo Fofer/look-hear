@@ -74,10 +74,10 @@ public class SoundActivity extends Activity {
                 any.setText(anyText());
             }
         }, 14);
-        list.setPadding(dp(48), dp(36), dp(48), dp(36));
+        list.setPadding(dp(48), dp(28), dp(48), dp(28));
         android.widget.ScrollView scroll = new android.widget.ScrollView(this); // whatever is found, all of it can be reached
         scroll.setVerticalScrollBarEnabled(false);
-        scroll.addView(list, new FrameLayout.LayoutParams(dp(760), -2));
+        scroll.addView(list, new FrameLayout.LayoutParams(-1, -2)); // nothing else on this screen, so all the way across
         screen.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
         setContentView(screen);
         find();
@@ -139,41 +139,53 @@ public class SoundActivity extends Activity {
         heading.setPadding(dp(16), dp(12), 0, 0);
         list.addView(heading, at++);
         String manual = Sonos.manual(this);
-        LinearLayout across = null; // side by side, four to a row, so a house full of them still fits
+        int perRow = Math.min(found.size(), 6); // one row across for most homes, all the same width
+        LinearLayout across = null;
         for (final String[] s : found) {
-            if (across == null || across.getChildCount() == 4) {
+            if (across == null || across.getChildCount() == perRow) {
                 across = new LinearLayout(this);
                 across.setOrientation(LinearLayout.HORIZONTAL);
-                LinearLayout.LayoutParams under = new LinearLayout.LayoutParams(-2, -2);
+                across.setWeightSum(Math.max(perRow, 4)); // two or three don't stretch out into long bars
+                LinearLayout.LayoutParams under = new LinearLayout.LayoutParams(-1, -2);
                 under.topMargin = dp(8);
                 list.addView(across, at++, under);
             }
             boolean mine = s[0].equals(manual) || (manual == null && s[0].equals(using));
-            TextView v = choice((mine ? "✓  " : "") + s[1], new Runnable() {
+            TextView v = choice("", new Runnable() {
                 @Override public void run() {
                     Sonos.saveManual(SoundActivity.this, s[0]);
                     finish();
                 }
             }, 0);
             list.removeView(v);
-            v.setTextSize(14);
+            v.setText(tileName(s[1], mine));
             v.setGravity(Gravity.CENTER);
-            v.setMaxLines(2);
-            v.setPadding(dp(8), dp(10), dp(8), dp(8));
+            v.setPadding(dp(6), dp(10), dp(6), dp(8));
             android.graphics.Bitmap picture = pictures.get(s[0]);
             if (picture != null) { // as the Sonos app shows it
                 android.graphics.drawable.BitmapDrawable shot = new android.graphics.drawable.BitmapDrawable(getResources(), picture);
                 android.graphics.drawable.LayerDrawable d = new android.graphics.drawable.LayerDrawable(
-                        new android.graphics.drawable.Drawable[] {box(0xFFE8EAED), shot}); // the pictures are dark, so on a light tile
+                        new android.graphics.drawable.Drawable[] {box(0xFFFFFFFF), shot}); // the pictures are dark, so on a light tile
                 d.setLayerInset(1, dp(3), dp(3), dp(3), dp(3));
                 d.setBounds(0, 0, dp(40), dp(40));
                 v.setCompoundDrawables(null, d, null, null);
                 v.setCompoundDrawablePadding(dp(6));
             }
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(170), dp(104));
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(100), 1);
             if (across.getChildCount() > 0) p.leftMargin = dp(10);
             across.addView(v, p);
         }
+    }
+
+    /** "Sonos Amp (Kitchen)" as the room, with the model small beneath it. */
+    private static CharSequence tileName(String name, boolean mine) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(?:Sonos )?(.+) \\((.+)\\)$").matcher(name);
+        String room = m.matches() ? m.group(2) : name, model = m.matches() ? m.group(1) : null;
+        String top = (mine ? "✓ " : "") + room;
+        android.text.SpannableString t = new android.text.SpannableString(model == null ? top : top + "\n" + model);
+        t.setSpan(new android.text.style.AbsoluteSizeSpan(16, true), 0, top.length(), 0);
+        if (model != null) t.setSpan(new android.text.style.AbsoluteSizeSpan(12, true), top.length(), t.length(), 0);
+        return t;
     }
 
     private TextView choice(String text, final Runnable click, int above) {
