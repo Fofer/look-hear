@@ -4,10 +4,10 @@ import android.content.Context;
 
 /** How the pill shows that the sound is muted. */
 enum MuteStyle {
-    WORD("The word"), // Mute, in a pill of any color
-    ZERO("Zero"),
     CROSSED("Crossed out"),
-    PICTURE("Emoji or picture"); // see Snap
+    ZERO("Zero"),
+    PICTURE("Emoji or picture"), // see Snap
+    WORD("The word"); // Mute, in a pill of any color
 
     /** What gets crossed out: the icon, where it is, or the number. */
     enum Crossed {
