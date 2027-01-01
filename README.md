@@ -83,7 +83,7 @@ Choose **Emoji or picture** under **Icon**, **When it's muted** or **Volume**, o
 
 ### A look for each input
 
-Open **Inputs** and pick one, then choose a theme, animation, icon or number font. It belongs to that input only, and the list says what's its own, such as "Its own: Blocks". Press OK again on an input with its own look to go back to the usual one. It asks first, as that erases what you chose for it. Everything else, such as the size of the pill, is shared. **Surprise me daily** changes only the inputs without their own look. On streaming boxes, and TVs that don't tell apps about their inputs, **Inputs** is grayed out.
+Open **HDMI inputs** and pick one, then choose a theme, animation, icon or number font. It belongs to that input only, and the list says what's its own, such as "Its own: Blocks". Press OK again on an input with its own look to go back to the usual one. It asks first, as that erases what you chose for it. Everything else, such as the size of the pill, is shared. **Surprise me daily** changes only the inputs without their own look. On streaming boxes, and TVs that don't tell apps about their inputs, **HDMI inputs** is grayed out.
 
 ![The Inputs settings: HDMI 1 has its own green 8-bit look, and the others have the usual one](https://files.catbox.moe/3m6ubj.png)
 
@@ -124,7 +124,7 @@ What to expect:
 - The pill shows the box's volume, which goes up to 25 on this one. The TV has a separate volume of its own, so set that to a comfortable level and leave it.
 - The box's own volume display slides in from the side, so Look Hear's pill slides in and out with it to keep it covered. That's **When it changes > Slide in**. It's on from the start on onn. boxes. In our recordings, only a faint edge of the box's own showed, for a few frames.
 - Leave **More > Stay on screen** at 3 seconds, so they leave together. If yours stays longer, the box's own slides away behind it.
-- **Inputs** is grayed out, because the box can't tell which input the TV is showing.
+- **HDMI inputs** is grayed out, because the box can't tell which input the TV is showing.
 - The TV's own remote still changes the TV's volume and shows the TV's own display. Look Hear can't see or cover that.
 - With CEC off, the box and the TV don't switch each other on or change inputs.
 

@@ -655,16 +655,16 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     private String snaps() {
         List<String> on = new ArrayList<>();
         for (Inputs.Input i : plugged) if (Look.hasIcon(this, i.id) && Snap.ICON.used(new Look(this, i.id))) on.add(i.name);
-        String named = "icon on ";
+        String named = "icon on HDMI: ";
         for (int i = 0; i < on.size(); i++) named += (i == 0 ? "" : i == on.size() - 1 ? " and " : ", ") + on.get(i);
         String all = snaps(named);
-        return all.length() <= 44 ? all : snaps("icon on " + on.size() + (on.size() == 1 ? " input" : " inputs"));
+        return all.length() <= 44 ? all : snaps("icon on " + on.size() + (on.size() == 1 ? " HDMI input" : " HDMI inputs"));
     }
 
     private String snaps(String onInputs) {
         String all = Snap.MUTED.used(this) ? ", muted" : "";
         if (Snap.ICON.used(this)) all += ", icon";
-        else if (!onInputs.equals("icon on ") && !onInputs.equals("icon on 0 inputs")) all += ", " + onInputs;
+        else if (!onInputs.equals("icon on HDMI: ") && !onInputs.equals("icon on 0 HDMI inputs")) all += ", " + onInputs;
         if (Snap.LOUD.used(this)) all += ", loud";
         return all.isEmpty() ? "" : all.substring(2, 3).toUpperCase(java.util.Locale.ROOT) + all.substring(3);
     }
@@ -1283,8 +1283,8 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     }
 
     private void addInputs(LinearLayout list) {
-        inputs = new Section(list, "Inputs");
-        inputs.header.setText("Pick one, then choose its theme, animation, icon or font");
+        inputs = new Section(list, "HDMI inputs");
+        inputs.header.setText("Pick an HDMI input, then choose its theme, animation, icon or font");
         if (plugged.isEmpty()) {
             inputs.replace("This TV or device doesn't tell apps about its inputs, so they all have the same look.");
             return;
