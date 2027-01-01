@@ -286,6 +286,7 @@ public class SoundActivity extends Activity {
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(84), 1);
             if (across.getChildCount() > 0) p.leftMargin = dp(10);
             across.addView(v, p);
+            centered(v);
         }
         return at;
     }
@@ -298,6 +299,21 @@ public class SoundActivity extends Activity {
         t.setSpan(new android.text.style.AbsoluteSizeSpan(13, true), 0, t.length(), 0);
         if (m.matches()) t.setSpan(new android.text.style.ForegroundColorSpan(DIM), top.length(), t.length(), 0);
         return t;
+    }
+
+    /** The picture and the name together in the middle of the tile, not the picture up at the top. */
+    private void centered(final TextView v) {
+        v.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override public void onLayoutChange(View view, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                if (v.getLayout() == null) return;
+                android.graphics.drawable.Drawable top = v.getCompoundDrawables()[1];
+                int content = v.getLayout().getHeight() + (top == null ? 0 : top.getBounds().height() + v.getCompoundDrawablePadding());
+                int space = Math.max(0, (v.getHeight() - content) / 2);
+                if (v.getPaddingTop() == space) return;
+                v.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.TOP);
+                v.setPadding(v.getPaddingLeft(), space, v.getPaddingRight(), 0);
+            }
+        });
     }
 
     private TextView choice(String text, final Runnable click, int above) {
