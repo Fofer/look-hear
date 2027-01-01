@@ -390,7 +390,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         sounds = new SoundSystem.Finder(this);
         if (state != null) edited = state.getString("edited");
         build();
-        surprise.line.requestFocus();
+        volumes.line.requestFocus();
         if (state != null) returnTo(state.getInt("section", -1), state.getInt("row", -1));
     }
 
@@ -464,15 +464,15 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             }
             makePanel();
         }
-        addSurprise(list);
+        addVolumes(list);
         addThemes(list);
         addAnimations(list);
-        addVolumes(list);
         addChanges(list);
         addIcons(list);
         addMutes(list);
         addLabels(list);
         addInputs(list);
+        addSurprise(list);
         addMore(list);
         addFoot(left);
         makeScan();
@@ -704,7 +704,6 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
 
     private void addSurprise(LinearLayout list) {
         surprise = new Section(list, "Surprise me daily");
-        if (!tiles) ((LinearLayout.LayoutParams) surprise.line.getLayoutParams()).bottomMargin = dp(6);
         surprise.line.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (surprising == null) popUp = new PopUp(); else surprise.open();
