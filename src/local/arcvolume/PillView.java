@@ -77,6 +77,8 @@ class PillView extends View {
     private Tint muteTint = Tint.GRAY;
     private float target, shown = -1;
     private Pour pour = Pour.NONE;
+    private Beside beside = Beside.COVER;
+    private static final float BARE_SIZE = 32, BARE_ROOM = 80; // dp, for the number on its own
     private Scene scene; // if one draws it
     private float topped = 6; // where what's kept at the top ends, in dp
     private long lastScene;
@@ -201,7 +203,7 @@ class PillView extends View {
 
     private float numberSize() {
         if (slice >= 0) return 16;
-        float usual = (over() || snap() != null ? NUMBER_OVER_SIZE : theme.numberSize) * scale;
+        float usual = (bare() ? Math.max(BARE_SIZE, theme.numberSize) : over() || snap() != null ? NUMBER_OVER_SIZE : theme.numberSize) * scale;
         if (muted && muteStyle == MuteStyle.CROSSED && !silenced()) return usual * CROSSED;
         if (!numberGrows || muted) return usual;
         float volume = shown * 100;
@@ -218,6 +220,17 @@ class PillView extends View {
         this.crossed = crossed;
         invalidate();
     }
+
+    /** Whether it covers the TV's pill, or leaves it showing and draws only the number next to it. */
+    void setBeside(Beside beside) {
+        if (beside == this.beside) return;
+        this.beside = beside;
+        numberY = Float.NaN;
+        invalidate();
+    }
+
+    /** Only the number, and not the pill, on the real one or the preview. */
+    private boolean bare() { return beside.bare() && slice < 0; }
 
     /** What the level is made of. */
     void setPour(Pour pour) {
@@ -532,6 +545,7 @@ class PillView extends View {
 
     /** The user's own picture that takes over the pill now, if any. */
     private Snap snap() {
+        if (bare()) return null; // a picture needs the pill behind it
         if (slice >= 0 && only != null) return only;
         return muted ? muteStyle == MuteStyle.PICTURE ? Snap.MUTED : null : slice < 0 && loudPicture && loud() ? Snap.LOUD : null;
     }
@@ -608,7 +622,7 @@ class PillView extends View {
     }
 
     /** Whether it's the icon that's crossed out. */
-    private boolean silenced() { return muted && muteStyle == MuteStyle.CROSSED && crossed == MuteStyle.Crossed.ICON; }
+    private boolean silenced() { return muted && muteStyle == MuteStyle.CROSSED && crossed == MuteStyle.Crossed.ICON && !bare(); }
 
     /** Or the number. */
     private boolean struck() { return muted && muteStyle == MuteStyle.CROSSED && !silenced() && !text.equals("Mute"); }
@@ -655,7 +669,18 @@ class PillView extends View {
     }
 
     /** Not on the loud warning, where it would be red on red. */
-    private int textInk() { return textMatches && (slice >= 0 || !loud()) ? matched() : ink(); }
+    private int textInk() {
+        if (bare()) return bareInk();
+        return textMatches && (slice >= 0 || !loud()) ? matched() : ink();
+    }
+
+    /** On its own, it's over whatever is playing, so it's white unless there's a color to match or it's loud or muted. */
+    private int bareInk() {
+        if (loud()) return SLASH;
+        if (colored()) return mutePill();
+        int color = textMatches ? matched() : 0;
+        return color != 0 && color != ink() ? color : 0xFFFFFFFF;
+    }
 
     private int matched() {
         if (colored()) return ink();
@@ -792,6 +817,11 @@ class PillView extends View {
             paint.setColor(background());
             canvas.drawPath(capsule, paint);
         }
+        if (bare()) {
+            drawBare(canvas);
+            canvas.restore();
+            return;
+        }
         Snap snap = snap();
         if (snap == Snap.MUTED || (slice >= 0 && snap != null)) { // nothing else to see
             drawSnap(canvas, snap, w / 2f);
@@ -852,6 +882,29 @@ class PillView extends View {
         }
         if (modes.any()) drawModes(canvas, w / 2f);
         canvas.restore();
+    }
+
+    /**
+     * Only the number, above, below or to the left of where the TV's own pill is. The settings have no TV pill behind
+     * the preview, so a faint one stands in for it there.
+     */
+    private void drawBare(Canvas canvas) {
+        float w = getWidth();
+        if (!(getContext() instanceof VolumeNumberService)) {
+            paint.setColor(0x38FFFFFF);
+            canvas.drawPath(capsule, paint);
+        }
+        float size = numberSize(), half = size * 0.36f; // the digits' height is about 0.72 of the size
+        float x = w / 2f, gap = Beside.GAP_DP;
+        if (beside == Beside.ABOVE) numberY = -gap - half;
+        else if (beside == Beside.BELOW) numberY = tall + gap + half;
+        else {
+            numberY = tall / 2f;
+            paint.setTextSize(size * dp);
+            float wide = Math.min(paint.measureText(text), BARE_ROOM * scale * dp);
+            x = -gap * dp - wide / 2;
+        }
+        drawNumber(canvas, x);
     }
 
     /** Decides where the number, format and mode icons go, depending on which of them are showing. */
@@ -1069,15 +1122,17 @@ class PillView extends View {
         }
         t = 1 - (1 - t) * (1 - t);
         float half = numberSize() * 0.55f * dp, y = numberY * dp, way = (rollsUp ? 2 : -2) * half, same = stays(x);
+        // On its own, the number can be outside the pill's bounds.
+        float start = bare() ? -10 * getWidth() : 0, end = bare() ? 10 * getWidth() : getWidth();
         String now = text;
         if (same > 0) {
             canvas.save();
-            canvas.clipRect(0, y - 2 * half, same, y + 2 * half);
+            canvas.clipRect(start, y - 2 * half, same, y + 2 * half);
             writeNumber(canvas, x);
             canvas.restore();
         }
         canvas.save();
-        canvas.clipRect(same, y - half, getWidth(), y + half);
+        canvas.clipRect(same > 0 ? same : start, y - half, end, y + half);
         canvas.translate(0, way * (1 - t));
         writeNumber(canvas, x);
         canvas.translate(0, -way);
@@ -1114,7 +1169,7 @@ class PillView extends View {
             if (struck()) slash(canvas, x, wide / 2 + 2 * dp, tall * 0.6f * dp);
             return;
         }
-        float size = numberSize(), room = (WIDTH_DP - (numberGrows && !muted ? 8 : 10)) * scale * dp;
+        float size = numberSize(), room = (bare() ? BARE_ROOM : WIDTH_DP - (numberGrows && !muted ? 8 : 10)) * scale * dp;
         if (font.drawn() && Digits.knows(text)) {
             float tall = (slice >= 0 ? 12 : size * 0.72f) * dp;
             Path p = Digits.write(font, text, x, numberY * dp, tall, slice >= 0 ? 24 * dp : room, numberGrows && !muted);
@@ -1333,7 +1388,7 @@ class PillView extends View {
     private float sceneTime() { return Math.min(50, SystemClock.uptimeMillis() - lastScene) / 1000f; }
 
     /** Whether what's written needs a shadow to stand out. */
-    private boolean shaded() { return scene != null || (slice < 0 && snap() != null); }
+    private boolean shaded() { return bare() || scene != null || (slice < 0 && snap() != null); }
 
     /** Text centred on a height, both in dp. */
     private void line(Canvas canvas, String s, float y, float size) {

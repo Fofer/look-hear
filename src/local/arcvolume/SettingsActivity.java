@@ -65,6 +65,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     private View circleRow, colorIconRow;
     private Tint glowTint;
     private Move move;
+    private Beside beside;
     private Resize resize;
     private Icon icon;
     private MuteStyle muteStyle;
@@ -112,7 +113,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     private View colorRow, sizeRow, largerRow;
     private TextView themeNote;
     private PillHost.SizeThumbnail sizePicture;
-    private Tint.Dots glowDots, moveDots, sizeDots, muteDots, crossedDots;
+    private Tint.Dots glowDots, moveDots, sizeDots, muteDots, crossedDots, besideDots;
     private TextView today, todayNote;
     private View anotherRow, keepRow, dailyRow;
     private boolean kept; // just now
@@ -880,6 +881,12 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
                 @Override void choose() { style = s; }
             });
         }
+        besideDots = addDots(add(volumes, "Only the number, beside the TV's pill", PillHost.besideThumbnail(this), new Cycle() {
+            @Override boolean chosen() { return beside.bare(); }
+            @Override void choose() { if (!beside.bare()) beside = Beside.ABOVE; }
+            @Override void click() { beside = beside.next(); }
+            @Override String hint() { return chosen() ? beside.title + ". OK for the next place, then off" : "OK to leave the TV's pill showing, with the number next to it"; }
+        }), Beside.SPOTS);
         warningPicture = PillView.volumeSlice(this);
         warningPicture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
         LinearLayout row = add(volumes, "Warn when loud", warningPicture, new Cycle() {
@@ -1815,6 +1822,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         glow = GlowView.enabled(this);
         glowTint = Tint.loadGlow(this);
         move = Move.load(this);
+        beside = Beside.load(this);
         resize = Resize.load(this);
         growNumber = PillView.numberGrows(this);
         rollNumber = PillView.rolls(this);
@@ -2041,6 +2049,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         GlowView.saveEnabled(this, glow);
         glowTint.saveGlow(this);
         move.save(this);
+        beside.save(this);
         resize.save(this);
         PillView.saveNumberGrows(this, growNumber);
         PillView.saveRolls(this, rollNumber);
@@ -2088,6 +2097,8 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         see(warningWedge, warns);
         moveDots.choose(move);
         see(moveDots, move != Move.NONE);
+        besideDots.choose(beside);
+        see(besideDots, beside.bare());
         sizeDots.choose(resize);
         see(sizeDots, resize != Resize.NONE);
         glowDots.choose(glowTint);
@@ -2113,7 +2124,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         themes.dot.setVisibility(on || lightByDay || tiles ? View.GONE : View.VISIBLE);
         animations.say(on ? "Chosen daily" : rotation == Rotation.OFF ? "Off" : rotation == Rotation.SINGLE ? pour.title
                 : rotation == Rotation.ORDER ? "In order" : "Shuffled");
-        volumes.say(style.title);
+        volumes.say(beside.bare() ? "Number " + beside.title.toLowerCase() : style.title);
         int effects = (glow ? 1 : 0) + (move != Move.NONE ? 1 : 0) + (resize != Resize.NONE ? 1 : 0) + (growNumber && style.number ? 1 : 0)
                 + (rollNumber && style.number ? 1 : 0) + (ripple ? 1 : 0) + (slide ? 1 : 0);
         changes.say(effects == 0 ? "Nothing extra" : effects > 1 ? effects + " effects" : glow ? "Glow" : move == Move.RAISE ? "Raise"
@@ -2205,7 +2216,9 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         to.pill.setNumberScale(numberSize.scale);
         to.pill.setWarnAt(warns ? warning.volume : 0);
         boolean tv = always && !VolumeNumberService.isArcActive(getSystemService(AudioManager.class));
-        to.setSize(larger, tv);
+        boolean bare = beside.bare(); // the number on its own has none of the pill's effects
+        to.setBeside(beside);
+        to.setSize(larger && !bare, tv);
         Icon icon = tv ? this.icon.withoutSoundSystem(iconLook) : this.icon;
         to.pill.setIconFrom(iconLook);
         circle(to.pill);
@@ -2213,9 +2226,10 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
                 allowed.and(new Modes(live.night || previewModes.night, live.speech || previewModes.speech)));
         to.pill.setLoudPicture(loudPicture);
         to.pill.setMuteStyle(muteStyle, crossed, muteTint);
-        to.setMore(rollNumber && !quiet, ripple && !quiet);
-        to.setEffects(glow && !quiet, glowTint, quiet ? Move.NONE : move, quiet ? Resize.NONE : resize, growNumber,
-                quiet ? Pour.NONE : daily != null ? daily.pour : pour);
+        to.setMore(rollNumber && !quiet, ripple && !quiet && !bare);
+        boolean still = quiet || bare;
+        to.setEffects(glow && !still, glowTint, still ? Move.NONE : move, still ? Resize.NONE : resize, growNumber,
+                still ? Pour.NONE : daily != null ? daily.pour : pour);
         if (quiet && now.pale()) to.pill.setTheme(Theme.FILL, Tint.GRAY);
         float volume = setVolume(to);
         to.settle(volume); // only the remote's volume keys pour, or it would at every row

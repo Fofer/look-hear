@@ -92,7 +92,9 @@ public class VolumeNumberService extends AccessibilityService {
                 Context from = s == Snap.ICON ? Look.icon(VolumeNumberService.this, input()) : c;
                 if (s.used(from)) s.load(from);
             }
-            Backstage.prepare(c, PillHost.high(PillHost.larger(c), !arc), Math.max(0, lastLevel), Quiet.now(c) ? new Pour[0] : Rotation.comingUp(c));
+            // The number on its own has no animation, so there's nothing to keep in memory for one.
+            boolean none = Quiet.now(c) || Beside.load(VolumeNumberService.this).bare();
+            Backstage.prepare(c, PillHost.high(PillHost.larger(c), !arc), Math.max(0, lastLevel), none ? new Pour[0] : Rotation.comingUp(c));
             Backstage.afterwards(new Runnable() {
                 @Override public void run() {
                     handler.removeCallbacks(rehearse);
@@ -269,7 +271,9 @@ public class VolumeNumberService extends AccessibilityService {
         if (!muted) lastVolume = volume;
         shown = text;
         handler.removeCallbacks(hide);
-        handler.postDelayed(hide, leavesTogether() ? LEAVES_MS : Math.max(PILL_TIMEOUT_MS, 1000L * Spot.stay(this)) + COVER_MS);
+        // The number on its own covers nothing, so it needn't outlast the TV's pill.
+        long cover = Beside.load(this).bare() ? 0 : COVER_MS;
+        handler.postDelayed(hide, leavesTogether() ? LEAVES_MS : Math.max(PILL_TIMEOUT_MS, 1000L * Spot.stay(this)) + cover);
         if (opening) handler.postDelayed(poll, POLL_MS);
         Log.i(TAG, "show " + text + (opening ? ", opened in " + (SystemClock.elapsedRealtime() - now) + " ms" : ""));
         if (opening) logFirstFrame();
@@ -316,14 +320,19 @@ public class VolumeNumberService extends AccessibilityService {
         Context look = look();
         boolean quiet = Quiet.now(this);
         Daily daily = Daily.now(look);
-        Pour own = Rotation.load(look).current(look);
-        host.setSize(PillHost.larger(this), !arc);
+        Beside beside = Beside.load(this);
+        boolean bare = beside.bare(); // only the number, next to the TV's pill, with none of the pill's effects
+        Pour own = bare ? Pour.NONE : Rotation.load(look).current(look);
+        host.setBeside(beside);
+        host.setLeftRoom(beside == Beside.LEFT ? Beside.LEFT_ROOM_DP : 0);
+        host.setSize(PillHost.larger(this) && !bare, !arc);
         host.setDown(Spot.down(this));
         host.setDim(quiet);
-        host.setMore(PillView.rolls(this) && !quiet, RippleView.enabled(this) && !quiet);
-        host.setEffects(GlowView.enabled(this) && !quiet, Tint.loadGlow(this), quiet ? Move.NONE : Move.load(this),
-                quiet ? Resize.NONE : Resize.load(this), PillView.numberGrows(this),
-                quiet ? Pour.NONE : daily != null ? daily.pour : own);
+        host.setMore(PillView.rolls(this) && !quiet, RippleView.enabled(this) && !quiet && !bare);
+        boolean still = quiet || bare;
+        host.setEffects(GlowView.enabled(this) && !still, Tint.loadGlow(this), still ? Move.NONE : Move.load(this),
+                still ? Resize.NONE : Resize.load(this), PillView.numberGrows(this),
+                still ? Pour.NONE : daily != null ? daily.pour : own);
         Theme theme = daily != null ? daily.theme : Theme.now(this, Theme.load(look), Theme.lightByDay(look));
         boolean pale = quiet && theme.pale();
         if (pale) theme = Theme.FILL;
@@ -410,7 +419,7 @@ public class VolumeNumberService extends AccessibilityService {
     /** The pill's window. With an alpha of 0 the TV leaves it out altogether. */
     private WindowManager.LayoutParams place(float alpha) {
         WindowManager.LayoutParams p = new WindowManager.LayoutParams(
-                dp(PillHost.WINDOW_WIDTH_DP), WindowManager.LayoutParams.MATCH_PARENT,
+                dp(PillHost.windowWidthDp(this)), WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE

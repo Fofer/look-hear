@@ -94,6 +94,17 @@ class PillHost extends FrameLayout {
         addView(moving);
     }
 
+    /** The real pill's window, in dp. It's wider for the number on its own to the left of the TV's pill. */
+    static int windowWidthDp(Context c) { return WINDOW_WIDTH_DP + (Beside.load(c) == Beside.LEFT ? Beside.LEFT_ROOM_DP : 0); }
+
+    /** Keeps the pill where it was in a window made wider on the left by this much, in dp. */
+    void setLeftRoom(int roomDp) {
+        int px = Math.round(roomDp * getResources().getDisplayMetrics().density);
+        if (moving.getPaddingLeft() != px) moving.setPadding(px, 0, 0, 0);
+    }
+
+    void setBeside(Beside beside) { pill.setBeside(beside); }
+
     /** Moves it down from the middle of the screen, or up. What it pours out still goes all the way to the bottom. */
     void setDown(int down) { moving.setTranslationY(down * getResources().getDisplayMetrics().density); }
 
@@ -240,7 +251,7 @@ class PillHost extends FrameLayout {
     /** Draws it once where nobody sees it, as the first time takes the longest. */
     void rehearse(float level) {
         startFrom(level);
-        measure(MeasureSpec.makeMeasureSpec(Math.round(WINDOW_WIDTH_DP * getResources().getDisplayMetrics().density), MeasureSpec.EXACTLY),
+        measure(MeasureSpec.makeMeasureSpec(Math.round(windowWidthDp(getContext()) * getResources().getDisplayMetrics().density), MeasureSpec.EXACTLY),
                 MeasureSpec.makeMeasureSpec(getResources().getDisplayMetrics().heightPixels, MeasureSpec.EXACTLY));
         layout(0, 0, getMeasuredWidth(), getMeasuredHeight());
         Bitmap b = Bitmap.createBitmap(getWidth(), getHeight(), Bitmap.Config.ARGB_8888);
@@ -401,6 +412,25 @@ class PillHost extends FrameLayout {
                 int half = Math.round(6 * dp), cx = Math.round(w * 3 / 4), cy = Math.round(y);
                 moon.setBounds(cx - half, cy - half, cx + half, cy + half);
                 moon.draw(canvas);
+            }
+        };
+    }
+
+    /** The TV's own pill, in gray, with a number above it, for the settings list. */
+    static View besideThumbnail(Context context) {
+        final float dp = context.getResources().getDisplayMetrics().density;
+        return new View(context) {
+            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+            @Override protected void onDraw(Canvas canvas) {
+                float x = getWidth() / 2f + 5 * dp, y = getHeight() / 2f;
+                paint.setColor(Tint.GRAY.top);
+                canvas.drawRoundRect(x - 3.5f * dp, y - 10 * dp, x + 3.5f * dp, y + 10 * dp, 3.5f * dp, 3.5f * dp, paint);
+                paint.setColor(Theme.FILL.ink);
+                paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+                paint.setTextAlign(Paint.Align.CENTER);
+                paint.setTextSize(11 * dp);
+                canvas.drawText("34", x - 14 * dp, y + 4 * dp, paint);
             }
         };
     }
