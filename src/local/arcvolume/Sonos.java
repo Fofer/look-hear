@@ -210,6 +210,32 @@ class Sonos extends SoundSystem {
         }
     }
 
+    private static final Pattern PICTURE = Pattern.compile("<url>(/img/[A-Za-z0-9_-]{1,40}\\.png)</url>");
+
+    /** The small picture of itself that a player has, as in the Sonos app, or null. It comes from the player, not the internet. */
+    static android.graphics.Bitmap picture(String address) {
+        Matcher m = PICTURE.matcher(fetch(address, "/xml/device_description.xml", null, null));
+        if (!m.find()) return null;
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL("http://" + address + ":1400" + m.group(1)).openConnection();
+            c.setConnectTimeout(700);
+            c.setReadTimeout(700);
+            c.setInstanceFollowRedirects(false);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            try (InputStream in = c.getInputStream()) {
+                byte[] b = new byte[4096];
+                for (int n; (n = in.read(b)) > 0 && out.size() < 262144; ) out.write(b, 0, n);
+            }
+            byte[] png = out.toByteArray();
+            return android.graphics.BitmapFactory.decodeByteArray(png, 0, png.length);
+        } catch (IOException e) {
+            return null;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
     /** The model and room, such as "Sonos Amp (Bedroom)", or null if it doesn't answer. */
     static String name(String address) {
         String page = fetch(address, "/xml/device_description.xml", null, null);

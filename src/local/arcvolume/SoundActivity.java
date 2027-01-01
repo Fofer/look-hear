@@ -23,6 +23,7 @@ public class SoundActivity extends Activity {
     private static final int TEXT = 0xFFE8EAED, DIM = 0xFF9AA0A6, DARK = 0xFF202124;
 
     private LinearLayout list;
+    private final java.util.Map<String, android.graphics.Bitmap> pictures = new java.util.concurrent.ConcurrentHashMap<>();
     private TextView searching, any;
 
     @Override protected void onCreate(Bundle state) {
@@ -80,6 +81,8 @@ public class SoundActivity extends Activity {
                     if (sonos.input(address) <= 0) continue;
                     String name = Sonos.name(address);
                     found.add(new String[] {address, name != null ? name : "Sonos at " + address});
+                    android.graphics.Bitmap picture = Sonos.picture(address);
+                    if (picture != null) pictures.put(address, picture);
                 }
                 runOnUiThread(new Runnable() {
                     @Override public void run() { show(found, sonos.saved()); }
@@ -108,7 +111,19 @@ public class SoundActivity extends Activity {
                 }
             }, 8);
             list.removeView(v);
-            list.addView(v, at++, row(8));
+            android.graphics.Bitmap picture = pictures.get(s[0]);
+            if (picture != null) { // as the Sonos app shows it
+                android.graphics.drawable.BitmapDrawable shot = new android.graphics.drawable.BitmapDrawable(getResources(), picture);
+                android.graphics.drawable.LayerDrawable d = new android.graphics.drawable.LayerDrawable(
+                        new android.graphics.drawable.Drawable[] {box(0xFFE8EAED), shot}); // the pictures are dark, so on a light tile
+                d.setLayerInset(1, dp(3), dp(3), dp(3), dp(3));
+                d.setBounds(0, 0, dp(40), dp(40));
+                v.setCompoundDrawables(d, null, null, null);
+                v.setCompoundDrawablePadding(dp(12));
+            }
+            LinearLayout.LayoutParams p = row(8);
+            p.height = dp(52);
+            list.addView(v, at++, p);
         }
     }
 
