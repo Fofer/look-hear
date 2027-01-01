@@ -1445,6 +1445,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
                 @Override void choose() { format = f; }
             }).getLayoutParams().height = dp(LABEL_DP);
         }
+        grid(labels, FormatStyle.values().length, FormatStyle.values().length, 92, 1.2f); // side by side, so it all fits
         labels.choices.addView(under("Also show", 8));
         PillView plain = PillView.formatSlice(this);
         plain.setLook(Icon.NONE, Format.STEREO, Modes.NONE);
