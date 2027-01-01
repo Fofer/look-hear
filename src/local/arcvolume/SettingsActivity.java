@@ -32,8 +32,8 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     private static final int ROW_DP = 40, LABEL_DP = 36, THEME_DP = 32, ROW_WIDTH = 365;
 
     private static SettingsActivity screen; // while it's in front
-    // There are two designs: A, a list with the choices beside it, and B, tiles whose choices open in a panel on top.
-    private boolean tiles; // B
+    // There are two designs: Tiles, whose choices open in a panel on top, and List, with the choices beside it.
+    private boolean tiles; // the usual one
     private Lane panel; // null in the list
     private TextView done;
     private final LinearLayout[] tileRows = new LinearLayout[2];
@@ -433,7 +433,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         at = null;
         highlighted = null;
         host = null;
-        tiles = menu().getInt("design", 0) == 2; // 1 was another one, on trial
+        tiles = menu().getInt("design", 0) != 3; // 3 is List. Before 2.66, 0 was List and the usual one, so it turns into Tiles
         load();
         page = new FrameLayout(this);
         page.setBackgroundColor(DARK);
@@ -1377,18 +1377,18 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     /** The two that aren't settings, below the list. */
     private void addFoot(Lane left) {
         LinearLayout foot = new LinearLayout(this);
-        final TextView other = button(tiles ? "Menu style B" : "Menu style A");
+        final TextView other = button(tiles ? "Menu style Tiles" : "Menu style List");
         other.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean focused) {
                 other.setTextColor(focused ? DARK : TEXT);
                 if (!focused) return;
                 browse(null);
-                hint.setText(tiles ? "OK to try menu style A" : "OK to try menu style B");
+                hint.setText(tiles ? "OK to try menu style List" : "OK to try menu style Tiles");
             }
         });
         other.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                menu().edit().putInt("design", tiles ? 0 : 2).apply();
+                menu().edit().putInt("design", tiles ? 3 : 2).apply();
                 build();
                 makeWay();
                 otherDesign.requestFocus(); // so OK goes back and forth
