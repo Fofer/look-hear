@@ -1523,10 +1523,11 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     private void addFoot(Lane left) {
         LinearLayout foot = new LinearLayout(this);
         // Turns it off for a while, without going to Android's accessibility settings.
-        final TextView power = button(VolumeNumberService.on(this) ? "Enabled" : "Disabled");
+        final TextView power = button("");
+        powerLook(power, VolumeNumberService.on(this));
         power.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean focused) {
-                power.setTextColor(focused ? DARK : TEXT);
+                powerLook(power, VolumeNumberService.on(SettingsActivity.this));
                 if (!focused) return;
                 browse(null);
                 hint.setText(VolumeNumberService.on(SettingsActivity.this) ? "OK to disable it, and see the TV's own pill" : "OK to enable it again");
@@ -1536,8 +1537,9 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             @Override public void onClick(View v) {
                 boolean on = !VolumeNumberService.on(SettingsActivity.this);
                 VolumeNumberService.saveOn(SettingsActivity.this, on);
-                power.setText(on ? "Enabled" : "Disabled");
+                powerLook(power, on);
                 hint.setText(on ? "Enabled. OK to disable it" : "Disabled until you enable it here. OK to enable it");
+                show(); // the preview shows the TV's own pill while it's off
             }
         });
         power.setId(View.generateViewId());
@@ -2092,6 +2094,15 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         return d;
     }
 
+    /** Green with a check while it's on, red while it's off, so no one wonders why nothing shows. */
+    private void powerLook(TextView v, boolean on) {
+        boolean focused = v.isFocused();
+        v.setText(on ? "\u2713 Enabled" : "\u2715 Disabled");
+        int color = on ? (focused ? 0xFF81C995 : 0xFF1E8E3E) : (focused ? 0xFFF28B82 : 0xFFC5221F);
+        v.setBackground(box(color, 9));
+        v.setTextColor(focused ? DARK : 0xFFFFFFFF);
+    }
+
     private TextView button(String text) {
         TextView v = label(text, 15, TEXT);
         v.setGravity(Gravity.CENTER);
@@ -2425,7 +2436,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
                 : turns == Rotation.OFF ? "" : turns == Rotation.SINGLE ? turns.current(look).title : "Every 15 minutes");
         enable(rollRow, Style.load(this).number);
         enable(growRow, Style.load(this).number); // or there's nothing to grow
-        shownStyle = style;
+        shownStyle = VolumeNumberService.on(this) ? style : Style.FILL; // off, it's the TV's own pill, which has no number
         draw(host);
         if (VolumeNumberService.host != null) draw(VolumeNumberService.host);
         scan();
@@ -2459,6 +2470,22 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         to.setEffects(glow && !still, glowTint, still ? Move.NONE : move, still ? Resize.NONE : resize, growNumber,
                 still ? Pour.NONE : daily != null ? daily.pour : pour);
         if (quiet && now.pale()) to.pill.setTheme(Theme.FILL, Tint.GRAY);
+        if (to == host && !VolumeNumberService.on(this)) { // off: what the TV shows by itself
+            to.setBeside(Beside.COVER);
+            to.setSize(false, tv);
+            to.pill.setTheme(Theme.FILL, Tint.GRAY);
+            to.pill.setTextTint(Tint.GRAY);
+            to.pill.setTextMatches(false);
+            to.pill.setWarnAt(0);
+            to.pill.setCircle(false);
+            to.pill.setIconMatches(false);
+            to.pill.setIconTint(Tint.GRAY);
+            to.pill.setIconCut(false);
+            to.pill.setLook(Icon.ORIGINAL, Format.NONE, Modes.NONE);
+            to.pill.setMuteStyle(MuteStyle.CROSSED, MuteStyle.Crossed.ICON, Tint.GRAY);
+            to.setMore(false, false, false);
+            to.setEffects(false, glowTint, Move.NONE, Resize.NONE, false, Pour.NONE);
+        }
         float volume = setVolume(to);
         to.settle(volume); // only the remote's volume keys pour, or it would at every row
         to.react(volume, true);
