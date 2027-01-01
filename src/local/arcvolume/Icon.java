@@ -13,7 +13,6 @@ enum Icon {
     SUB("Soundbar and sub"),
     HEADPHONES("Headphones"),
     NOTES("Music note"),
-    KNOB("Volume knob"),
     SONOS("Sonos logo"),
     SONOS_TEXT("Text"), // Sonos, or the user's own words
     PICTURE("Emoji or picture"), // see Snap
@@ -54,10 +53,10 @@ enum Icon {
     }
 
     /** One of those that share a line in the settings. */
-    boolean extra() { return ordinal() <= KNOB.ordinal(); }
+    boolean extra() { return ordinal() <= NOTES.ordinal(); }
 
     /** The next of those. */
-    Icon next() { return this == KNOB ? ORIGINAL : values()[ordinal() + 1]; }
+    Icon next() { return this == NOTES ? ORIGINAL : values()[ordinal() + 1]; }
 
     /** Moves when the volume changes: the speaker's waves pulse. */
     boolean moves() { return this == WAVES; }

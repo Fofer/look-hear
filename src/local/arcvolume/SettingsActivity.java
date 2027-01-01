@@ -1112,7 +1112,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         });
         row.getLayoutParams().height = dp(LABEL_DP);
         extraName = (TextView) row.getChildAt(1);
-        extraDots = addDots(row, new Icon[] {Icon.ORIGINAL, Icon.WAVES, Icon.SOUNDBAR, Icon.PAIR, Icon.TV, Icon.SUB, Icon.HEADPHONES, Icon.NOTES, Icon.KNOB});
+        extraDots = addDots(row, new Icon[] {Icon.ORIGINAL, Icon.WAVES, Icon.SOUNDBAR, Icon.PAIR, Icon.TV, Icon.SUB, Icon.HEADPHONES, Icon.NOTES});
     }
 
     private void addMutes(LinearLayout list) {

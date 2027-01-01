@@ -62,14 +62,6 @@ final class Shapes {
                 p.op(oval(-9.5f, 4, -2.3f, 10), Path.Op.UNION);
                 p.op(oval(2.3f, 2, 9.5f, 8), Path.Op.UNION);
                 return p;
-            case KNOB:
-                p.op(circle(0, 1.5f, 7.2f), Path.Op.UNION);
-                p.op(box(-0.85f, -4.5f, 0.85f, 0.3f, 0.85f), Path.Op.DIFFERENCE);
-                for (int i = 0; i < 9; i++) {
-                    double turn = Math.toRadians(-225 + i * 33.75);
-                    p.op(circle(10.4f * (float) Math.cos(turn), 1.5f + 10.4f * (float) Math.sin(turn), 0.95f), Path.Op.UNION);
-                }
-                return p;
             default:
                 return null;
         }

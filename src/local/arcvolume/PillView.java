@@ -1311,12 +1311,13 @@ class PillView extends View {
     }
 
     // Blocks is 8-bit, so its icon is too: drawn with one dot for each of the frame's cells, then made larger without smoothing.
+    // The icons are hand-drawn for it in Sprites. Only the circle and the slash for mute are made smaller to fit.
     private static final float CELLS_WIDE = 48, CELLS_TALL = 44; // dp around the icon, room for its circle
     private Bitmap cells;
     private boolean drawingCells;
 
-    /** Emoji, pictures and words keep their own look, and words already use the number's font. */
-    private boolean inCells() { Icon i = icon(); return theme == Theme.BLOCKS && i != Icon.PICTURE && i != Icon.SONOS_TEXT && i != Icon.NONE; }
+    /** Only icons with a drawing of their own. Emoji, pictures, words and the Sonos logo keep their look. */
+    private boolean inCells() { return theme == Theme.BLOCKS && Sprites.of(icon(), false) != null; }
 
     private void drawIconInCells(Canvas canvas, float x) {
         float cell = CELL * dp;
@@ -1333,7 +1334,18 @@ class PillView extends View {
         stamping.setAntiAlias(false);
         stamping.setFilterBitmap(false);
         try {
-            drawWholeIcon(small, x);
+            if (circled()) {
+                paint.setColor(button());
+                small.drawCircle(x, iconY() * dp, 18 * dp, paint);
+            }
+            String[] sprite = Sprites.of(icon(), muted && !silenced());
+            small.save();
+            small.translate(left, top);
+            small.scale(cell, cell); // back to one unit for each cell
+            paint.setColor(iconInk(icon()));
+            Pixels.cells(small, sprite, cols / 2 - sprite[0].length() / 2, rows / 2 - sprite.length / 2, 1, paint);
+            small.restore();
+            if (silenced()) slashIcon(small, x);
         } finally {
             drawingCells = false;
             paint.setAntiAlias(true);
