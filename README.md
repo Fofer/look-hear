@@ -104,7 +104,7 @@ Built for two TVs, and tested on those and one streaming box:
 - A **TCL C7L** (65") with a **Sonos Arc Ultra**: works. TCL's own volume bar still shows, so use **Move the pill** to put the pill over it.
 - A **TCL C6K / C69K Pro** (2026) with a **Sonos Beam (Gen 2)**: works. With the TV and the Sonos on different VLANs, the Sonos couldn't be found, so type its address under **Sound system**.
 - A **Google TV Streamer**: the way Look Hear works holds up there, in a pared-down copy someone made of it.
-- A **TCL QM7K** (2025, Android 14) with a **Sonos Arc Ultra** on eARC: not working yet. It finds the Arc Ultra, but the pill didn't appear when the volume changed, only TCL's own bar. That was before 2.7, which also shows the pill when the Sonos says its volume changed, so it may work now. Installed with Downloader, accessibility kept turning itself off, and TCL didn't offer "Allow restricted settings". Installing with `adb` fixed that.
+- A **TCL QM7K** (2025, Android 14) with a **Sonos Arc Ultra** on eARC: not working yet. It finds the Arc Ultra, but the pill didn't appear when the volume changed, only TCL's own bar. That was before 2.8, which also shows the pill when the Sonos says its volume changed, so it may work now. Installed with Downloader, accessibility kept turning itself off, and TCL didn't offer "Allow restricted settings". Installing with `adb` fixed that.
 
 If yours works, or doesn't, please [send a report](#send-tv-report).
 

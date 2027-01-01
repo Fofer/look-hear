@@ -195,7 +195,7 @@ public class ReportActivity extends Activity {
             format += " (" + sound.raw.substring(0, Math.min(60, sound.raw.length())) + ")"; // to see if it's been understood
         }
         out.put("Sound format", format);
-        out.put("Look Hear", version(c));
+        out.put("Look Hear", "v" + version(c));
         return out;
     }
 
