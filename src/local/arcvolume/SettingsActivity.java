@@ -1226,8 +1226,11 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         for (final Icon i : Icon.values()) {
             if (i == Icon.ORIGINAL) addExtras();
             if (i.extra()) continue;
-            PillView picture = PillView.iconSlice(this);
+            final PillView picture = PillView.iconSlice(this);
             picture.setLook(i, Format.NONE, Modes.NONE);
+            if (i == Icon.SONOS_TEXT) values.add(new Runnable() { // says Text until there are words of one's own, so it isn't mistaken for the Sonos logo
+                @Override public void run() { picture.setSampleText(Icon.ownText(SettingsActivity.this) ? null : "Text"); }
+            });
             add(icons, i.title, picture, new Row() {
                 @Override boolean chosen() { return icon == i; }
                 @Override void choose() { icon = i; }
@@ -1540,6 +1543,16 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             @Override void click() { popUp = new HoursBox(false); }
             @Override String hint() { return Quiet.on(SettingsActivity.this) ? "OK to change the hours, or turn it off" : "OK to set it up"; }
             @Override String value() { return Quiet.on(SettingsActivity.this) ? Quiet.hours(SettingsActivity.this).toString() : "Off"; }
+        });
+        addValue(more, "Saved looks", "Keep up to five, and go back to one", null, new Row() {
+            @Override boolean chosen() { return false; }
+            @Override void choose() { }
+            @Override void click() {
+                back = true; // the look may change there
+                startActivity(new Intent(SettingsActivity.this, SavedActivity.class));
+            }
+            @Override String hint() { return "OK to save this look, or use one you saved"; }
+            @Override String value() { int n = Backup.count(SettingsActivity.this); return n == 0 ? "None" : n + " of " + Backup.SLOTS; }
         });
         addValue(more, "Copy the look to another TV", "Or keep a backup, with your phone", null, new Row() {
             @Override boolean chosen() { return false; }

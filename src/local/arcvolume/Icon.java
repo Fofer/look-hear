@@ -16,7 +16,7 @@ enum Icon {
     NOTES("Music note"),
     SONOS("Sonos logo"),
     MY_SONOS("Your Sonos"), // its own picture, in outline
-    SONOS_TEXT("Text"), // Sonos, or the user's own words
+    SONOS_TEXT("Custom text"), // Sonos, or the user's own words
     PICTURE("Emoji or picture"), // see Snap
     NONE("Hide");
 

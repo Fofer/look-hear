@@ -40,9 +40,6 @@ final class PhoneServer implements Closeable {
         default void settingsLoaded() { }
     }
 
-    /** What belongs to this TV and not another: its sound system, where its pill was moved to, and the switch. */
-    private static final java.util.Set<String> OWN = new java.util.HashSet<>(java.util.Arrays.asList(
-            "soundbar", "soundbar_manual", "model", "sonos_picture_of", "move_left", "move_down", "on"));
     private static final int MOST_SETTINGS = 256 * 1024;
 
     private static final int PORT = 8642, MOST_HEADER = 16 * 1024, MOST_BODY = 3 * 1024 * 1024, TRIES = 20;
@@ -298,52 +295,9 @@ final class PhoneServer implements Closeable {
 
     private static byte[] bytes(String s) { return s.getBytes(StandardCharsets.UTF_8); }
 
-    /** Every setting but this TV's own, with the kind of each, so it can be put back as it was. */
-    private String exportSettings() {
-        org.json.JSONObject all = new org.json.JSONObject();
-        try {
-            all.put("lookHear", 1);
-            org.json.JSONObject values = new org.json.JSONObject();
-            for (java.util.Map.Entry<String, ?> e : Style.prefs(context).getAll().entrySet()) {
-                if (OWN.contains(e.getKey()) || e.getValue() == null) continue;
-                Object v = e.getValue();
-                String kind = v instanceof Boolean ? "b" : v instanceof Integer ? "i" : v instanceof Long ? "l" : v instanceof Float ? "f" : v instanceof String ? "s" : null;
-                if (kind == null) continue;
-                values.put(e.getKey(), new org.json.JSONArray().put(kind).put(v));
-            }
-            all.put("settings", values);
-        } catch (org.json.JSONException e) {
-            return "{}";
-        }
-        return all.toString();
-    }
+    private String exportSettings() { return Backup.export(context); }
 
-    /** Puts back what exportSettings wrote on another TV. This TV's own settings stay as they are. */
-    private boolean importSettings(String text) {
-        try {
-            org.json.JSONObject all = new org.json.JSONObject(text);
-            if (all.optInt("lookHear") != 1) return false;
-            org.json.JSONObject values = all.getJSONObject("settings");
-            android.content.SharedPreferences.Editor e = Style.prefs(context).edit();
-            for (java.util.Iterator<String> keys = values.keys(); keys.hasNext(); ) {
-                String key = keys.next();
-                if (OWN.contains(key) || key.length() > 200) continue;
-                org.json.JSONArray kv = values.getJSONArray(key);
-                switch (kv.getString(0)) {
-                    case "b": e.putBoolean(key, kv.getBoolean(1)); break;
-                    case "i": e.putInt(key, kv.getInt(1)); break;
-                    case "l": e.putLong(key, kv.getLong(1)); break;
-                    case "f": e.putFloat(key, (float) kv.getDouble(1)); break;
-                    case "s": if (kv.getString(1).length() <= 2000) e.putString(key, kv.getString(1)); break;
-                    default: break;
-                }
-            }
-            e.apply();
-            return true;
-        } catch (org.json.JSONException | RuntimeException ex) {
-            return false;
-        }
-    }
+    private boolean importSettings(String text) { return Backup.load(context, text, false); }
 
     private static void send(OutputStream out, String status, String type, byte[] body) throws IOException { send(out, status, type, body, ""); }
 
