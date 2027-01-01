@@ -19,7 +19,26 @@ enum Tint {
     TEAL(0xFF3BBACD, 0xFF16869C, 0xFF14798C, 0xFF3BBACD),
     BLUE(0xFF6C9BFF, 0xFF3D63D8, 0xFF3D63D8, 0xFF6C9BFF),
     PURPLE(0xFFA97BFF, 0xFF6B3FD4, 0xFF6B3FD4, 0xFFA97BFF),
-    PINK(0xFFFF7CCB, 0xFFD63A9B, 0xFFC1348C, 0xFFFF7CCB);
+    PINK(0xFFFF7CCB, 0xFFD63A9B, 0xFFC1348C, 0xFFFF7CCB),
+    // Gradients, only for Fill. Their colors drift slowly while the pill shows.
+    RAINBOW(0xFFFF6B6B, 0xFF6C9BFF, 0xFF6B3FD4, 0xFFA97BFF),
+    SUNSET(0xFFFFB347, 0xFFD6336C, 0xFFB0305A, 0xFFFF8FA3),
+    AURORA(0xFF5EF2C2, 0xFF7B5CFF, 0xFF1A7E6D, 0xFF5EF2C2),
+    TWILIGHT(0xFFB08BFF, 0xFF2F4FA8, 0xFF3D3A8C, 0xFFB08BFF);
+
+    /** A gradient's colors, from the top, or null for one color. */
+    int[] gradient() {
+        switch (this) {
+            case RAINBOW: return new int[] {0xFFFF6B6B, 0xFFFFB347, 0xFFFFE066, 0xFF6BD68A, 0xFF4FC3F7, 0xFF7E8CFF, 0xFFC17BFF, 0xFFFF6B6B};
+            case SUNSET: return new int[] {0xFFFFD27A, 0xFFFF9A5A, 0xFFFF5E7E, 0xFFB0407A, 0xFFFF9A5A, 0xFFFFD27A};
+            case AURORA: return new int[] {0xFF5EF2C2, 0xFF3BBACD, 0xFF7B5CFF, 0xFF3BBACD, 0xFF5EF2C2};
+            case TWILIGHT: return new int[] {0xFFFFA8C5, 0xFFB08BFF, 0xFF5B6CE0, 0xFF2F4FA8, 0xFFB08BFF, 0xFFFFA8C5};
+            default: return null;
+        }
+    }
+
+    /** The single colors, without the gradients. */
+    private static Tint[] plain() { return Arrays.copyOfRange(values(), 0, PINK.ordinal() + 1); }
 
     final int top, bottom;
     final int mutePill, lightMutePill; // dark enough for white text, and bright enough for dark text
@@ -40,15 +59,20 @@ enum Tint {
 
     /** The colors a theme comes in. The first is its plain one. */
     static Tint[] choices(Theme theme) {
+        if (theme == Theme.FILL) { // gray first, as white would hide the text, and the gradients last
+            Tint[] colors = Arrays.copyOfRange(values(), 1, values().length);
+            colors[0] = GRAY;
+            return colors;
+        }
         if (theme == Theme.LIGHT) { // white over gray, the reverse, or a color on white
-            Tint[] colors = Arrays.copyOfRange(values(), 0, values().length);
+            Tint[] colors = plain();
             colors[0] = WHITE;
             colors[1] = GRAY;
             return colors;
         }
         if (theme == Theme.POCKET) return new Tint[] {LIME, GRAY}; // the two kinds of screen
         if (theme.contrast()) return new Tint[] {GOLD, WHITE}; // yellow or white, with black
-        Tint[] colors = Arrays.copyOfRange(values(), 1, values().length);
+        Tint[] colors = Arrays.copyOfRange(plain(), 1, plain().length);
         if (theme == Theme.BLOCKS) { // green first, as they were
             colors[0] = GREEN;
             colors[Arrays.asList(values()).indexOf(GREEN) - 1] = WHITE;
@@ -59,7 +83,7 @@ enum Tint {
     }
 
     /** The glow's colors. White is its plain one. */
-    static Tint[] glows() { return Arrays.copyOfRange(values(), 1, values().length); }
+    static Tint[] glows() { return Arrays.copyOfRange(plain(), 1, plain().length); }
 
     /** The colors of a muted pill. Gray leaves it in the theme's own. */
     static Tint[] mutes() {
@@ -69,7 +93,7 @@ enum Tint {
     }
 
     /** The colors of the number or icon's own, when not white or the theme's. Gray means none. */
-    static Tint[] own() { return Arrays.copyOfRange(values(), 2, values().length); }
+    static Tint[] own() { return Arrays.copyOfRange(plain(), 2, plain().length); }
 
     /** Its name, as the settings say it. */
     String title() { return name().charAt(0) + name().substring(1).toLowerCase(java.util.Locale.ROOT); }
