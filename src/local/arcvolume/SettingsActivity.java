@@ -2335,11 +2335,39 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
 
     /** Green with a check while it's on, red while it's off, so no one wonders why nothing shows. */
     private void powerLook(TextView v, boolean on) {
+        grayWhileOff(v, on);
         boolean focused = v.isFocused();
         v.setText(on ? "\u2713 Enabled" : "\u2715 Disabled");
         int color = on ? (focused ? 0xFF81C995 : 0xFF1E8E3E) : (focused ? 0xFFF28B82 : 0xFFC5221F);
         v.setBackground(box(color, 9));
         v.setTextColor(focused ? DARK : 0xFFFFFFFF);
+    }
+
+    private TextView offNote;
+
+    /** While it's disabled, everything it would change is gray and can't be chosen, so it's clear why nothing happens. */
+    private void grayWhileOff(TextView power, boolean on) {
+        for (Section section : sections) {
+            section.line.setAlpha(on ? 1 : 0.3f);
+            section.line.setFocusable(on);
+        }
+        if (system != null) {
+            system.setAlpha(on ? 1 : 0.3f);
+            system.setFocusable(on);
+        }
+        if (offNote == null && system != null) {
+            offNote = label("Disabled. Enable it at the bottom left to change the look.", 14, 0xFFF28B82);
+            offNote.setPadding(dp(12), 0, 0, 0);
+            ((LinearLayout) system.getParent()).addView(offNote);
+        }
+        if (offNote != null) offNote.setVisibility(on ? View.GONE : View.VISIBLE);
+        if (!on && panelOpen()) closePanel();
+        if (!on) power.post(new Runnable() { // from a tile that can't be chosen now, to the switch
+            @Override public void run() {
+                View at = getCurrentFocus();
+                if (at == null || !at.isFocusable()) power.requestFocus();
+            }
+        });
     }
 
     private TextView button(String text) {
