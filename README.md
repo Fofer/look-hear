@@ -1,8 +1,10 @@
 # Look Hear
 
-**The On-Screen Volume Display Enhancer**
+**The On-Screen Volume Display Enhancer, for Google TV and Android TV**
 
 Shows your soundbar's volume inside the TV's own volume pill on Google TV, along with the live sound format from your sound system.
+
+It runs on TVs and streaming boxes with Google TV or Android TV, such as Sony, Hisense and TCL, and the Google TV Streamer or onn. 4K. It doesn't run on Samsung, LG or Vizio's own TV software, but it can on a Google TV box plugged into one.
 
 Some TVs show a volume number for their own speakers but not for a soundbar on HDMI ARC or eARC. This small app fills that gap.
 
