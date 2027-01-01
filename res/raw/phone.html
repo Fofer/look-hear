@@ -33,6 +33,8 @@ input[type=range]{width:100%;height:36px;margin:0 0 8px;accent-color:var(--on)}
 .check{display:flex;gap:10px;align-items:center;font-size:17px;color:var(--text);min-height:44px}.check input{width:24px;height:24px;accent-color:var(--on)}
 .tv{width:100%;aspect-ratio:16/9;border-radius:8px;border:4px solid #000;background:linear-gradient(#33475b,#5a6b5d);position:relative}
 .tv canvas{position:absolute;right:1.6%;top:33.9%;width:5%;height:32.2%}
+body.copying main>:not(h1):not(#settings):not(#instead),body.copying footer{display:none}
+body:not(.copying) #instead{display:none}
 footer{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 16px calc(12px + env(safe-area-inset-bottom))}
 footer>div{max-width:448px;margin:0 auto}footer .main{min-height:52px;font-size:18px}
 #says{min-height:24px;text-align:center;font-size:15px;margin:0 0 6px}
@@ -82,6 +84,7 @@ footer>div{max-width:448px;margin:0 auto}footer .main{min-height:52px;font-size:
 <div class="two"><a id="save" class="button" download="look-hear-settings.json">Save to phone</a><button class="main" id="load">Load onto this TV</button></div>
 <p id="copied" class="dim" role="status" style="margin:10px 0 0"></p>
 </section>
+<button class="wide" id="instead" style="margin-top:16px">Put an emoji or picture on the pill instead</button>
 <input type="file" id="settingsFile" accept=".json,application/json" hidden>
 </main>
 <footer><div>
@@ -300,8 +303,9 @@ $('settingsFile').onchange = async () => {
     $('copied').textContent = 'Loaded. This TV has the same look now.';
   } catch (e) { $('copied').textContent = e.message.startsWith('The TV couldn') ? 'That isn\u2019t a Look Hear settings file.' : e.message; }
 };
-if (location.hash === '#settings') $('settings').scrollIntoView();
 show();
+if (location.hash === '#settings') document.body.classList.add('copying'); // the TV's code for copying the look opens only that
+$('instead').onclick = () => { document.body.classList.remove('copying'); history.replaceState(null, '', location.pathname); scrollTo(0, 0); };
 </script>
 </body>
 </html>

@@ -42,16 +42,20 @@ public class PhoneActivity extends Activity implements PhoneServer.Listener {
         FrameLayout screen = new FrameLayout(this);
         screen.setBackgroundColor(DARK);
 
+        boolean copying = "settings".equals(getIntent().getStringExtra(FIRST)); // the same page, at its part for copying the look
         LinearLayout left = column();
-        left.addView(label("Your own emoji or picture", 24, TEXT));
-        TextView how = label("1.  Scan the code with your phone\u2019s camera. The phone has to be on your home Wi-Fi.\n\n"
-                + "2.  On the page that opens, tap an emoji, or use a picture.\n\n3.  Tap \u201CPut it on the TV\u201D.", 16, TEXT);
+        left.addView(label(copying ? "Copy the look to another TV" : "Your own emoji or picture", 24, TEXT));
+        TextView how = label(copying
+                ? "1.  Scan the code with your phone\u2019s camera. The phone has to be on your home Wi-Fi.\n\n"
+                        + "2.  Tap \u201CSave to phone\u201D.\n\n3.  On the other TV, open this screen, scan its code, and tap \u201CLoad onto this TV\u201D."
+                : "1.  Scan the code with your phone\u2019s camera. The phone has to be on your home Wi-Fi.\n\n"
+                        + "2.  On the page that opens, tap an emoji, or use a picture.\n\n3.  Tap \u201CPut it on the TV\u201D.", 16, TEXT);
         how.setLineSpacing(0, 1.15f);
         how.setPadding(0, dp(14), 0, dp(14));
         left.addView(how);
         TextView tip = label("The pill is small. A cut-out PNG or a tight close-up works best, not a full portrait.", 14, DIM);
         tip.setLineSpacing(0, 1.15f);
-        left.addView(tip);
+        if (!copying) left.addView(tip);
         news = label("", 16, 0xFF81C995);
         news.setPadding(0, dp(16), 0, 0);
         left.addView(news);
@@ -73,13 +77,16 @@ public class PhoneActivity extends Activity implements PhoneServer.Listener {
             names[i] = label(titles[i], 14, DIM);
             names[i].setGravity(Gravity.CENTER_HORIZONTAL);
             screen.addView(names[i], at(630 + i * 72, 288, 68, -2));
+            if (copying) pills[i].setVisibility(View.GONE);
+            if (copying) names[i].setVisibility(View.GONE);
         }
+        if (copying) behind.setVisibility(View.GONE); // the pictures aren't copied, so they aren't shown
 
         LinearLayout foot = new LinearLayout(this); // where the settings have their buttons
         foot.setGravity(Gravity.CENTER_VERTICAL);
         View back = back();
         foot.addView(back, new LinearLayout.LayoutParams(-2, -1));
-        TextView note = label("The page works while this is open. Your pictures stay on this TV.", 14, DIM);
+        TextView note = label(copying ? "The page works while this is open." : "The page works while this is open. Your pictures stay on this TV.", 14, DIM);
         note.setPadding(dp(16), 0, 0, 0);
         foot.addView(note);
         FrameLayout.LayoutParams bottom = new FrameLayout.LayoutParams(-2, dp(38), Gravity.BOTTOM | Gravity.LEFT);
