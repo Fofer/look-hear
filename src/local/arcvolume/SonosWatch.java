@@ -37,6 +37,10 @@ final class SonosWatch extends Thread {
     private volatile boolean stopped;
     private ServerSocket server;
     private int volume = -1, muted = -1;
+    private volatile String listening; // the Sonos it hears, or null while it has none
+
+    /** The Sonos it's listening to now, or null. */
+    String address() { return listening; }
 
     SonosWatch(Context context, Listener listener) {
         super("sonos-watch");
@@ -74,6 +78,7 @@ final class SonosWatch extends Thread {
                 SonosPicture.keep(context, address);
                 id = subscribe(address, null);
                 Log.i(TAG, "sonos watch: listening to " + address);
+                listening = address;
                 volume = muted = -1; // its first announcement says how things are, and isn't a change
                 long renewAt = System.currentTimeMillis() + RENEW_MS;
                 while (!stopped) {
@@ -95,6 +100,7 @@ final class SonosWatch extends Thread {
                     }
                 }
             } catch (IOException e) {
+                listening = null;
                 if (stopped) return;
                 Log.i(TAG, "sonos watch: " + (address == null ? "" : address + ", ") + e.getMessage());
                 rest(RETRY_MS);

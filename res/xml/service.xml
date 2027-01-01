@@ -6,4 +6,4 @@
     android:packageNames="com.android.systemui"
     android:accessibilityFeedbackType="feedbackVisual"
     android:canRetrieveWindowContent="false"
-    android:canRequestFilterKeyEvents="false" />
+    android:canRequestFilterKeyEvents="true" />

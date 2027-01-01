@@ -24,7 +24,7 @@ public class SoundActivity extends Activity {
 
     private LinearLayout list;
     private final java.util.Map<String, android.graphics.Bitmap> pictures = new java.util.concurrent.ConcurrentHashMap<>();
-    private TextView searching, any, denon, why;
+    private TextView searching, any, denon, why, fine, fineWhy;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -74,6 +74,19 @@ public class SoundActivity extends Activity {
                 any.setText(anyText());
             }
         }, 14);
+        fine = choice(fineText(), new Runnable() {
+            @Override public void run() {
+                VolumeNumberService.saveFine(SoundActivity.this, !VolumeNumberService.fine(SoundActivity.this));
+                fine.setText(fineText());
+            }
+        }, 10);
+        fineWhy = label("The remote's volume buttons go to the Sonos over the network, 1 step at a time instead of 2. "
+                + "If the Sonos doesn't answer, the TV takes them back.", 13, DIM);
+        fineWhy.setPadding(dp(16), dp(6), 0, 0);
+        list.addView(fineWhy);
+        boolean sonos = new Sonos(this).saved() != null; // only once there's a Sonos
+        fine.setVisibility(sonos ? View.VISIBLE : View.GONE);
+        fineWhy.setVisibility(sonos ? View.VISIBLE : View.GONE);
         list.setPadding(dp(48), dp(28), dp(48), dp(28));
         android.widget.ScrollView scroll = new android.widget.ScrollView(this); // whatever is found, all of it can be reached
         scroll.setVerticalScrollBarEnabled(false);
@@ -85,6 +98,10 @@ public class SoundActivity extends Activity {
 
     private String denonText() {
         return "Denon or Marantz volume: " + (DenonWatch.on(this) ? "Listening" : "Off");
+    }
+
+    private String fineText() {
+        return "Finer volume steps: " + (VolumeNumberService.fine(this) ? "On" : "Off");
     }
 
     private String anyText() {
@@ -120,6 +137,12 @@ public class SoundActivity extends Activity {
                             why.setVisibility(View.VISIBLE);
                         }
                         show(found, sonos.saved(), hasReceiver);
+                        boolean withTv = false;
+                        for (String[] f : found) withTv |= !f[2].isEmpty();
+                        if (withTv) {
+                            fine.setVisibility(View.VISIBLE);
+                            fineWhy.setVisibility(View.VISIBLE);
+                        }
                     }
                 });
             }
