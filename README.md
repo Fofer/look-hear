@@ -71,7 +71,7 @@ Everything is on one page, with a tile for each setting. Press OK on one to open
 
 ![The Volume settings: Number only, Level only, Number and level, and On the TV's pill, then the number's font, size and color, Warn when loud and Emoji or picture](docs/volume.png)
 
-**When it changes** is a grid of effects. Each lights up while it's on. **Raise the pill** and **Grow the pill** say which way they go, so OK goes on to **Press** or **Shrink**, then off.
+**When it changes** is a grid of effects. Each lights up while it's on. Off, they read **Press or raise the pill** and **Grow or shrink the pill**. Once on, they name the one chosen, and OK goes on to the other, then off.
 
 ![When it changes: Slide in, Glow, Press the pill, Grow the pill, Ripple, Grow the number, Roll the number, Flip the number and Sparkle on tens](docs/changes.png)
 

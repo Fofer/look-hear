@@ -2689,10 +2689,10 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         see(crossedDots, muteStyle == MuteStyle.CROSSED);
         warningWedge.set(warning);
         see(warningWedge, warns);
-        ((TextView) moveRow.getChildAt(1)).setText(move == Move.PRESS ? "Press the pill" : "Raise the pill"); // names the one that's on
+        ((TextView) moveRow.getChildAt(1)).setText(move == Move.PRESS ? "Press the pill" : move == Move.RAISE ? "Raise the pill" : "Press or raise the pill"); // names the one that's on
         besideDots.choose(beside);
         see(besideDots, beside.bare());
-        ((TextView) pillSizeRow.getChildAt(1)).setText(resize == Resize.SHRINK ? "Shrink the pill" : "Grow the pill");
+        ((TextView) pillSizeRow.getChildAt(1)).setText(resize == Resize.SHRINK ? "Shrink the pill" : resize == Resize.GROW ? "Grow the pill" : "Grow or shrink the pill");
         glowDots.choose(glowTint);
         see(glowDots, glow);
         String whose = edited == null ? "" : " for " + nameOf(edited);
