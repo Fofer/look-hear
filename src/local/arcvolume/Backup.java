@@ -84,9 +84,13 @@ final class Backup {
 
     static void save(Context c, int slot) {
         slots(c).edit().putString("look" + slot, export(c)).putLong("at" + slot, System.currentTimeMillis()).apply();
+        LookShot.keep(c, slot);
     }
 
-    static void clear(Context c, int slot) { slots(c).edit().remove("look" + slot).remove("at" + slot).apply(); }
+    static void clear(Context c, int slot) {
+        slots(c).edit().remove("look" + slot).remove("at" + slot).apply();
+        LookShot.forget(c, slot);
+    }
 
     static int count(Context c) {
         int n = 0;

@@ -25,18 +25,17 @@ public class SavedActivity extends Activity {
         screen.setBackgroundColor(DARK);
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(48), dp(36), dp(48), dp(28));
+        page.setPadding(dp(48), dp(24), dp(48), dp(16));
         page.addView(label("Saved looks", 24, TEXT));
-        TextView about = label("Keep up to five looks on this TV, and go back to any of them. Each has everything but the sound "
-                + "system and where the pill was moved to.", 14, DIM);
+        TextView about = label("Keep up to five looks on this TV, and go back to any of them.", 14, DIM);
         about.setLineSpacing(0, 1.15f);
-        about.setPadding(0, dp(8), 0, dp(18));
+        about.setPadding(0, dp(4), 0, dp(12));
         page.addView(about);
         slots = new LinearLayout(this);
         slots.setBaselineAligned(false);
         page.addView(slots, new LinearLayout.LayoutParams(-1, -2));
         said = label("", 14, 0xFF81C995);
-        said.setPadding(0, dp(18), 0, 0);
+        said.setPadding(0, dp(10), 0, 0);
         page.addView(said);
         screen.addView(page, new FrameLayout.LayoutParams(-1, -1));
         setContentView(screen);
@@ -54,19 +53,31 @@ public class SavedActivity extends Activity {
             column.setOrientation(LinearLayout.VERTICAL);
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.VERTICAL);
-            card.setGravity(Gravity.CENTER);
-            card.setPadding(dp(8), dp(8), dp(8), dp(8));
+            card.setGravity(Gravity.CENTER_HORIZONTAL);
+            card.setPadding(dp(6), dp(8), dp(6), dp(8));
             card.setBackground(box(TILE));
-            card.addView(label("Look " + (i + 1), 17, TEXT));
-            TextView what = label(look == null ? "Empty" : Backup.describe(look), 13, DIM);
-            what.setGravity(Gravity.CENTER);
-            what.setMaxLines(2);
-            card.addView(what);
-            if (look != null) {
-                java.util.Date at = new java.util.Date(Backup.savedAt(this, i));
-                card.addView(label(DateFormat.getMediumDateFormat(this).format(at), 12, DIM));
+            card.addView(label("Look " + (i + 1), 16, TEXT));
+            android.graphics.Bitmap shot = look == null ? null : LookShot.of(this, i);
+            if (shot != null) { // the whole pill, a little smaller than it really is
+                android.widget.ImageView pill = new android.widget.ImageView(this);
+                pill.setImageBitmap(shot);
+                pill.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+                LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(dp(PillView.WIDTH_DP * 3 / 4), dp(PillView.HEIGHT_DP * 3 / 4));
+                at.topMargin = dp(6);
+                card.addView(pill, at);
+            } else {
+                TextView what = label(look == null ? "Empty" : "Save it again for a picture", 13, DIM);
+                what.setGravity(Gravity.CENTER);
+                card.addView(what, new LinearLayout.LayoutParams(-1, dp(PillView.HEIGHT_DP * 3 / 4) + dp(6)));
             }
-            column.addView(card, new LinearLayout.LayoutParams(-1, dp(104)));
+            if (look != null) {
+                TextView what = label(Backup.describe(look), 12, DIM);
+                what.setGravity(Gravity.CENTER);
+                what.setMaxLines(2);
+                what.setPadding(0, dp(4), 0, 0);
+                card.addView(what);
+            }
+            column.addView(card, new LinearLayout.LayoutParams(-1, dp(212)));
             TextView use = null;
             if (look != null) {
                 use = button("Use this look", new Runnable() {
@@ -79,7 +90,7 @@ public class SavedActivity extends Activity {
                         }
                     }
                 });
-                column.addView(use, row(8));
+                column.addView(use, row(6));
             }
             TextView save = button(look == null ? "Save this look here" : "Save over it", new Runnable() {
                 @Override public void run() {
@@ -88,15 +99,21 @@ public class SavedActivity extends Activity {
                     fill(slot);
                 }
             });
-            column.addView(save, row(8));
+            column.addView(save, row(6));
             if (look != null) {
+                column.addView(button("Copy to another TV", new Runnable() {
+                    @Override public void run() {
+                        startActivity(new android.content.Intent(SavedActivity.this, PhoneActivity.class)
+                                .putExtra(PhoneActivity.FIRST, "settings").putExtra(PhoneActivity.SLOT, slot));
+                    }
+                }), row(6));
                 column.addView(button("Clear", new Runnable() {
                     @Override public void run() {
                         Backup.clear(SavedActivity.this, slot);
                         said.setText("Look " + (slot + 1) + " is cleared.");
                         fill(slot);
                     }
-                }), row(8));
+                }), row(6));
             }
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1);
             if (i > 0) p.leftMargin = dp(12);
@@ -107,7 +124,7 @@ public class SavedActivity extends Activity {
     }
 
     private TextView button(String text, final Runnable click) {
-        TextView v = label(text, 14, TEXT);
+        TextView v = label(text, 13, TEXT);
         v.setGravity(Gravity.CENTER);
         v.setPadding(dp(6), 0, dp(6), 0);
         StateListDrawable back = new StateListDrawable();
@@ -124,7 +141,7 @@ public class SavedActivity extends Activity {
     }
 
     private LinearLayout.LayoutParams row(int above) {
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(40));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(32));
         p.topMargin = dp(above);
         return p;
     }

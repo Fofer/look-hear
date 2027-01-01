@@ -23,7 +23,7 @@ public class PhoneActivity extends Activity implements PhoneServer.Listener {
 
     private final PillView[] pills = new PillView[Snap.values().length];
     private final TextView[] names = new TextView[pills.length];
-    static final String SECRET = "secret", FIRST = "first", INPUT = "input", CALLED = "called";
+    static final String SECRET = "secret", FIRST = "first", INPUT = "input", CALLED = "called", SLOT = "slot";
     private String input, called; // the input the icon is for, or null for all
     private String secret; // stays, so the phone's page still works after the TV has shown something else
     private PhoneServer server;
@@ -44,7 +44,8 @@ public class PhoneActivity extends Activity implements PhoneServer.Listener {
 
         boolean copying = "settings".equals(getIntent().getStringExtra(FIRST)); // the same page, at its part for copying the look
         LinearLayout left = column();
-        left.addView(label(copying ? "Copy the look to another TV" : "Your own emoji or picture", 24, TEXT));
+        int copied = getIntent().getIntExtra(SLOT, -1);
+        left.addView(label(!copying ? "Your own emoji or picture" : copied >= 0 ? "Copy Look " + (copied + 1) + " to another TV" : "Copy the look to another TV", 24, TEXT));
         TextView how = label(copying
                 ? "1.  Scan the code with your phone\u2019s camera. The phone has to be on your home Wi-Fi.\n\n"
                         + "2.  Tap \u201CSave to phone\u201D.\n\n3.  On the other TV, open this screen, scan its code, and tap \u201CLoad onto this TV\u201D."
@@ -80,7 +81,19 @@ public class PhoneActivity extends Activity implements PhoneServer.Listener {
             if (copying) pills[i].setVisibility(View.GONE);
             if (copying) names[i].setVisibility(View.GONE);
         }
-        if (copying) behind.setVisibility(View.GONE); // the pictures aren't copied, so they aren't shown
+        if (copying) { // what will be copied, instead of the pictures, which aren't
+            behind.setVisibility(View.GONE);
+            int slot = getIntent().getIntExtra(SLOT, -1);
+            android.graphics.Bitmap shot = slot >= 0 ? LookShot.of(this, slot) : LookShot.now(this);
+            if (shot != null) {
+                android.widget.ImageView look = new android.widget.ImageView(this);
+                look.setImageBitmap(shot);
+                screen.addView(look, at(700, 78, PillView.WIDTH_DP, PillView.HEIGHT_DP));
+                TextView named = label(slot >= 0 ? "Look " + (slot + 1) : "The look now", 14, DIM);
+                named.setGravity(Gravity.CENTER_HORIZONTAL);
+                screen.addView(named, at(664, 262, 120, -2));
+            }
+        }
 
         LinearLayout foot = new LinearLayout(this); // where the settings have their buttons
         foot.setGravity(Gravity.CENTER_VERTICAL);
@@ -105,6 +118,8 @@ public class PhoneActivity extends Activity implements PhoneServer.Listener {
         try {
             server = new PhoneServer(this, secret, input, called, this);
             where = server.address();
+            int slot = getIntent().getIntExtra(SLOT, -1);
+            if (slot >= 0) server.send(Backup.saved(this, slot));
         } catch (IOException e) {
             Log.w("LookHearPhone", "can't start", e);
         }

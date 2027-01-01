@@ -69,7 +69,7 @@ Everything is on one page, with a tile for each setting. Press OK on one to open
 
 ![The Volume settings: number, level or both, warnings when it's loud, and the number's size, color and font](https://files.catbox.moe/2w9k8z.png)
 
-**More** has **Move the pill**, how long the pill stays, **Quiet at night**, **Saved looks** and **Copy the look to another TV**, with the installed version at the top right and a code for this page. **Saved looks** keeps up to five looks on the TV, such as one for each HDMI input, to go back to later. **Warn when loud**, **Emoji or picture when loud** and **Emoji or picture** are in **Volume**. **Larger pill** is in **Theme**. To move it, use the arrow keys, and hold one to go faster. Press OK to keep the new place, or Back to leave it where it was. Changing the volume while you're there shows the TV's own pill, so you can line them up. How far you've moved it shows there, in **More** and in **Report your TV**.
+**More** has **Move the pill**, how long the pill stays, **Quiet at night**, **Saved looks** and **Copy the look to another TV**, with the installed version at the top right and a code for this page. **Saved looks** keeps up to five looks on the TV, each with a picture of its pill, such as one for each HDMI input. Each can be used again, saved over, cleared or copied to another TV. **Warn when loud**, **Emoji or picture when loud** and **Emoji or picture** are in **Volume**. **Larger pill** is in **Theme**. To move it, use the arrow keys, and hold one to go faster. Press OK to keep the new place, or Back to leave it where it was. Changing the volume while you're there shows the TV's own pill, so you can line them up. How far you've moved it shows there, in **More** and in **Send TV report**.
 
 ![The More settings: Show on any speakers, Move the pill, at 3 left, 2 up, Stay on screen, Quiet at night from 10 pm to 7 am, and Emoji or picture](https://files.catbox.moe/t0kn39.png)
 
@@ -107,7 +107,7 @@ Built for two TVs, and tested on those and one streaming box:
 - A **Google TV Streamer**: the way Look Hear works holds up there, in a pared-down copy someone made of it.
 - A **TCL QM7K** (2025, Android 14) with a **Sonos Arc Ultra** on eARC: not working yet. It finds the Arc Ultra, but the pill didn't appear when the volume changed, only TCL's own bar. That was before 2.7, which also shows the pill when the Sonos says its volume changed, so it may work now. Installed with Downloader, accessibility kept turning itself off, and TCL didn't offer "Allow restricted settings". Installing with `adb` fixed that.
 
-If yours works, or doesn't, please [send a report](#report-your-tv).
+If yours works, or doesn't, please [send a report](#send-tv-report).
 
 - It's been tested on Android 9 and newer. Older versions haven't been tested, and the app won't install on them as it is.
 - The size and position of the pill match those two TVs, and the onn. box's own volume display too. Other TVs draw theirs differently, so it may not line up. **Move the pill**, in **More**, can fix the position but not the shape.
@@ -119,7 +119,7 @@ If yours works, or doesn't, please [send a report](#report-your-tv).
 
 ### Streaming boxes
 
-**With a Sonos**, Look Hear listens to the Sonos itself, so the pill shows the Sonos's real volume whatever changes it: the TV's remote, the Sonos app or the buttons on the soundbar. On a box, that should mean you can leave HDMI-CEC on and skip the steps below. The box only has to be on the same network as the Sonos. If it can't find the Sonos, such as when they're on different parts of the network, choose it or type its address under **Sound system**, at the top of the settings. This is new and hasn't been tried on a box yet, so please [report how it goes](#report-your-tv).
+**With a Sonos**, Look Hear listens to the Sonos itself, so the pill shows the Sonos's real volume whatever changes it: the TV's remote, the Sonos app or the buttons on the soundbar. On a box, that should mean you can leave HDMI-CEC on and skip the steps below. The box only has to be on the same network as the Sonos. If it can't find the Sonos, such as when they're on different parts of the network, choose it or type its address under **Sound system**, at the top of the settings. This is new and hasn't been tried on a box yet, so please [report how it goes](#send-tv-report).
 
 **Without a Sonos**, Look Hear can only show the box's own volume. Usually the box sends its sound at full volume and the TV sets the level, so there's nothing for the app to show. For the pill to appear, the box has to control the volume.
 
@@ -141,7 +141,7 @@ What to expect:
 
 **Slide in** is there on every TV if you like the effect, but it's off to begin with. On a TV whose own pill doesn't slide, that pill may show for a moment before ours covers it. We haven't tested that yet.
 
-Other boxes and TVs may behave differently, and other onn. models haven't been tested yet. If you try one, please [report how it goes](#report-your-tv).
+Other boxes and TVs may behave differently, and other onn. models haven't been tested yet. If you try one, please [report how it goes](#send-tv-report).
 
 ### Sound systems
 
@@ -154,7 +154,7 @@ Other boxes and TVs may behave differently, and other onn. models haven't been t
 | Sony Bravia Theatre Bar 8, Bar 9 and Quad | No, only the night and voice icons. The format needs a Sony account | **Not yet** | **External control** on, in the BRAVIA Connect app under **Settings > Network settings** |
 | Older Sony soundbars and receivers on the network, such as the HT-A7000, HT-ZF9 and STR-DN1080 | Only if the model says it, and many don't. Night and voice icons too | **Not yet** | Nothing |
 
-Everything marked "Not yet" follows what other projects found out. If you have one, please [report how it goes](#report-your-tv), even if it works. The report includes exactly what your sound system said, which is what's needed to fix a wrong label.
+Everything marked "Not yet" follows what other projects found out. If you have one, please [report how it goes](#send-tv-report), even if it works. The report includes exactly what your sound system said, which is what's needed to fix a wrong label.
 
 If you have a Sonos on another TV and one of these on this TV, the Sonos may be picked by mistake.
 
@@ -286,9 +286,9 @@ To update, install the new APK the same way. Your settings are kept. To remove t
 | An input has the wrong look | See [A look for each input](#a-look-for-each-input). |
 | Two volume displays | Your TV draws its own somewhere else. See [What it works with](#what-it-works-with). |
 
-### Report your TV
+### Send TV report
 
-Works on your TV, or doesn't? Either helps. Open **Look Hear**, choose **Report your TV** at the bottom left, change the volume a few times, and scan a code with your phone. One opens a GitHub form, and the other an email to lookhear@fofer.com for anyone without a GitHub account. Either has your TV's details and the last few volume changes filled in. Nothing is sent until you send it, and it leaves out your room names. The same screen has codes for Ko-fi and Buy Me a Coffee.
+Works on your TV, or doesn't? Either helps. Open **Look Hear**, choose **Send TV report** at the bottom left, change the volume a few times, and scan a code with your phone. One opens a GitHub form, and the other an email to lookhear@fofer.com for anyone without a GitHub account. Either has your TV's details and the last few volume changes filled in. Nothing is sent until you send it, and it leaves out your room names. **Send thanks**, next to it, has codes for Ko-fi and Buy Me a Coffee.
 
 ## Privacy
 

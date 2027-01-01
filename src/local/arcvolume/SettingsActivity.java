@@ -1569,10 +1569,10 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         more.lane.addView(version, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.RIGHT));
         LinearLayout site = new LinearLayout(this); // where it comes from, for the rest of what it can do
         site.setGravity(Gravity.CENTER_VERTICAL);
-        site.setPadding(dp(10), dp(18), 0, 0);
+        site.setPadding(dp(10), dp(8), 0, 0);
         ReportActivity.Code code = new ReportActivity.Code(this);
         code.set(QrCode.of(SITE));
-        site.addView(code, new LinearLayout.LayoutParams(dp(104), dp(104)));
+        site.addView(code, new LinearLayout.LayoutParams(dp(76), dp(76)));
         TextView about = label("Look Hear on GitHub\n", 16, TEXT);
         about.append(styled("Scan for how it all works, what's new, and the newest version to install.\n", DIM, 14));
         about.append(styled(SITE.replace("https://", ""), DIM, 14));
@@ -1776,7 +1776,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         });
         power.setId(View.generateViewId());
         foot.addView(power, new LinearLayout.LayoutParams(-2, -1));
-        TextView report = button("Report your TV");
+        TextView report = button("Send TV report");
         report.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean focused) {
                 ((TextView) v).setTextColor(focused ? DARK : TEXT);
@@ -1792,6 +1792,21 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(-2, -1);
         second.leftMargin = dp(7);
         foot.addView(report, second);
+        TextView thanks = button("Send thanks");
+        thanks.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override public void onFocusChange(View v, boolean focused) {
+                ((TextView) v).setTextColor(focused ? DARK : TEXT);
+                if (!focused) return;
+                browse(null);
+                hint.setText("Ko-fi or Buy Me a Coffee, with your phone");
+            }
+        });
+        thanks.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { startActivity(new Intent(SettingsActivity.this, ThanksActivity.class)); }
+        });
+        LinearLayout.LayoutParams third = new LinearLayout.LayoutParams(-2, -1);
+        third.leftMargin = dp(7);
+        foot.addView(thanks, third);
         reset = button("Reset");
         reset.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean focused) {
@@ -2207,7 +2222,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
                             return;
                         }
                         system.setText("Sound system: " + (sound.name != null ? sound.name
-                                + (sound.raw != null ? ", which is new here. Report your TV to say if it works" : "")
+                                + (sound.raw != null ? ", which is new here. Send TV report to say if it works" : "")
                                 : "not recognized or not playing the TV, so only the volume shows"));
                         live = sound.modes;
                         Format f = sound.format;

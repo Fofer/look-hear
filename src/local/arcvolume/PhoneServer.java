@@ -295,7 +295,12 @@ final class PhoneServer implements Closeable {
 
     private static byte[] bytes(String s) { return s.getBytes(StandardCharsets.UTF_8); }
 
-    private String exportSettings() { return Backup.export(context); }
+    private volatile String sending; // a saved look to send instead of the one in use, or null
+
+    /** Sends this saved look from the phone page's Save to phone, not the one in use. */
+    void send(String look) { sending = look; }
+
+    private String exportSettings() { return sending != null ? sending : Backup.export(context); }
 
     private boolean importSettings(String text) { return Backup.load(context, text, false); }
 

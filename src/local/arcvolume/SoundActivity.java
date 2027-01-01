@@ -35,7 +35,7 @@ public class SoundActivity extends Activity {
         list.addView(label("Sound system", 24, TEXT));
         TextView about = label("Look Hear looks for your soundbar or receiver on the home network, for its sound format and real volume. "
                 + "It works with Sonos, and others are being tested. With any other, the pill follows the TV's own volume. "
-                + "If yours isn't found, Report your TV helps.", 14, DIM);
+                + "If yours isn't found, Send TV report helps.", 14, DIM);
         about.setLineSpacing(0, 1.15f);
         about.setPadding(0, dp(8), 0, 0);
         list.addView(about);

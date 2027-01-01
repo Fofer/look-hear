@@ -29,7 +29,7 @@ import java.util.Map;
 public class ReportActivity extends Activity {
     private static final String FORM = "https://github.com/Fofer/look-hear/issues/new";
     private static final int TEXT = 0xFFE8EAED, DIM = 0xFF9AA0A6, DARK = 0xFF202124;
-    private static final int REPORT_DP = 150, SUPPORT_DP = 104;
+    private static final int REPORT_DP = 180;
     private static final String EMAIL = "lookhear@fofer.com";
     private static final long SETTLE_MS = 1200; // so the code holds still while the volume changes
 
@@ -55,7 +55,7 @@ public class ReportActivity extends Activity {
 
         LinearLayout left = new LinearLayout(this);
         left.setOrientation(LinearLayout.VERTICAL);
-        left.addView(label("Report your TV", 24, TEXT));
+        left.addView(label("Send TV report", 24, TEXT));
         TextView how = label("Tell us how Look Hear works on your TV. Change the volume a few times, then scan a code with your phone.", 14, DIM);
         how.setPadding(0, dp(4), 0, dp(12));
         left.addView(how);
@@ -75,13 +75,6 @@ public class ReportActivity extends Activity {
         code = new Code(this);
         mail = new Code(this);
         right.addView(pair(code, "With GitHub", mail, "By email, without GitHub", REPORT_DP));
-        TextView thanks = label("Send thanks", 14, TEXT);
-        thanks.setPadding(0, dp(16), 0, 0);
-        right.addView(thanks);
-        Code kofi = new Code(this), coffee = new Code(this);
-        kofi.set(QrCode.of("https://ko-fi.com/fofer"));
-        coffee.set(QrCode.of("https://buymeacoffee.com/fofer"));
-        right.addView(pair(kofi, "ko-fi.com/fofer", coffee, "buymeacoffee.com/fofer", SUPPORT_DP));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
         p.leftMargin = dp(36);
         root.addView(right, p);
