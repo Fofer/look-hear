@@ -1051,6 +1051,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         });
         for (View v : new View[] {sizeRow, colorRow, fontRow}) v.getLayoutParams().height = dp(LABEL_DP);
         numberDots = addDots((LinearLayout) colorRow, inkChoices());
+        flush(numberDots);
         explainPlain((LinearLayout) colorRow, "Number color", false);
     }
 
@@ -1202,6 +1203,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         withCut[1] = Tint.GRAY; // the pill's color
         System.arraycopy(inks, 1, withCut, 2, inks.length - 1);
         iconDots = addDots((LinearLayout) colorIconRow, withCut);
+        flush(iconDots);
         explainPlain((LinearLayout) colorIconRow, "Icon color", true);
         circleRow.getLayoutParams().height = dp(LABEL_DP);
     }
@@ -2380,6 +2382,11 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         p.rightMargin = dp(8);
         row.addView(v, tiles ? 2 : 3, p);
         return v;
+    }
+
+    /** Dots where a row's word would be: the last one's edge meets the right, like "Medium" above it. */
+    private void flush(Tint.Dots dots) {
+        ((LinearLayout.LayoutParams) dots.getLayoutParams()).rightMargin = -dp(3);
     }
 
     /** Grays out a row that can't do anything now, and skips it. */

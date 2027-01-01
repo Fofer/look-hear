@@ -33,9 +33,9 @@ public class SoundActivity extends Activity {
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         list.addView(label("Sound system", 24, TEXT));
-        TextView about = label("Look Hear looks for the soundbar or receiver on your home network, for its sound format and, "
-                + "where it can, its real volume. It works with Sonos, and Denon, Marantz, Samsung, JBL and Sony are being tested. "
-                + "With any other, the pill follows the TV's own volume.", 14, DIM);
+        TextView about = label("Look Hear looks for your soundbar or receiver on the home network, for its sound format and real volume. "
+                + "It works with Sonos, and others are being tested. With any other, the pill follows the TV's own volume. "
+                + "If yours isn't found, Report your TV helps.", 14, DIM);
         about.setLineSpacing(0, 1.15f);
         about.setPadding(0, dp(8), 0, 0);
         list.addView(about);
@@ -74,9 +74,11 @@ public class SoundActivity extends Activity {
                 any.setText(anyText());
             }
         }, 14);
-        FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(dp(560), -2);
-        at.setMargins(dp(48), dp(36), 0, 0);
-        screen.addView(list, at);
+        list.setPadding(dp(48), dp(36), dp(48), dp(36));
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this); // whatever is found, all of it can be reached
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.addView(list, new FrameLayout.LayoutParams(dp(760), -2));
+        screen.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
         setContentView(screen);
         find();
     }
@@ -137,15 +139,27 @@ public class SoundActivity extends Activity {
         heading.setPadding(dp(16), dp(12), 0, 0);
         list.addView(heading, at++);
         String manual = Sonos.manual(this);
+        LinearLayout across = null; // side by side, four to a row, so a house full of them still fits
         for (final String[] s : found) {
+            if (across == null || across.getChildCount() == 4) {
+                across = new LinearLayout(this);
+                across.setOrientation(LinearLayout.HORIZONTAL);
+                LinearLayout.LayoutParams under = new LinearLayout.LayoutParams(-2, -2);
+                under.topMargin = dp(8);
+                list.addView(across, at++, under);
+            }
             boolean mine = s[0].equals(manual) || (manual == null && s[0].equals(using));
-            TextView v = choice((mine ? "✓  " : "") + s[1] + (manual == null && mine ? ", found by itself" : ""), new Runnable() {
+            TextView v = choice((mine ? "✓  " : "") + s[1], new Runnable() {
                 @Override public void run() {
                     Sonos.saveManual(SoundActivity.this, s[0]);
                     finish();
                 }
-            }, 8);
+            }, 0);
             list.removeView(v);
+            v.setTextSize(14);
+            v.setGravity(Gravity.CENTER);
+            v.setMaxLines(2);
+            v.setPadding(dp(8), dp(10), dp(8), dp(8));
             android.graphics.Bitmap picture = pictures.get(s[0]);
             if (picture != null) { // as the Sonos app shows it
                 android.graphics.drawable.BitmapDrawable shot = new android.graphics.drawable.BitmapDrawable(getResources(), picture);
@@ -153,12 +167,12 @@ public class SoundActivity extends Activity {
                         new android.graphics.drawable.Drawable[] {box(0xFFE8EAED), shot}); // the pictures are dark, so on a light tile
                 d.setLayerInset(1, dp(3), dp(3), dp(3), dp(3));
                 d.setBounds(0, 0, dp(40), dp(40));
-                v.setCompoundDrawables(d, null, null, null);
-                v.setCompoundDrawablePadding(dp(12));
+                v.setCompoundDrawables(null, d, null, null);
+                v.setCompoundDrawablePadding(dp(6));
             }
-            LinearLayout.LayoutParams p = row(8);
-            p.height = dp(52);
-            list.addView(v, at++, p);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(170), dp(104));
+            if (across.getChildCount() > 0) p.leftMargin = dp(10);
+            across.addView(v, p);
         }
     }
 
