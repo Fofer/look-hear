@@ -1002,13 +1002,14 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             });
         }
         // No pill of its own: the TV's stays, and only the number is added, on it or next to it.
-        besideDots = addDots(add(volumes, "Number only, on the TV's pill", PillHost.besideThumbnail(this), new Cycle() {
+        besideDots = addDots(add(volumes, "On the TV's pill", PillHost.besideThumbnail(this), new Cycle() {
             @Override boolean chosen() { return beside.bare(); }
             @Override void choose() { if (!beside.bare()) beside = Beside.TOP; }
             @Override void click() { beside = beside.next(); }
             @Override String hint() { return chosen() ? beside.title + ". OK for the next place, then off" : "OK to keep the TV's own pill and add only the number"; }
         }), Beside.SPOTS);
-        volumes.choices.addView(under("The number", 10));
+        grid(volumes, volumes.views.size(), 4, 100, 1.2f); // all four across, so the rest fits below
+        volumes.choices.addView(under("The number", 8));
         fontRow = addValue(volumes, "Number font", null, null, new Row() {
             @Override boolean chosen() { return false; }
             @Override void choose() { previewTheme = true; }
@@ -1053,6 +1054,9 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         numberDots = addDots((LinearLayout) colorRow, inkChoices());
         flush(numberDots);
         explainPlain((LinearLayout) colorRow, "Number color", false);
+        volumes.choices.addView(under("When it's loud, and your own pictures", 8));
+        addLoud();
+        addPhone();
     }
 
     private void addChanges(LinearLayout list) {
@@ -1147,9 +1151,13 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
      * Lays a section's rows out as tiles, a picture above the name, so a long list fits on one screen. Each keeps
      * what it did as a row; up, down and the sides go between them.
      */
-    private void grid(Section section, int columns) {
+    private void grid(Section section, int columns) { grid(section, section.views.size(), columns, 112, 1.4f); }
+
+    /** The first so many of a section's rows, as tiles where they were. */
+    private void grid(Section section, int count, int columns, int tallDp, float bigger) {
         LinearLayout across = null;
-        for (int n = 0; n < section.views.size(); n++) {
+        int at = section.choices.indexOfChild(section.views.get(0));
+        for (int n = 0; n < count; n++) {
             LinearLayout row = (LinearLayout) section.views.get(n);
             Row choice = section.mine.get(n);
             section.choices.removeView(row);
@@ -1165,8 +1173,8 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             if (across == null || across.getChildCount() == columns) {
                 across = new LinearLayout(this);
                 LinearLayout.LayoutParams line = new LinearLayout.LayoutParams(-1, -2);
-                if (section.choices.getChildCount() > 1) line.topMargin = dp(10);
-                section.choices.addView(across, line);
+                if (n > 0) line.topMargin = dp(10);
+                section.choices.addView(across, at++, line);
             }
             row.setOrientation(LinearLayout.VERTICAL);
             row.setGravity(Gravity.CENTER);
@@ -1176,10 +1184,10 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
                 LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
                 if (part instanceof Tile) {
                     p = new LinearLayout.LayoutParams(dp(PillView.WIDTH_DP), dp(29));
-                    part.setScaleX(1.4f);
-                    part.setScaleY(1.4f);
-                    p.topMargin = dp(6); // room for it, made bigger
-                    p.bottomMargin = dp(12);
+                    part.setScaleX(bigger);
+                    part.setScaleY(bigger);
+                    p.topMargin = dp(Math.round(15 * (bigger - 1))); // room for it, made bigger
+                    p.bottomMargin = dp(Math.round(30 * (bigger - 1)));
                 } else if (part instanceof TextView && i <= 1 && !((TextView) part).getText().toString().equals("\u2713")) {
                     TextView title = (TextView) part;
                     title.setPadding(0, 0, 0, 0);
@@ -1194,7 +1202,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
                 }
                 part.setLayoutParams(p);
             }
-            LinearLayout.LayoutParams cell = new LinearLayout.LayoutParams(0, dp(112), 1);
+            LinearLayout.LayoutParams cell = new LinearLayout.LayoutParams(0, dp(tallDp), 1);
             if (across.getChildCount() > 0) cell.leftMargin = dp(10);
             across.addView(row, cell);
         }
@@ -1461,12 +1469,12 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         }
     }
 
-    /** The warning when it's loud. It's in More, as Volume had too many lines to fit. */
+    /** The warning when it's loud, with Volume as it's about the volume. */
     private void addLoud() {
         warningPicture = PillView.volumeSlice(this);
         warningPicture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
         // What counts as loud is up to each home: OK goes from off through 30 to 80, then off, and the line says which.
-        LinearLayout row = addValue(more, "Warn when loud", null, warningPicture, new Row() {
+        LinearLayout row = addValue(volumes, "Warn when loud", null, warningPicture, new Row() {
             @Override boolean chosen() { return warns; }
             @Override void choose() { previewLoud = true; }
             @Override void click() {
@@ -1491,17 +1499,20 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         LinearLayout.LayoutParams wedge = new LinearLayout.LayoutParams(dp(LoudWarning.Wedge.WIDTH_DP), dp(16));
         wedge.rightMargin = dp(6);
         row.addView(warningWedge, tiles ? 2 : 3, wedge);
+        row.getLayoutParams().height = dp(LABEL_DP);
         PillView loud = PillView.volumeSlice(this);
         loud.setLook(Icon.NONE, Format.NONE, Modes.NONE);
         loud.setSnap(Snap.LOUD);
-        addSwitch(more, "Emoji or picture when loud", null, loud, new Toggle() {
+        addSwitch(volumes, "Emoji or picture when loud", null, loud, new Toggle() {
             @Override boolean chosen() { return warns && loudPicture; }
             @Override void choose() { warns = loudPicture = previewLoud = true; }
             @Override void click() {
                 loudPicture = !chosen();
                 warns = previewLoud = true;
+                if (loudPicture) phone(Snap.LOUD); // straight to choosing it
             }
-        });
+            @Override String hint() { return chosen() ? "OK to turn it off" : "OK to choose one with your phone"; }
+        }).getLayoutParams().height = dp(LABEL_DP);
     }
 
     private void addMore(LinearLayout list) {
@@ -1514,7 +1525,6 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             @Override String hint() { return "OK to move it"; }
             @Override String value() { return Spot.moved(SettingsActivity.this) ? Spot.words(SettingsActivity.this) : "Not moved"; }
         });
-        addLoud();
         addValue(more, "Stay on screen", null, null, new Row() {
             @Override boolean chosen() { return false; }
             @Override void choose() { }
@@ -1529,7 +1539,6 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             @Override String hint() { return Quiet.on(SettingsActivity.this) ? "OK to change the hours, or turn it off" : "OK to set it up"; }
             @Override String value() { return Quiet.on(SettingsActivity.this) ? Quiet.hours(SettingsActivity.this).toString() : "Off"; }
         });
-        addPhone();
         addValue(more, "Copy the look to another TV", "Or keep a backup, with your phone", null, new Row() {
             @Override boolean chosen() { return false; }
             @Override void choose() { }
@@ -1540,22 +1549,25 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             }
             @Override String hint() { return "OK for a code to scan. Save on one TV, then load on the other"; }
         });
+        more.choices.addView(under("Look Hear " + version(), 18)); // which one is installed, for a report
+    }
+
+    private String version() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return "";
+        }
     }
 
     private void addPhone() {
-        final LinearLayout row = addValue(more, "Emoji or picture", "From your phone, for muted, icon or loud", null, new Row() {
+        addValue(volumes, "Emoji or picture", null, null, new Row() {
             @Override boolean chosen() { return false; }
             @Override void choose() { }
             @Override void click() { phone(null); }
-            @Override String hint() { return "OK for a code to scan"; }
+            @Override String hint() { return "OK for a code to scan, for muted, the icon or loud"; }
             @Override String value() { return snaps().isEmpty() ? "None" : "In use"; }
-        });
-        values.add(new Runnable() {
-            @Override public void run() {
-                String used = snaps();
-                explain(row, (TextView) row.getChildAt(0), "Emoji or picture", used.isEmpty() ? "From your phone, for muted, icon or loud" : used);
-            }
-        });
+        }).getLayoutParams().height = dp(LABEL_DP);
     }
 
     private static int indexOf(int[] all, int what) {

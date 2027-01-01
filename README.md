@@ -28,6 +28,7 @@ It's free. If you like it, you can [buy me a coffee](#support-the-project).
 
 - Shows the volume as a number, a level, or both.
 - Can leave the TV's own pill showing and add only the number, at its top or middle, to its left, above or below, with no pill of its own.
+- **Finer volume steps**, under **Sound system** once a Sonos is found, sends the remote's volume buttons to the Sonos over the network, 1 step at a time instead of the TV's 2. If the Sonos doesn't answer, the TV takes the buttons back for 30 seconds, so the volume always works. It isn't used with **On the TV's pill**, which needs the TV to change its own pill. New, and some TVs may not let an app see those buttons.
 - Can follow a Denon or Marantz receiver's own volume too: turn on **Denon or Marantz volume** under **Sound system**. Many of them let only one app at a time use that connection, so it's off to begin with. Not tried on a real one yet.
 - Follows a Sonos's own volume, so the pill shows its real level even when the Sonos app or its buttons change it, and on streaming boxes. Its address can be typed if it isn't found by itself.
 - Shows the sound format the soundbar or receiver is getting, such as Dolby Atmos or DTS 5.1. That works with Sonos, and [four more brands need testers](#sound-systems). Labels for plain stereo are optional.
@@ -64,11 +65,11 @@ Everything is on one page, with a tile for each setting. Press OK on one to open
 
 **Volume** has the number's size, color and font at the bottom.
 
-**Number only, on the TV's pill**, in **Volume**, leaves the TV's own pill showing and adds only the number, at its top, in its middle, to its left, above it or below it. Press OK again for the next place, then off. The number is white with a shadow, or the theme's color, and turns red when it's loud. The pill's effects and animations are off while it's on. If it isn't lined up, use **Move the pill**.
+**On the TV's pill**, in **Volume**, leaves the TV's own pill showing and adds only the number, at its top, in its middle, to its left, above it or below it. Press OK again for the next place, then off. The number is white with a shadow, or the theme's color, and turns red when it's loud. The pill's effects and animations are off while it's on. If it isn't lined up, use **Move the pill**.
 
 ![The Volume settings: number, level or both, warnings when it's loud, and the number's size, color and font](https://files.catbox.moe/2w9k8z.png)
 
-**More** has **Show on any speakers**, **Move the pill**, how long the pill stays, **Quiet at night** and **Emoji or picture**. **Larger pill** is in **Theme**. To move it, use the arrow keys, and hold one to go faster. Press OK to keep the new place, or Back to leave it where it was. Changing the volume while you're there shows the TV's own pill, so you can line them up. How far you've moved it shows there, in **More** and in **Report your TV**.
+**More** has **Move the pill**, how long the pill stays, **Quiet at night** and **Copy the look to another TV**, with the installed version at the bottom. **Warn when loud**, **Emoji or picture when loud** and **Emoji or picture** are in **Volume**. **Larger pill** is in **Theme**. To move it, use the arrow keys, and hold one to go faster. Press OK to keep the new place, or Back to leave it where it was. Changing the volume while you're there shows the TV's own pill, so you can line them up. How far you've moved it shows there, in **More** and in **Report your TV**.
 
 ![The More settings: Show on any speakers, Move the pill, at 3 left, 2 up, Stay on screen, Quiet at night from 10 pm to 7 am, and Emoji or picture](https://files.catbox.moe/t0kn39.png)
 
@@ -78,7 +79,7 @@ Everything is on one page, with a tile for each setting. Press OK on one to open
 
 ### Emoji and pictures
 
-Choose **Emoji or picture** under **Icon**, **When it's muted** or **Volume**, or open it in **More**. The TV shows a code. Scan it with a phone on the same home network, and a page opens where you can type an emoji, choose a photo or take one, then size and place it on the pill. Nothing needs installing on the phone.
+Choose **Emoji or picture** under **Icon**, **When it's muted** or **Volume**. The TV shows a code. Scan it with a phone on the same home network, and a page opens where you can type an emoji, choose a photo or take one, then size and place it on the pill. Nothing needs installing on the phone.
 
 ### A look for each input
 
@@ -102,7 +103,7 @@ Built for two TVs, and tested on those and one streaming box:
 - It's been tested on Android 9 and newer. Older versions haven't been tested, and the app won't install on them as it is.
 - The size and position of the pill match those two TVs, and the onn. box's own volume display too. Other TVs draw theirs differently, so it may not line up. **Move the pill**, in **More**, can fix the position but not the shape.
 - On the Sony, the TV's own bar at the bottom left isn't covered.
-- It shows only while a sound system is in use, unless you turn on **Show on any speakers**. The pill is taller on the TV's own speakers, to cover the taller bar the Hisense shows then. That's in **More**. **Larger pill**, in **Theme**, makes it wider too. On a TV that puts its own volume display somewhere else, you'd then see both.
+- It shows only while a sound system is in use, unless you turn on **Show on any speakers**. The pill is taller on the TV's own speakers, to cover the taller bar the Hisense shows then. **Show on any speakers** is in **Sound system**. **Larger pill**, in **Theme**, makes it wider too. On a TV that puts its own volume display somewhere else, you'd then see both.
 - The volume number works with any brand, but the TV has to know the soundbar's volume.
 - The sound format needs one of the [sound systems below](#sound-systems) on the same network. The Night Sound and Speech Enhancement icons work with Sonos, and should work with Sony's night and voice modes.
 - With more than one TV on Sonos, each TV finds its own by matching the volume. There's nothing to choose. If two have the same volume, it waits until one changes.
