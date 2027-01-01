@@ -131,7 +131,6 @@ public class VolumeNumberService extends AccessibilityService {
         @Override public void onSharedPreferenceChanged(SharedPreferences p, String key) {
             if ("soundbar_manual".equals(key)) watchSonos(); // a new address to listen to
             if ("denon_live".equals(key)) watchDenon();
-            if (FINE.equals(key)) catchKeys();
             if ("on".equals(key) || "mute_badge".equals(key) || "mute_timed".equals(key) || "mute_breathe".equals(key)) {
                 hideBadge();
                 if (number == null) showBadge();
@@ -164,73 +163,6 @@ public class VolumeNumberService extends AccessibilityService {
         denonWatch.start();
     }
 
-    static final String FINE = "fine_steps";
-    private static final long GIVE_UP_MS = 30_000; // after the Sonos doesn't answer, the TV has the buttons again for this long
-
-    /** Whether the remote's volume buttons move a Sonos one step at a time, not the TV's two. */
-    static boolean fine(Context c) { return Style.prefs(c).getBoolean(FINE, false); }
-
-    static void saveFine(Context c, boolean on) { Style.prefs(c).edit().putBoolean(FINE, on).apply(); }
-
-    private final java.util.concurrent.ExecutorService stepper = java.util.concurrent.Executors.newSingleThreadExecutor();
-    private final java.util.concurrent.atomic.AtomicInteger steps = new java.util.concurrent.atomic.AtomicInteger();
-    private volatile long failedAt = -GIVE_UP_MS;
-    private boolean caught; // whether the last volume press went to the Sonos, so its letting go does too
-    private boolean speakerMuted;
-
-    /** Asks to see the remote's buttons only while finer steps are on, so otherwise nothing is in their way. */
-    private void catchKeys() {
-        AccessibilityServiceInfo info = getServiceInfo();
-        if (info == null) return;
-        if (fine(this)) info.flags |= AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
-        else info.flags &= ~AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
-        setServiceInfo(info);
-    }
-
-    /**
-     * Volume up and down go straight to the Sonos over the network, one step each, when it can be reached. Otherwise,
-     * and for anything else, the TV has them as usual, so the volume always works.
-     */
-    @Override protected boolean onKeyEvent(android.view.KeyEvent e) {
-        int code = e.getKeyCode();
-        if (code != android.view.KeyEvent.KEYCODE_VOLUME_UP && code != android.view.KeyEvent.KEYCODE_VOLUME_DOWN) return false;
-        if (e.getAction() == android.view.KeyEvent.ACTION_UP) return caught;
-        Log.i(TAG, "finer steps: volume " + (code == android.view.KeyEvent.KEYCODE_VOLUME_UP ? "up" : "down") + " pressed"); // so a report can tell if the TV passes it on
-        caught = false;
-        if (!fine(this) || !on(this) || sonosWatch == null) return false;
-        final String address = sonosWatch.address();
-        if (address == null || SystemClock.uptimeMillis() - failedAt < GIVE_UP_MS || !isArcActive()) return false;
-        if (Beside.load(this).bare()) return false; // that style sits on the TV's own pill, which needs the TV to change it
-        android.os.PowerManager power = getSystemService(android.os.PowerManager.class);
-        if (power != null && !power.isInteractive()) return false;
-        caught = true;
-        final boolean up = code == android.view.KeyEvent.KEYCODE_VOLUME_UP;
-        if (steps.getAndAdd(up ? 1 : -1) == 0) { // nothing waiting, so send it; a held button's presses add up meanwhile
-            final boolean unmute = up && (speakerMuted || audio.isStreamMute(AudioManager.STREAM_MUSIC));
-            stepper.execute(new Runnable() {
-                @Override public void run() {
-                    boolean first = true;
-                    int by;
-                    while ((by = steps.getAndSet(0)) != 0) {
-                        final int now = Sonos.step(address, by, first && unmute);
-                        final boolean muted = speakerMuted && !(first && unmute); // down doesn't unmute it
-                        first = false;
-                        if (now < 0) {
-                            failedAt = SystemClock.uptimeMillis();
-                            Log.i(TAG, "finer steps: the Sonos didn't answer, so the TV has the buttons for now");
-                            steps.set(0);
-                            return;
-                        }
-                        handler.post(new Runnable() {
-                            @Override public void run() { fromSpeaker(now, muted, 100); }
-                        });
-                    }
-                }
-            });
-        }
-        return true;
-    }
-
     /** Starts listening to the Sonos, or starts again, as it may have a new address. */
     private void watchSonos() {
         if (sonosWatch != null) sonosWatch.end();
@@ -250,7 +182,6 @@ public class VolumeNumberService extends AccessibilityService {
      * if there was one, has usually shown first, and this puts the speaker's real number in its place.
      */
     private void fromSpeaker(int volume, boolean muted, int max) {
-        speakerMuted = muted;
         if (!on(this) || (sonosWatch == null && denonWatch == null)) return;
         // While the TV's volume is changing, the Sonos's announcements lag a step or two behind, and showing them would
         // make the number jump back and forth. So the last one waits until the presses stop, and shows only if it differs.
@@ -336,7 +267,6 @@ public class VolumeNumberService extends AccessibilityService {
         watch();
         watchSonos();
         watchDenon();
-        catchKeys();
         prepareSoon();
         WakeJob.ensureScheduled(this);
         Log.i(TAG, "ready, arc=" + isArcActive());

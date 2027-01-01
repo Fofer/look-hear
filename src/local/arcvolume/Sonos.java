@@ -150,16 +150,6 @@ class Sonos extends SoundSystem {
                 "<InstanceID>0</InstanceID><Channel>Master</Channel>", VOLUME);
     }
 
-    private static final Pattern NEW_VOLUME = Pattern.compile("<NewVolume>(\\d+)</NewVolume>");
-
-    /** Turns one player up or down by this much, and unmutes it going up. Its new volume, or -1 if it didn't answer. */
-    static int step(String address, int by, boolean unmute) {
-        if (unmute) ask(address, "/MediaRenderer/RenderingControl/Control", RENDERING, "SetMute",
-                "<InstanceID>0</InstanceID><Channel>Master</Channel><DesiredMute>0</DesiredMute>", NEW_VOLUME);
-        return ask(address, "/MediaRenderer/RenderingControl/Control", RENDERING, "SetRelativeVolume",
-                "<InstanceID>0</InstanceID><Channel>Master</Channel><Adjustment>" + by + "</Adjustment>", NEW_VOLUME);
-    }
-
     private static boolean hasInput(int code) { return code != 0 && code != NO_INPUT; }
 
     /** Addresses of the Sonos players on the home network. */

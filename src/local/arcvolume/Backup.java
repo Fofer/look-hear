@@ -21,7 +21,7 @@ final class Backup {
     /** What belongs to this TV and not a look: its sound system, where its pill was moved to, and the switch. */
     private static final Set<String> OWN = new HashSet<>(Arrays.asList(
             "soundbar", "soundbar_manual", "model", "sonos_picture_of", "move_left", "move_down", "on",
-            VolumeNumberService.FINE, "always", "denon_live"));
+            "fine_steps", "always", "denon_live"));
     static final int SLOTS = 5;
 
     /** Every setting but this TV's own, with the kind of each, so it can be put back as it was. */
