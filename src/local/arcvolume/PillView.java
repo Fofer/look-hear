@@ -884,18 +884,16 @@ class PillView extends View {
     }
 
     /**
-     * Only the number, above, below or to the left of where the TV's own pill is. The settings have no TV pill behind
-     * the preview, so a faint one stands in for it there.
+     * Only the number, in the middle of the TV's own pill, or above, below or to the left of it. The settings have no
+     * TV pill behind the preview, so a made-up one stands in for it there: gray, with a bar for the volume.
      */
     private void drawBare(Canvas canvas) {
         float w = getWidth();
-        if (!(getContext() instanceof VolumeNumberService)) {
-            paint.setColor(0x38FFFFFF);
-            canvas.drawPath(capsule, paint);
-        }
+        if (!(getContext() instanceof VolumeNumberService)) drawTvPill(canvas, w);
         float size = numberSize(), half = size * 0.36f; // the digits' height is about 0.72 of the size
         float x = w / 2f, gap = Beside.GAP_DP;
-        if (beside == Beside.ABOVE) numberY = -gap - half;
+        if (beside == Beside.MIDDLE) numberY = tall / 2f;
+        else if (beside == Beside.ABOVE) numberY = -gap - half;
         else if (beside == Beside.BELOW) numberY = tall + gap + half;
         else {
             numberY = tall / 2f;
@@ -904,6 +902,17 @@ class PillView extends View {
             x = -gap * dp - wide / 2;
         }
         drawNumber(canvas, x);
+    }
+
+    /** A stand-in for the TV's own pill in the settings preview. */
+    private void drawTvPill(Canvas canvas, float w) {
+        paint.setColor(0xE0303134);
+        canvas.drawPath(capsule, paint);
+        float track = 4 * dp, x = w / 2f, top = 22 * dp, bottom = (tall - 22) * dp;
+        paint.setColor(0x50FFFFFF);
+        canvas.drawRoundRect(x - track / 2, top, x + track / 2, bottom, track / 2, track / 2, paint);
+        paint.setColor(0xFFE8EAED);
+        canvas.drawRoundRect(x - track / 2, bottom - (bottom - top) * Math.max(0.04f, shown), x + track / 2, bottom, track / 2, track / 2, paint);
     }
 
     /** Decides where the number, format and mode icons go, depending on which of them are showing. */

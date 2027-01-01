@@ -417,21 +417,27 @@ class PillHost extends FrameLayout {
         };
     }
 
-    /** The TV's own pill, in gray, with a number above it, for the settings list. */
+    /** The TV's own pill, in gray with its volume bar, and only the number on it, for the settings list. */
     static View besideThumbnail(Context context) {
         final float dp = context.getResources().getDisplayMetrics().density;
         return new View(context) {
             private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
             @Override protected void onDraw(Canvas canvas) {
-                float x = getWidth() / 2f + 5 * dp, y = getHeight() / 2f;
+                float x = getWidth() / 2f, y = getHeight() / 2f;
                 paint.setColor(Tint.GRAY.top);
-                canvas.drawRoundRect(x - 3.5f * dp, y - 10 * dp, x + 3.5f * dp, y + 10 * dp, 3.5f * dp, 3.5f * dp, paint);
+                canvas.drawRoundRect(x - 8 * dp, y - 17 * dp, x + 8 * dp, y + 17 * dp, 8 * dp, 8 * dp, paint);
+                paint.setColor(0x50FFFFFF);
+                canvas.drawRect(x - 1 * dp, y - 12 * dp, x + 1 * dp, y + 12 * dp, paint);
+                paint.setColor(0xFFE8EAED);
+                canvas.drawRect(x - 1 * dp, y + 2 * dp, x + 1 * dp, y + 12 * dp, paint);
                 paint.setColor(Theme.FILL.ink);
                 paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
                 paint.setTextAlign(Paint.Align.CENTER);
-                paint.setTextSize(11 * dp);
-                canvas.drawText("34", x - 14 * dp, y + 4 * dp, paint);
+                paint.setTextSize(12 * dp);
+                paint.setShadowLayer(2 * dp, 0, 0.5f * dp, 0xD0000000);
+                canvas.drawText("34", x, y + 4.5f * dp, paint);
+                paint.clearShadowLayer();
             }
         };
     }

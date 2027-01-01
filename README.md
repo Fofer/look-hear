@@ -27,7 +27,7 @@ It's free. If you like it, you can [buy me a coffee](#support-the-project).
 ## What it does
 
 - Shows the volume as a number, a level, or both.
-- Can leave the TV's own pill showing and add only the number next to it, above, below or to the left, with no pill of its own.
+- Can leave the TV's own pill showing and add only the number, in its middle, above, below or to the left, with no pill of its own. That's the **None** theme.
 - Shows the sound format the soundbar or receiver is getting, such as Dolby Atmos or DTS 5.1. That works with Sonos, and [four more brands need testers](#sound-systems). Labels for plain stereo are optional.
 - Shows an icon when Night Sound or Speech Enhancement is on.
 - Spaces everything to suit what you've chosen to show. On an animation, the number and labels are smaller and stay in the top third, out of the way.
@@ -65,7 +65,9 @@ Everything is on one page, in two styles. **Menu style**, at the bottom left, sw
 
 ![The settings screen: a list of settings, small pictures of all 28 animations, and a live preview of the pill on the right](https://files.catbox.moe/gqe66b.png)
 
-**Volume** has the number's size, color and font at the bottom. **Only the number, beside the TV's pill** leaves the TV's pill showing and puts the number above it, below it or to its left: press OK again for the next place, then off. The number is white with a shadow, or the theme's color, and turns red when it's loud. The pill's effects and animations are off while it's on. If it isn't lined up, use **Move the pill**.
+**Volume** has the number's size, color and font at the bottom.
+
+**None: only the number**, at the end of **Theme**, leaves the TV's own pill showing and adds only the number, in the middle of it, above it, below it or to its left. Press OK again for the next place, and choose another theme to bring the pill back. The preview shows a stand-in for the TV's pill. The number is white with a shadow, or the theme's color, and turns red when it's loud. The pill's effects and animations are off while it's on. If it isn't lined up, use **Move the pill**.
 
 ![The Volume settings: number, level or both, warnings when it's loud, and the number's size, color and font](https://files.catbox.moe/2w9k8z.png)
 
