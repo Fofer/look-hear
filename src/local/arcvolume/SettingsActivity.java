@@ -1544,7 +1544,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             @Override String hint() { return Quiet.on(SettingsActivity.this) ? "OK to change the hours, or turn it off" : "OK to set it up"; }
             @Override String value() { return Quiet.on(SettingsActivity.this) ? Quiet.hours(SettingsActivity.this).toString() : "Off"; }
         });
-        addValue(more, "Saved looks", "Keep up to five, and go back to one", null, new Row() {
+        addValue(more, "Saved looks", "Keep up to five, go back to one, or copy one to another TV", null, new Row() {
             @Override boolean chosen() { return false; }
             @Override void choose() { }
             @Override void click() {
@@ -1554,16 +1554,6 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             @Override String hint() { return "OK to save this look, or use one you saved"; }
             @Override String value() { int n = Backup.count(SettingsActivity.this); return n == 0 ? "None" : n + " of " + Backup.SLOTS; }
         });
-        addValue(more, "Copy the look to another TV", "Or keep a backup, with your phone", null, new Row() {
-            @Override boolean chosen() { return false; }
-            @Override void choose() { }
-            @Override void click() {
-                back = true;
-                startActivity(new Intent(SettingsActivity.this, PhoneActivity.class).putExtra(PhoneActivity.SECRET, secret)
-                        .putExtra(PhoneActivity.FIRST, "settings"));
-            }
-            @Override String hint() { return "OK for a code to scan. Save on one TV, then load on the other"; }
-        });
         TextView version = label("Look Hear v" + version(), 14, DIM); // which one is installed, for a report
         version.setPadding(0, dp(6), dp(10), 0);
         more.lane.addView(version, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.RIGHT));
@@ -1572,7 +1562,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         site.setPadding(dp(10), dp(8), 0, 0);
         ReportActivity.Code code = new ReportActivity.Code(this);
         code.set(QrCode.of(SITE));
-        site.addView(code, new LinearLayout.LayoutParams(dp(76), dp(76)));
+        site.addView(code, new LinearLayout.LayoutParams(dp(100), dp(100)));
         TextView about = label("Look Hear on GitHub\n", 16, TEXT);
         about.append(styled("Scan for how it all works, what's new, and the newest version to install.\n", DIM, 14));
         about.append(styled(SITE.replace("https://", ""), DIM, 14));
