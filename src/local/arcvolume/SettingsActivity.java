@@ -1404,7 +1404,8 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         if (signPreview == null) {
             signPreview = new MuteBadge(this);
             FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.RIGHT);
-            p.topMargin = p.rightMargin = dp(MuteBadge.MARGIN_DP);
+            p.topMargin = dp(MuteBadge.TOP_DP);
+            p.rightMargin = dp(MuteBadge.MARGIN_DP);
             addContentView(signPreview, p);
         }
         if (timed == null) {

@@ -19,7 +19,7 @@ import android.view.WindowManager;
  */
 final class MuteBadge extends View {
     private static final int TALL_DP = 40;
-    static final int MARGIN_DP = 28;
+    static final int MARGIN_DP = 28, TOP_DP = 100; // below the clock and profile picture the Apple TV puts at the top right
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Drawable speaker;
     private final float dp;
@@ -84,7 +84,7 @@ final class MuteBadge extends View {
                 PixelFormat.TRANSLUCENT);
         p.gravity = Gravity.TOP | Gravity.RIGHT;
         p.x = Math.round(MARGIN_DP * dp);
-        p.y = Math.round(MARGIN_DP * dp);
+        p.y = Math.round(TOP_DP * dp);
         return p;
     }
 
