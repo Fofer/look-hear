@@ -1377,13 +1377,13 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     /** The two that aren't settings, below the list. */
     private void addFoot(Lane left) {
         LinearLayout foot = new LinearLayout(this);
-        final TextView other = button(tiles ? "Menu style Tiles" : "Menu style List");
+        final TextView other = button(tiles ? "Menu style: Tiles" : "Menu style: List");
         other.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean focused) {
                 other.setTextColor(focused ? DARK : TEXT);
                 if (!focused) return;
                 browse(null);
-                hint.setText(tiles ? "OK to try menu style List" : "OK to try menu style Tiles");
+                hint.setText(tiles ? "OK to switch to List" : "OK to switch to Tiles");
             }
         });
         other.setOnClickListener(new View.OnClickListener() {
