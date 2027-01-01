@@ -116,7 +116,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     private View colorRow, sizeRow, largerRow;
     private TextView themeNote;
     private PillHost.SizeThumbnail sizePicture;
-    private Tint.Dots glowDots, moveDots, sizeDots, muteDots, crossedDots, besideDots;
+    private Tint.Dots glowDots, muteDots, crossedDots, besideDots;
     private TextView today, todayNote;
     private View anotherRow, keepRow, dailyRow;
     private boolean kept; // just now
@@ -1084,17 +1084,19 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         FrameLayout movePicture = new FrameLayout(this);
         movePicture.addView(raisePicture);
         movePicture.addView(pressPicture);
-        moveDots = addDots(add(changes, "Raise / press the pill", movePicture, new Cycle() {
+        moveRow = (add(changes, "Raise the pill", movePicture, new Cycle() {
             @Override boolean chosen() { return move != Move.NONE; }
             @Override void choose() { if (move == Move.NONE) move = Move.RAISE; }
             @Override void click() { move = move.next(); }
-        }), new Move[] {Move.RAISE, Move.PRESS});
+            @Override String hint() { return move == Move.NONE ? "OK to raise it" : move == Move.RAISE ? "OK to press it in instead" : "OK to turn it off"; }
+        }));
         sizePicture = new PillHost.SizeThumbnail(this);
-        sizeDots = addDots(add(changes, "Grow / shrink the pill", sizePicture, new Cycle() {
+        pillSizeRow = (add(changes, "Grow the pill", sizePicture, new Cycle() {
             @Override boolean chosen() { return resize != Resize.NONE; }
             @Override void choose() { if (resize == Resize.NONE) resize = Resize.GROW; }
             @Override void click() { resize = resize.next(); }
-        }), new Resize[] {Resize.GROW, Resize.SHRINK});
+            @Override String hint() { return resize == Resize.NONE ? "OK to grow it" : resize == Resize.GROW ? "OK to shrink it instead" : "OK to turn it off"; }
+        }));
         add(changes, "Ripple", PillHost.rippleThumbnail(this), new Toggle() {
             @Override boolean chosen() { return ripple; }
             @Override void choose() {
@@ -1119,7 +1121,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
                 if (rollNumber) flipNumber = false; // one or the other
             }
         });
-        flipRow = addSwitch(changes, "Flip the number", null, null, new Toggle() {
+        flipRow = add(changes, "Flip the number", PillHost.flipThumbnail(this), new Toggle() {
             @Override boolean chosen() { return flipNumber; }
             @Override void choose() {
                 flipNumber = true;
@@ -1127,23 +1129,88 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             }
             @Override void click() {
                 flipNumber = !flipNumber;
-                if (flipNumber) rollNumber = false;
+                if (flipNumber) rollNumber = false; // one or the other
             }
-            @Override String hint() { return chosen() ? "OK to turn it off" : "OK to flip it like a split-flap board"; }
         });
-        flipRow.getLayoutParams().height = dp(LABEL_DP);
-        addSwitch(changes, "Sparkle on tens", null, null, new Toggle() {
+        sparkleRow = add(changes, "Sparkle on tens", PillHost.sparkleThumbnail(this), new Toggle() {
             @Override boolean chosen() { return sparkle; }
             @Override void choose() {
                 sparkle = true;
                 act();
             }
             @Override void click() { sparkle = !sparkle; }
-            @Override String hint() { return chosen() ? "OK to turn it off" : "OK for a glint each time it passes 10, 20, 30"; }
-        }).getLayoutParams().height = dp(LABEL_DP);
+        });
+        grid(changes, 3);
     }
 
-    private View flipRow;
+    /**
+     * Lays a section's rows out as tiles, a picture above the name, so a long list fits on one screen. Each keeps
+     * what it did as a row; up, down and the sides go between them.
+     */
+    private void grid(Section section, int columns) {
+        LinearLayout across = null;
+        for (int n = 0; n < section.views.size(); n++) {
+            LinearLayout row = (LinearLayout) section.views.get(n);
+            Row choice = section.mine.get(n);
+            section.choices.removeView(row);
+            row.removeView(choice.mark); // a button that's lit when it's on says so, with no check mark
+            choice.mark = null;
+            buttons.put(row, choice);
+            StateListDrawable bg = new StateListDrawable();
+            bg.addState(new int[] {android.R.attr.state_focused, android.R.attr.state_activated}, ring(TEXT, ON_RING));
+            bg.addState(new int[] {android.R.attr.state_focused}, box(TEXT, 12));
+            bg.addState(new int[] {android.R.attr.state_activated}, ring(ON, ON_RING));
+            bg.addState(new int[] {}, box(0xFF2A2B2E, 12));
+            row.setBackground(bg);
+            if (across == null || across.getChildCount() == columns) {
+                across = new LinearLayout(this);
+                LinearLayout.LayoutParams line = new LinearLayout.LayoutParams(-1, -2);
+                if (section.choices.getChildCount() > 1) line.topMargin = dp(10);
+                section.choices.addView(across, line);
+            }
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setGravity(Gravity.CENTER);
+            row.setPadding(dp(6), dp(8), dp(6), dp(8));
+            for (int i = 0; i < row.getChildCount(); i++) {
+                View part = row.getChildAt(i);
+                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
+                if (part instanceof Tile) {
+                    p = new LinearLayout.LayoutParams(dp(PillView.WIDTH_DP), dp(29));
+                    part.setScaleX(1.4f);
+                    part.setScaleY(1.4f);
+                    p.topMargin = dp(6); // room for it, made bigger
+                    p.bottomMargin = dp(12);
+                } else if (part instanceof TextView && i <= 1 && !((TextView) part).getText().toString().equals("\u2713")) {
+                    TextView title = (TextView) part;
+                    title.setPadding(0, 0, 0, 0);
+                    title.setGravity(Gravity.CENTER);
+                    title.setTextSize(15);
+                } else if (part instanceof Tint.Dots) {
+                    p = (LinearLayout.LayoutParams) part.getLayoutParams();
+                    p.rightMargin = 0;
+                    p.topMargin = dp(5);
+                } else {
+                    p.topMargin = dp(3);
+                }
+                part.setLayoutParams(p);
+            }
+            LinearLayout.LayoutParams cell = new LinearLayout.LayoutParams(0, dp(112), 1);
+            if (across.getChildCount() > 0) cell.leftMargin = dp(10);
+            across.addView(row, cell);
+        }
+        while (across != null && across.getChildCount() < columns) across.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1)); // the last row lines up
+    }
+
+    private View flipRow, sparkleRow;
+    private LinearLayout moveRow, pillSizeRow;
+    private final java.util.Map<View, Row> buttons = new java.util.LinkedHashMap<>(); // tiles lit while they're on
+    private static final int ON = 0xFF33415A, ON_RING = 0xFF8AB4F8;
+
+    private GradientDrawable ring(int fill, int edge) {
+        GradientDrawable d = box(fill, 12);
+        d.setStroke(dp(2), edge);
+        return d;
+    }
 
     private void addIcons(LinearLayout list) {
         icons = new Section(list, "Icon");
@@ -2401,6 +2468,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     /** Shows which choices are in use, here and in the list. */
     private void mark() {
         for (Row r : rows) if (r.mark != null) see(r.mark, r.chosen());
+        for (java.util.Map.Entry<View, Row> b : buttons.entrySet()) b.getKey().setActivated(b.getValue().chosen());
         for (Switch s : switches) s.update();
         // Only what's chosen shows its colors.
         for (Theme t : Theme.values()) {
@@ -2413,12 +2481,10 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         see(crossedDots, muteStyle == MuteStyle.CROSSED);
         warningWedge.set(warning);
         see(warningWedge, warns);
-        moveDots.choose(move);
-        see(moveDots, move != Move.NONE);
+        ((TextView) moveRow.getChildAt(1)).setText(move == Move.PRESS ? "Press the pill" : "Raise the pill"); // names the one that's on
         besideDots.choose(beside);
         see(besideDots, beside.bare());
-        sizeDots.choose(resize);
-        see(sizeDots, resize != Resize.NONE);
+        ((TextView) pillSizeRow.getChildAt(1)).setText(resize == Resize.SHRINK ? "Shrink the pill" : "Grow the pill");
         glowDots.choose(glowTint);
         see(glowDots, glow);
         String whose = edited == null ? "" : " for " + nameOf(edited);
@@ -2525,6 +2591,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         enable(rollRow, Style.load(this).number);
         enable(flipRow, Style.load(this).number);
         enable(growRow, Style.load(this).number); // or there's nothing to grow
+        enable(sparkleRow, Style.load(this).number);
         shownStyle = VolumeNumberService.on(this) ? style : Style.FILL; // off, it's the TV's own pill, which has no number
         draw(host);
         if (VolumeNumberService.host != null) draw(VolumeNumberService.host);

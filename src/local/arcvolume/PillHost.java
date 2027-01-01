@@ -479,6 +479,61 @@ class PillHost extends FrameLayout {
         };
     }
 
+    /** A split-flap card, the top half of the new number folding down. */
+    static View flipThumbnail(Context context) {
+        final float dp = context.getResources().getDisplayMetrics().density;
+        return new View(context) {
+            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+            @Override protected void onDraw(Canvas canvas) {
+                float x = getWidth() / 2f, y = getHeight() / 2f;
+                paint.setColor(Theme.FILL.ink);
+                paint.setAlpha(60);
+                canvas.drawRoundRect(x - 8 * dp, y - 11 * dp, x + 8 * dp, y + 11 * dp, 2.5f * dp, 2.5f * dp, paint);
+                paint.setAlpha(255);
+                paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+                paint.setTextAlign(Paint.Align.CENTER);
+                paint.setTextSize(17 * dp);
+                canvas.drawText("2", x, y + 6 * dp, paint);
+                paint.setColor(0xFF202124); // the hinge across the middle
+                canvas.drawRect(x - 8 * dp, y - 0.6f * dp, x + 8 * dp, y + 0.6f * dp, paint);
+            }
+        };
+    }
+
+    /** A glint beside a ten. */
+    static View sparkleThumbnail(Context context) {
+        final float dp = context.getResources().getDisplayMetrics().density;
+        return new View(context) {
+            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final android.graphics.Path star = new android.graphics.Path();
+
+            @Override protected void onDraw(Canvas canvas) {
+                float x = getWidth() / 2f - 3 * dp, y = getHeight() / 2f;
+                paint.setColor(Theme.FILL.ink);
+                paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+                paint.setTextAlign(Paint.Align.CENTER);
+                paint.setTextSize(15 * dp);
+                canvas.drawText("10", x, y + 5.5f * dp, paint);
+                glint(canvas, x + 11 * dp, y - 7 * dp, 4.5f * dp);
+                paint.setAlpha(150);
+                glint(canvas, x - 11 * dp, y + 7 * dp, 2.5f * dp);
+                paint.setAlpha(255);
+            }
+
+            private void glint(Canvas canvas, float cx, float cy, float r) { // four points, thin waist
+                float w = r * 0.28f;
+                star.reset();
+                star.moveTo(cx, cy - r);
+                star.quadTo(cx + w, cy - w, cx + r, cy);
+                star.quadTo(cx + w, cy + w, cx, cy + r);
+                star.quadTo(cx - w, cy + w, cx - r, cy);
+                star.quadTo(cx - w, cy - w, cx, cy - r);
+                canvas.drawPath(star, paint);
+            }
+        };
+    }
+
     static View rippleThumbnail(Context context) {
         final float dp = context.getResources().getDisplayMetrics().density;
         return new View(context) {

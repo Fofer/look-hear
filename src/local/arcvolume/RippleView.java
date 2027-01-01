@@ -53,10 +53,10 @@ class RippleView extends View {
 
     /** One that has come this far, from 0 to 1. */
     void draw(Canvas canvas, float t) {
-        float out = 1 - (1 - t) * (1 - t), thick = (3 - 2 * t) * dp;
+        float out = 1 - (1 - t) * (1 - t), thick = (1.6f - 0.8f * t) * dp; // thin from the start, so it's a hint and not a flash
         float in = GlowView.PAD_DP * dp * (1 - out) + thick / 2; // from the pill's edge to this view's
         float round = getWidth() / 2f - in;
-        paint.setAlpha(Math.round(230 * (1 - t)));
+        paint.setAlpha(Math.round(160 * (1 - t)));
         paint.setStrokeWidth(thick);
         canvas.drawRoundRect(in, in, getWidth() - in, getHeight() - in, round, round, paint);
     }
