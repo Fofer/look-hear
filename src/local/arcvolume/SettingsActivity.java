@@ -497,10 +497,10 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         addVolumes(list);
         addChanges(list);
         addIcons(list);
+        addLabels(list);
+        addMutes(list);
         addThemes(list);
         addAnimations(list);
-        addMutes(list);
-        addLabels(list);
         addInputs(list);
         addSurprise(list);
         addMore(list);
