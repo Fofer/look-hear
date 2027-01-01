@@ -41,7 +41,7 @@ class PillView extends View {
     private static final float NUMBER_OVER_Y = 23, NUMBER_OVER_SIZE = 20, NUMBER_LOUD_Y = 30;
     // With mode icons, everything moves closer to fit them in.
     private static final float NUMBER_WITH_MODES_Y = 72, NUMBER_WITH_BOTH_Y = 61, FORMAT_SHIFT = -6;
-    private static final float MODES_Y = 104, MODES_BELOW_FORMAT_Y = 121, MODE_SIZE = 11;
+    private static final float MODES_Y = 104, MODES_BELOW_FORMAT_Y = 121, MODE_SIZE = 11, MODE_BADGE = 17;
 
     // A growing number's size at some volumes. It changes most where people usually listen.
     private static final float[] GROW_AT = {0, 20, 50, 100}, GROW_TO = {7, 15, 32, 38};
@@ -971,7 +971,7 @@ class PillView extends View {
         // Share the free space, from the pill's top down to the icon or the pill's end.
         float top = theme == Theme.METER ? 8 : theme == Theme.POCKET ? 6 : 12;
         float bottom = icon == Icon.NONE ? tall - 10 : iconY() - (circled() || icon == Icon.PICTURE ? 18 : icon == Icon.SONOS || icon == Icon.SONOS_TEXT ? split(iconText()) > 0 ? 11 : 6 : 14);
-        float number = numbered() ? numberSize() * 0.72f : 0, mode = modes.any() ? MODE_SIZE : 0;
+        float number = numbered() ? numberSize() * 0.72f : 0, mode = modes.any() ? MODE_BADGE : 0;
         float formatTop = formatTop(), tall = formatted ? formatBottom() - formatTop : 0;
         boolean metered = metered();
         int count = (numbered() ? 1 : 0) + (formatted ? 1 : 0) + (modes.any() ? 1 : 0) + (metered ? 1 : 0);
@@ -1027,8 +1027,19 @@ class PillView extends View {
         return from + (to - from) * 0.25f;
     }
 
+    /** Night Sound and Speech Enhancement share one badge, side by side with a line between them. */
     private void drawModes(Canvas canvas, float x) {
-        float apart = modes.night && modes.speech ? 8 * dp : 0;
+        boolean both = modes.night && modes.speech;
+        float icon = MODE_SIZE * dp, pad = 4 * dp, gap = 7 * dp, tall = MODE_BADGE * dp, y = modesY * dp;
+        float wide = 2 * pad + (both ? 2 * icon + gap : icon), apart = both ? (gap + icon) / 2 : 0;
+        int was = paint.getColor();
+        paint.setColor(button());
+        canvas.drawRoundRect(x - wide / 2, y - tall / 2, x + wide / 2, y + tall / 2, tall / 2, tall / 2, paint);
+        if (both) {
+            paint.setColor(Tint.mix(ink(), button(), 0.55f));
+            canvas.drawRect(x - dp / 2, y - 4.5f * dp, x + dp / 2, y + 4.5f * dp, paint);
+        }
+        paint.setColor(was);
         if (modes.night) picture(canvas, R.drawable.night, x - apart, modesY, MODE_SIZE);
         if (modes.speech) picture(canvas, R.drawable.speech, x + apart, modesY, MODE_SIZE);
     }
