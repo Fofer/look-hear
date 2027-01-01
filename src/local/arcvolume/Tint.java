@@ -74,7 +74,7 @@ enum Tint {
             colors[Arrays.asList(values()).indexOf(GREEN) - 1] = WHITE;
             return colors;
         }
-        colors[0] = theme == Theme.FILL ? GRAY : WHITE; // white would hide the text on a fill
+        colors[0] = theme.filled() ? GRAY : WHITE; // white would hide the text on a fill
         return colors;
     }
 

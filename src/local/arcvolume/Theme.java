@@ -7,6 +7,8 @@ enum Theme {
     FILL("Fill", 0xFF1E1F22, 0xFFF8F9FA, 0xFF424347, 24),
     METER("Meter", 0xFF1E1F22, 0xFFF8F9FA, 0xFF424347, 20),
     OUTLINE("Outline", 0xFF1E1F22, 0xFFF8F9FA, 0xFF424347, 26),
+    SLIDER("Slider", 0xFF1E1F22, 0xFFF8F9FA, 0xFF424347, 24),
+    MOVING("Moving number", 0xFF1E1F22, 0xFFF8F9FA, 0xFF424347, 22),
     LIGHT("Light", 0xFFC3C8D1, 0xFF1E1F22, 0xFFD9DDE3, 24),
     BLOCKS("Blocks", 0xFF0B0C14, 0xFFFFFFFF, 0xFF262A3A, 28),
     POCKET("Pocket screen", 0xFFC3CF8A, 0xFF2F3B22, 0xFFAEBB78, 28),
@@ -39,7 +41,13 @@ enum Theme {
     boolean pale() { return this == LIGHT || this == POCKET || this == CONTRAST_LIGHT; }
 
     /** Whether the level is a column of its own, in the space the rest leaves. */
-    boolean column() { return this == METER || pixels(); }
+    boolean column() { return meterLike() || pixels(); }
+
+    /** Whether the level fills the pill from the bottom, in the theme's color or gray. */
+    boolean filled() { return this == FILL || this == MOVING; }
+
+    /** A thin level of its own between the number and the icon: Meter's bar, or Slider's track and knob. */
+    boolean meterLike() { return this == METER || this == SLIDER; }
 
     static Theme load(Context c) {
         try {

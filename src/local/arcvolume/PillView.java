@@ -391,9 +391,9 @@ class PillView extends View {
     private void paintLevel(float top, int h) {
         paint.setColor(levelColor());
         if (pour == Pour.SAND && !loud()) paint.setShader(sandTexture());
-        else if ((theme == Theme.FILL || lightColored()) && gradient(0, h)) {
+        else if ((theme.filled() || lightColored()) && gradient(0, h)) {
             // set by gradient()
-        } else if (theme == Theme.FILL || (lightColored() && !loud()) || (material() && !loud())) {
+        } else if (theme.filled() || (lightColored() && !loud()) || (material() && !loud())) {
             paint.setShader(new LinearGradient(0, top, 0, h, levelTop(), levelBottom(), Shader.TileMode.CLAMP));
         }
     }
@@ -549,7 +549,7 @@ class PillView extends View {
             pouring.draw(canvas, w / 2f, meterTop * dp,
                     (meterBottom - (meterBottom - meterTop) * shown) * dp, half * 0.7f);
         } else {
-            boolean filled = style.fill && (theme == Theme.FILL || theme == Theme.LIGHT);
+            boolean filled = style.fill && (theme.filled() || theme == Theme.LIGHT);
             float end = scene != null ? h * (1 - shown) - scene.above() : filled ? h * (1 - shown) : h;
             pouring.draw(canvas, w / 2f, 0, end, 2.5f * dp);
         }
@@ -655,7 +655,7 @@ class PillView extends View {
     private int background() {
         if (colored()) return mutePill();
         if (loud()) return theme.pale() ? heat().lightPill : heat().pill;
-        if (theme == Theme.FILL && tint == Tint.GRAY) return Theme.TILE;
+        if (theme.filled() && tint == Tint.GRAY) return Theme.TILE;
         if (theme == Theme.POCKET && tint == Tint.GRAY) return 0xFFBDC2C6;
         if (theme == Theme.CONTRAST_LIGHT && tint == Tint.WHITE) return 0xFFFFFFFF;
         return reversed() || lightColored() ? LIGHT_FILL : theme.pill;
@@ -678,7 +678,7 @@ class PillView extends View {
     /** The color an icon can have to match this look, or 0 if there's none, or it would blend in. */
     static int match(Theme theme, Tint tint, Pour pour) {
         if (pour.scene() || (theme.pixels() && pour != Pour.NONE)) return 0;
-        if (theme != Theme.METER && theme != Theme.OUTLINE && theme != Theme.BLOCKS) return 0;
+        if (!theme.meterLike() && theme != Theme.OUTLINE && theme != Theme.BLOCKS) return 0;
         return pour == Pour.SAND || pour == Pour.WATER ? Tint.mix(pour.color(true, false), 0xFFFFFFFF, 0.2f) : tint.top;
     }
 
@@ -735,6 +735,7 @@ class PillView extends View {
 
     /** Not on the loud warning, where it would be red on red. */
     private int textInk() {
+        if (onTag) return background(); // cut out of the tag
         if (bare()) return bareInk();
         if (inverted) return LIGHT_FILL;
         if (wordTinted() && muteWordOnly) return theme.pale() ? muteTint.bottom : muteTint.top;
@@ -943,8 +944,8 @@ class PillView extends View {
         boolean beside = metered && slice >= 0; // a thumbnail is too short to stack them
         if (metered) drawMeter(canvas, beside ? w * 0.78f : w / 2f);
         if (metered && pouring.running()) drawPour(canvas, w, h);
-        if (numbered()) drawNumber(canvas, beside ? w * 0.4f : w / 2f);
-        if (numbered() && clashes() && style.fill && shown > 0) {
+        if (numbered() && !riding()) drawNumber(canvas, beside ? w * 0.4f : w / 2f);
+        if (numbered() && !riding() && clashes() && style.fill && shown > 0) {
             // The number is the level's own color, so where the level reaches it, it's white instead.
             canvas.save();
             canvas.clipRect(0, h * (1 - shown), w, h);
@@ -960,8 +961,30 @@ class PillView extends View {
             canvas.restore();
         }
         if (modes.any()) drawModes(canvas, w / 2f);
+        if (numbered() && riding()) drawRiding(canvas, w);
         breatheOver(canvas);
         canvas.restore();
+    }
+
+    /** Moving number: the number rides on top of the level, in a small tag, unless it's muted or loud. */
+    private boolean riding() { return theme == Theme.MOVING && style.fill && !muted && !colored() && snap() == null && pour == Pour.NONE; }
+
+    private boolean onTag; // while the number is written on its tag
+
+    /** The tag at the level's top, kept clear of the pill's ends and the icon, with the number on it. */
+    private void drawRiding(Canvas canvas, int w) {
+        float number = numberSize() * 0.72f, half = number / 2 + 7;
+        Icon icon = icon();
+        float lowest = (icon == Icon.NONE ? tall - 12 : iconY() - (circled() || icon == Icon.PICTURE ? 18 : 14)) - half;
+        float y = Math.max(6 + half, Math.min(lowest, tall * (1 - shown)));
+        numberY = y;
+        float in = slice >= 0 ? 3 * dp : 6 * dp, top = (y - half) * dp, bottom = (y + half) * dp, round = half * dp;
+        paint.setColor(textInk());
+        canvas.drawRoundRect(in, top, w - in, bottom, round, round, paint);
+        onTag = true;
+        drawNumber(canvas, w / 2f);
+        onTag = false;
+        if (shown != target) postInvalidateOnAnimation();
     }
 
     private boolean breathing;
@@ -1018,12 +1041,13 @@ class PillView extends View {
         }
         Icon icon = icon();
         // Share the free space, from the pill's top down to the icon or the pill's end.
-        float top = theme == Theme.METER ? 8 : theme == Theme.POCKET ? 6 : 12;
+        float top = theme.meterLike() ? 8 : theme == Theme.POCKET ? 6 : 12;
         float bottom = icon == Icon.NONE ? tall - 10 : iconY() - (circled() || icon == Icon.PICTURE ? 18 : icon == Icon.SONOS || icon == Icon.SONOS_TEXT ? split(iconText()) > 0 ? 11 : 6 : 14);
-        float number = numbered() ? numberSize() * 0.72f : 0, mode = modes.any() ? MODE_SIZE : 0;
+        boolean flowing = numbered() && !riding(); // a riding number goes with the level, not in the line-up
+        float number = flowing ? numberSize() * 0.72f : 0, mode = modes.any() ? MODE_SIZE : 0;
         float formatTop = formatTop(), tall = formatted ? formatBottom() - formatTop : 0;
         boolean metered = metered();
-        int count = (numbered() ? 1 : 0) + (formatted ? 1 : 0) + (modes.any() ? 1 : 0) + (metered ? 1 : 0);
+        int count = (flowing ? 1 : 0) + (formatted ? 1 : 0) + (modes.any() ? 1 : 0) + (metered ? 1 : 0);
         float room = bottom - top - number - tall - mode;
         // A meter takes up whatever the gaps don't need.
         // Two or more, counting the icon, go from end to end: the first at the top, the last down by the icon
@@ -1035,7 +1059,7 @@ class PillView extends View {
             // logo, sits higher above the end than a speaker does.
             float below = circled() || icon == Icon.PICTURE ? 18 : icon == Icon.SONOS || icon == Icon.SONOS_TEXT ? split(iconText()) > 0 ? 9 : 4 : 12;
             // Meter keeps the place it has with its meter, so the word doesn't move when the meter goes, as on a colored mute.
-            float even = theme == Theme.METER ? top + METER_GAP : Math.min(22, this.tall - iconY() - below);
+            float even = theme.meterLike() ? top + METER_GAP : Math.min(22, this.tall - iconY() - below);
             if (even > top) {
                 room -= even - top;
                 top = even;
@@ -1049,7 +1073,7 @@ class PillView extends View {
         if (signed()) number = SIGN;
         float y = !onTop ? spread ? top : top + gap : signed() ? 8 : numbered() ? Math.max(9, (pour == Pour.RACE ? NUMBER_ON_TOP_Y : NUMBER_OVER_Y) - number / 2) : 16;
         numberSpot = formatSpot = modesSpot = Float.NaN;
-        if (numbered()) {
+        if (flowing) {
             numberSpot = y + number / 2;
             y += number + gap;
         }
@@ -1157,6 +1181,10 @@ class PillView extends View {
             drawColumn(canvas, x);
             return;
         }
+        if (theme == Theme.SLIDER) {
+            drawSlider(canvas, x);
+            return;
+        }
         float half = METER_WIDTH / 2 * dp, top = meterTop * dp, bottom = meterBottom * dp;
         paint.setColor(TRACK);
         canvas.drawRoundRect(x - half, top, x + half, bottom, half, half, paint);
@@ -1167,6 +1195,22 @@ class PillView extends View {
         float full = Math.max(2 * half, (bottom - top) * shown); // never shorter than its round ends
         canvas.drawRoundRect(x - half, bottom - full, x + half, bottom, half, half, paint);
         paint.setShader(null);
+    }
+
+    /** Slider: a thin track, the level's color below a round knob and the track's gray above it. */
+    private void drawSlider(Canvas canvas, float x) {
+        float knob = (slice >= 0 ? 4 : 7.5f) * dp, half = (slice >= 0 ? 1 : 2) * dp;
+        float top = meterTop * dp + knob, bottom = meterBottom * dp - knob, y = bottom - (bottom - top) * Math.max(0, shown);
+        paint.setColor(TRACK);
+        canvas.drawRoundRect(x - half, top - knob / 2, x + half, bottom + knob / 2, half, half, paint);
+        if (shown > 0) {
+            paint.setColor(levelTop());
+            gradient(y, bottom);
+            canvas.drawRoundRect(x - half, y, x + half, bottom + knob / 2, half, half, paint);
+            paint.setShader(null);
+        }
+        paint.setColor(shown > 0 ? ink() : TRACK);
+        canvas.drawCircle(x, y, knob, paint);
     }
 
     /** The level of an 8-bit theme: a stack of blocks, or a striped bar in a frame. */

@@ -226,6 +226,8 @@ public class VolumeNumberService extends AccessibilityService {
         if (e.getRepeatCount() > 0) return okCaught;
         okCaught = false;
         if (!remoteModes(this) || number == null || !arc || sonosWatch == null || sonosWatch.address() == null) return false;
+        // Only while the pill is up for a real volume change: not in the settings, where it's the preview and OK chooses.
+        if (SettingsActivity.open() || touched < 0 || SystemClock.elapsedRealtime() - touched > 1000L * Math.max(3, Spot.stay(this)) + 500) return false;
         okCaught = true;
         Log.i(TAG, "remote modes: OK while the pill is showing, opening the panel");
         openPanel(sonosWatch.address());

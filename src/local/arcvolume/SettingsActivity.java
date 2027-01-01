@@ -798,46 +798,79 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             themePictures[t.ordinal()] = picture;
             picture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
             picture.setSample(Style.FILL_NUMBER, false);
+            if (t == Theme.CONTRAST_LIGHT) { // it shares High contrast's tile, so these are never shown
+                themeDots[t.ordinal()] = new Tint.Dots(this, Tint.choices(t));
+                continue;
+            }
+            final boolean both = t == Theme.CONTRAST; // High contrast and its light one, in their two colors each
             LinearLayout v = add(themes, t.title, picture, new Row() {
-                @Override boolean chosen() { return theme == t && !covered(); }
-                @Override boolean starts() { return theme == t; }
+                @Override boolean chosen() { return (both ? theme.contrast() : theme == t) && !covered(); }
+                @Override boolean starts() { return both ? theme.contrast() : theme == t; }
                 @Override void choose() {
-                    theme = t;
+                    if (!both || !theme.contrast()) theme = t;
                     previewTheme = true;
                     if (covered()) pour = Pour.NONE; // or there'd be nothing to see
                 }
                 @Override void click() {
-                    boolean was = theme == t, hid = covered();
-                    theme = t;
+                    boolean was = both ? theme.contrast() : theme == t, hid = covered();
+                    if (!was) theme = t;
                     if (hid || covered()) { // OK brings the theme back, in the color it had
                         choose();
                         rotation = Rotation.OFF;
                         return;
                     }
-                    // If it's already chosen, OK moves on to the next color.
-                    int i = t.ordinal();
-                    if (was) tints[i] = tints[i].next(Tint.choices(t));
+                    if (was) nextColor(theme);
                     choose();
                 }
                 @Override String hint() { return chosen() ? "OK for the next color" : super.hint(); }
             });
+            if (both) contrastTitle = (TextView) v.getChildAt(1);
             themeDots[t.ordinal()] = addDots(v, Tint.choices(t));
-            v.getLayoutParams().height = dp(THEME_DP);
         }
+        grid(themes, themes.views.size(), 3, 84, 1.05f); // three rows of three, with Light by day and Larger pill below
+        themes.choices.addView(under("With any theme", 6));
         addValue(themes, "Light by day", null, PillHost.dayThumbnail(this), new Row() {
             @Override boolean chosen() { return false; }
             @Override void choose() { lightByDay = true; }
             @Override void click() { popUp = new HoursBox(true); }
             @Override String hint() { return lightByDay ? "OK to change the hours, or turn it off" : "Yours at night, light " + Theme.day(SettingsActivity.this) + ". OK to set it up"; }
             @Override String value() { return lightByDay ? Theme.day(SettingsActivity.this).toString() : "Off"; }
-        }).getLayoutParams().height = dp(THEME_DP);
+        }).getLayoutParams().height = dp(LABEL_DP);
         largerRow = addSwitch(themes, "Larger pill", null, PillHost.largerThumbnail(this), new Toggle() {
             @Override boolean chosen() { return larger; }
             @Override void choose() { larger = true; }
             @Override void click() { larger = !larger; }
             @Override boolean shared() { return true; }
         });
-        largerRow.getLayoutParams().height = dp(THEME_DP);
+        largerRow.getLayoutParams().height = dp(LABEL_DP);
+        // Side by side, as buttons of their own, as they go with every theme.
+        LinearLayout pair = new LinearLayout(this);
+        pair.setBaselineAligned(false);
+        int at = themes.choices.indexOfChild(themes.views.get(themes.views.size() - 2));
+        for (int n = themes.views.size() - 2; n < themes.views.size(); n++) {
+            View row = themes.views.get(n);
+            themes.choices.removeView(row);
+            row.setBackground(tileBack());
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(52), 1);
+            if (pair.getChildCount() > 0) p.leftMargin = dp(10);
+            pair.addView(row, p);
+        }
+        themes.choices.addView(pair, at, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private TextView contrastTitle;
+
+    /** OK on a chosen theme goes on to its next color. High contrast goes yellow, white, then the light one's yellow and white. */
+    private void nextColor(Theme t) {
+        int i = t.ordinal();
+        Tint[] all = Tint.choices(t);
+        boolean last = tints[i] == all[all.length - 1];
+        if (t.contrast() && last) {
+            theme = t == Theme.CONTRAST ? Theme.CONTRAST_LIGHT : Theme.CONTRAST;
+            tints[theme.ordinal()] = Tint.choices(theme)[0];
+            return;
+        }
+        tints[i] = tints[i].next(all);
     }
 
     /** An input's font goes with every theme, as it can share those with the others. */
@@ -1153,28 +1186,25 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
      */
     private void grid(Section section, int columns) { grid(section, section.views.size(), columns, 112, 1.4f); }
 
-    /** The first so many of a section's rows, as tiles where they were. */
-    private void grid(Section section, int count, int columns, int tallDp, float bigger) {
+    private void grid(Section section, int count, int columns, int tallDp, float bigger) { grid(section, 0, count, columns, tallDp, bigger); }
+
+    /** So many of a section's rows, from this one, as tiles where they were. */
+    private void grid(Section section, int from, int count, int columns, int tallDp, float bigger) {
         LinearLayout across = null;
-        int at = section.choices.indexOfChild(section.views.get(0));
-        for (int n = 0; n < count; n++) {
+        int at = section.choices.indexOfChild(section.views.get(from));
+        for (int n = from; n < from + count; n++) {
             LinearLayout row = (LinearLayout) section.views.get(n);
             Row choice = section.mine.get(n);
             section.choices.removeView(row);
             row.removeView(choice.mark); // a button that's lit when it's on says so, with no check mark
             choice.mark = null;
             buttons.put(row, choice);
-            StateListDrawable bg = new StateListDrawable();
-            bg.addState(new int[] {android.R.attr.state_focused, android.R.attr.state_activated}, ring(TEXT, ON_RING));
-            bg.addState(new int[] {android.R.attr.state_focused}, box(TEXT, 12));
-            bg.addState(new int[] {android.R.attr.state_activated}, ring(ON, ON_RING));
-            bg.addState(new int[] {}, box(0xFF2A2B2E, 12));
-            row.setBackground(bg);
+            row.setBackground(tileBack());
             if (across == null || across.getChildCount() == columns) {
                 across = new LinearLayout(this);
                 across.setBaselineAligned(false); // or a name on two lines pushes its tile down
                 LinearLayout.LayoutParams line = new LinearLayout.LayoutParams(-1, -2);
-                if (n > 0) line.topMargin = dp(10);
+                if (n > from) line.topMargin = dp(10);
                 section.choices.addView(across, at++, line);
             }
             row.setOrientation(LinearLayout.VERTICAL);
@@ -1214,6 +1244,16 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     private LinearLayout moveRow, pillSizeRow;
     private final java.util.Map<View, Row> buttons = new java.util.LinkedHashMap<>(); // tiles lit while they're on
     private static final int ON = 0xFF33415A, ON_RING = 0xFF8AB4F8;
+
+    /** A tile's look: white while highlighted, lit blue while on, and dark otherwise. */
+    private StateListDrawable tileBack() {
+        StateListDrawable bg = new StateListDrawable();
+        bg.addState(new int[] {android.R.attr.state_focused, android.R.attr.state_activated}, ring(TEXT, ON_RING));
+        bg.addState(new int[] {android.R.attr.state_focused}, box(TEXT, 12));
+        bg.addState(new int[] {android.R.attr.state_activated}, ring(ON, ON_RING));
+        bg.addState(new int[] {}, box(0xFF2A2B2E, 12));
+        return bg;
+    }
 
     private GradientDrawable ring(int fill, int edge) {
         GradientDrawable d = box(fill, 12);
@@ -2604,6 +2644,9 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             themeDots[t.ordinal()].choose(tints[t.ordinal()]);
             see(themeDots[t.ordinal()], t == theme && !covered());
         }
+        themeDots[Theme.CONTRAST.ordinal()].choose(tints[theme.contrast() ? theme.ordinal() : Theme.CONTRAST.ordinal()]); // the one tile has both
+        see(themeDots[Theme.CONTRAST.ordinal()], theme.contrast() && !covered());
+        if (contrastTitle != null) contrastTitle.setText(theme == Theme.CONTRAST_LIGHT ? Theme.CONTRAST_LIGHT.title : Theme.CONTRAST.title);
         muteDots.choose(muteTint);
         see(muteDots, muteStyle == MuteStyle.WORD);
         crossedDots.choose(crossed);
@@ -2663,6 +2706,10 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             themePictures[t.ordinal()].setNumberFont(fonts[t.ordinal()]);
             themePictures[t.ordinal()].setTextMatches(textMatches);
             themePictures[t.ordinal()].setTextTint(numberTint);
+        }
+        if (theme == Theme.CONTRAST_LIGHT) { // High contrast's tile shows whichever of the two is chosen
+            themePictures[Theme.CONTRAST.ordinal()].setTheme(Theme.CONTRAST_LIGHT, tints[Theme.CONTRAST_LIGHT.ordinal()]);
+            themePictures[Theme.CONTRAST.ordinal()].setNumberFont(fonts[Theme.CONTRAST_LIGHT.ordinal()]);
         }
         enable(fontRow, daily == null && !racing() && numbered());
         enable(sizeRow, numbered());
