@@ -288,7 +288,7 @@ To update, install the new APK the same way. Your settings are kept. To remove t
 
 ### Report your TV
 
-Works on your TV, or doesn't? Either helps. Open **Look Hear**, choose **Report your TV** at the bottom left, change the volume a few times, and scan the code with your phone. It opens a GitHub form with your TV's details and the last few volume changes filled in. Nothing is sent until you submit it, and it leaves out your room names.
+Works on your TV, or doesn't? Either helps. Open **Look Hear**, choose **Report your TV** at the bottom left, change the volume a few times, and scan a code with your phone. One opens a GitHub form, and the other an email to lookhear@fofer.com for anyone without a GitHub account. Either has your TV's details and the last few volume changes filled in. Nothing is sent until you send it, and it leaves out your room names. The same screen has codes for Ko-fi and Buy Me a Coffee.
 
 ## Privacy
 

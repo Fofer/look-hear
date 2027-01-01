@@ -29,13 +29,14 @@ import java.util.Map;
 public class ReportActivity extends Activity {
     private static final String FORM = "https://github.com/Fofer/look-hear/issues/new";
     private static final int TEXT = 0xFFE8EAED, DIM = 0xFF9AA0A6, DARK = 0xFF202124;
-    private static final int CODE_DP = 330;
+    private static final int REPORT_DP = 150, SUPPORT_DP = 104;
+    private static final String EMAIL = "lookhear@fofer.com";
     private static final long SETTLE_MS = 1200; // so the code holds still while the volume changes
 
     private SoundSystem.Finder sounds;
     private SoundSystem.Sound sound; // null until it has been asked
     private LinearLayout table;
-    private Code code;
+    private Code code, mail;
     private static final int TRIES = 6;
     private int tries;
     private final Runnable ask = new Runnable() {
@@ -55,27 +56,35 @@ public class ReportActivity extends Activity {
         LinearLayout left = new LinearLayout(this);
         left.setOrientation(LinearLayout.VERTICAL);
         left.addView(label("Report your TV", 24, TEXT));
-        TextView how = label("Tell us how Look Hear works on your TV. Change the volume a few times, then scan the code with your phone.", 14, DIM);
+        TextView how = label("Tell us how Look Hear works on your TV. Change the volume a few times, then scan a code with your phone.", 14, DIM);
         how.setPadding(0, dp(4), 0, dp(12));
         left.addView(how);
         table = new LinearLayout(this);
         table.setOrientation(LinearLayout.VERTICAL);
         left.addView(table);
-        TextView privacy = label("Nothing is sent until you submit the form on your phone. It has only what's listed here and your last few volume changes.", 12, DIM);
+        TextView privacy = label("Nothing is sent until you send it from your phone. It has only what's listed here and your last few volume changes.", 12, DIM);
         privacy.setPadding(0, dp(12), 0, 0);
         left.addView(privacy);
-        String page = getString(R.string.support);
-        if (!page.isEmpty()) {
-            TextView support = label("Support the developer: " + page, 14, TEXT);
-            support.setPadding(0, dp(12), 0, 0);
-            left.addView(support);
-        }
         root.addView(left, new LinearLayout.LayoutParams(0, -2, 1));
 
+        // On the right: two ways to send it, then two ways to support the developer, each a code with its name.
+        LinearLayout right = new LinearLayout(this);
+        right.setOrientation(LinearLayout.VERTICAL);
+        right.setGravity(Gravity.CENTER_HORIZONTAL);
+        right.addView(label("Send the report", 14, TEXT));
         code = new Code(this);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(CODE_DP), dp(CODE_DP));
+        mail = new Code(this);
+        right.addView(pair(code, "With GitHub", mail, "By email, without GitHub", REPORT_DP));
+        TextView thanks = label("Support the developer", 14, TEXT);
+        thanks.setPadding(0, dp(16), 0, 0);
+        right.addView(thanks);
+        Code kofi = new Code(this), coffee = new Code(this);
+        kofi.set(QrCode.of("https://ko-fi.com/fofer"));
+        coffee.set(QrCode.of("https://buymeacoffee.com/fofer"));
+        right.addView(pair(kofi, "ko-fi.com/fofer", coffee, "buymeacoffee.com/fofer", SUPPORT_DP));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
         p.leftMargin = dp(36);
-        root.addView(code, p);
+        root.addView(right, p);
         FrameLayout screen = new FrameLayout(this);
         screen.setBackgroundColor(DARK);
         screen.addView(root, new FrameLayout.LayoutParams(-1, -1));
@@ -171,6 +180,7 @@ public class ReportActivity extends Activity {
             table.addView(row);
         }
         code.set(QrCode.of(link(facts, VolumeLog.text())));
+        mail.set(QrCode.of(mail(facts, VolumeLog.text())));
     }
 
     static Map<String, String> facts(Context c, SoundSystem.Sound sound) {
@@ -203,6 +213,10 @@ public class ReportActivity extends Activity {
     }
 
     static String link(Map<String, String> facts, String log) {
+        return FORM + "?title=" + encode("TV report: " + facts.get("TV")) + "&body=" + encode(body(facts, log));
+    }
+
+    private static String body(Map<String, String> facts, String log) {
         StringBuilder body = new StringBuilder();
         body.append("TV model, from its settings or the label on the back:\n\n");
         body.append("Soundbar or receiver model:\n\n");
@@ -211,7 +225,36 @@ public class ReportActivity extends Activity {
             body.append(e.getKey()).append(": ").append(e.getValue().replace("\u2026", "")).append('\n');
         }
         if (!log.isEmpty()) body.append("\nVolume log, with the seconds between:\n").append(log);
-        return FORM + "?title=" + encode("TV report: " + facts.get("TV")) + "&body=" + encode(body.toString());
+        return body.toString();
+    }
+
+    /** The same report as an email, for anyone without a GitHub account. */
+    static String mail(Map<String, String> facts, String log) {
+        return "mailto:" + EMAIL + "?subject=" + encode("TV report: " + facts.get("TV")).replace("+", "%20")
+                + "&body=" + encode(body(facts, log)).replace("+", "%20");
+    }
+
+    /** Two codes side by side, each with what it's for beneath it. */
+    private LinearLayout pair(Code a, String aSays, Code b, String bSays, int sizeDp) {
+        LinearLayout both = new LinearLayout(this);
+        both.setPadding(0, dp(8), 0, 0);
+        both.addView(captioned(a, aSays, sizeDp));
+        View gap = new View(this);
+        both.addView(gap, new LinearLayout.LayoutParams(dp(18), 1));
+        both.addView(captioned(b, bSays, sizeDp));
+        return both;
+    }
+
+    private LinearLayout captioned(Code code, String says, int sizeDp) {
+        LinearLayout one = new LinearLayout(this);
+        one.setOrientation(LinearLayout.VERTICAL);
+        one.setGravity(Gravity.CENTER_HORIZONTAL);
+        one.addView(code, new LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)));
+        TextView v = label(says, 12, DIM);
+        v.setGravity(Gravity.CENTER_HORIZONTAL);
+        v.setPadding(0, dp(4), 0, 0);
+        one.addView(v, new LinearLayout.LayoutParams(dp(Math.max(sizeDp, 150)), -2));
+        return one;
     }
 
     private static String encode(String text) {
