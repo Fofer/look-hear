@@ -827,7 +827,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             if (both) contrastTitle = (TextView) v.getChildAt(1);
             themeDots[t.ordinal()] = addDots(v, Tint.choices(t));
         }
-        grid(themes, themes.views.size(), 3, 84, 1.05f); // three rows of three, with Light by day and Larger pill below
+        grid(themes, themes.views.size(), 3, 88, 1.05f); // three rows of three, with Light by day and Pill size below
         themes.choices.addView(under("With any theme", 6));
         addValue(themes, "Light by day", null, PillHost.dayThumbnail(this), new Row() {
             @Override boolean chosen() { return false; }
@@ -836,11 +836,17 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             @Override String hint() { return lightByDay ? "OK to change the hours, or turn it off" : "Yours at night, light " + Theme.day(SettingsActivity.this) + ". OK to set it up"; }
             @Override String value() { return lightByDay ? Theme.day(SettingsActivity.this).toString() : "Off"; }
         }).getLayoutParams().height = dp(LABEL_DP);
-        largerRow = addSwitch(themes, "Larger pill", null, PillHost.largerThumbnail(this), new Toggle() {
-            @Override boolean chosen() { return larger; }
-            @Override void choose() { larger = true; }
+        final PillHost.SizeChoice sizes = new PillHost.SizeChoice(this);
+        largerRow = addValue(themes, "Pill size", null, sizes, new Row() {
+            @Override boolean chosen() { return false; }
+            @Override void choose() { }
             @Override void click() { larger = !larger; }
+            @Override String hint() { return larger ? "OK for the original size" : "OK for the large one"; }
+            @Override String value() { return larger ? "Large" : "Original"; }
             @Override boolean shared() { return true; }
+        });
+        values.add(new Runnable() {
+            @Override public void run() { sizes.set(larger); }
         });
         largerRow.getLayoutParams().height = dp(LABEL_DP);
         // Side by side, as buttons of their own, as they go with every theme.
@@ -1209,7 +1215,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             }
             row.setOrientation(LinearLayout.VERTICAL);
             row.setGravity(Gravity.CENTER);
-            row.setPadding(dp(6), dp(8), dp(6), dp(8));
+            row.setPadding(dp(6), dp(4), dp(6), dp(4));
             for (int i = 0; i < row.getChildCount(); i++) {
                 View part = row.getChildAt(i);
                 LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
@@ -2642,10 +2648,10 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         // Only what's chosen shows its colors.
         for (Theme t : Theme.values()) {
             themeDots[t.ordinal()].choose(tints[t.ordinal()]);
-            see(themeDots[t.ordinal()], t == theme && !covered());
+            themeDots[t.ordinal()].setVisibility(t == theme && !covered() ? View.VISIBLE : View.GONE); // so the rest sit in the middle of their tiles
         }
         themeDots[Theme.CONTRAST.ordinal()].choose(tints[theme.contrast() ? theme.ordinal() : Theme.CONTRAST.ordinal()]); // the one tile has both
-        see(themeDots[Theme.CONTRAST.ordinal()], theme.contrast() && !covered());
+        themeDots[Theme.CONTRAST.ordinal()].setVisibility(theme.contrast() && !covered() ? View.VISIBLE : View.GONE);
         if (contrastTitle != null) contrastTitle.setText(theme == Theme.CONTRAST_LIGHT ? Theme.CONTRAST_LIGHT.title : Theme.CONTRAST.title);
         muteDots.choose(muteTint);
         see(muteDots, muteStyle == MuteStyle.WORD);

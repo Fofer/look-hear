@@ -74,7 +74,7 @@ Everything is on one page, with a tile for each setting. Press OK on one to open
 
 ![When it changes: Slide in, Glow, Press the pill, Grow the pill, Ripple, Grow the number, Roll the number, Flip the number and Sparkle on tens](docs/changes.png)
 
-**More** has **Move the pill**, how long the pill stays, **Quiet at night** and **Saved looks**, with the installed version at the top right and a code for this page. **Larger pill** is in **Theme**.
+**More** has **Move the pill**, how long the pill stays, **Quiet at night** and **Saved looks**, with the installed version at the top right and a code for this page. **Pill size** is in **Theme**.
 
 To move the pill, use the arrow keys, and hold one to go faster. Press OK to keep the new place, or Back to leave it where it was. Changing the volume while you're there shows the TV's own pill, so you can line them up. How far you've moved it shows there, in **More** and in **Send TV report**.
 
@@ -124,7 +124,7 @@ If yours works, or doesn't, please [send a report](#send-tv-report).
 - It's been tested on Android 9 and newer. Older versions haven't been tested, and the app won't install on them as it is.
 - The size and position of the pill match those two TVs, and the onn. box's own volume display too. Other TVs draw theirs differently, so it may not line up. **Move the pill**, in **More**, can fix the position but not the shape.
 - On the Sony, the TV's own bar at the bottom left isn't covered.
-- It shows only while a sound system is in use, unless you turn on **Show on any speakers**. The pill is taller on the TV's own speakers, to cover the taller bar the Hisense shows then. **Show on any speakers** is in **Sound system**. **Larger pill**, in **Theme**, makes it wider too. On a TV that puts its own volume display somewhere else, you'd then see both.
+- It shows only while a sound system is in use, unless you turn on **Show on any speakers**. The pill is taller on the TV's own speakers, to cover the taller bar the Hisense shows then. **Show on any speakers** is in **Sound system**. **Pill size**, in **Theme**, can make it wider too. On a TV that puts its own volume display somewhere else, you'd then see both.
 - The volume number works with any brand, but the TV has to know the soundbar's volume.
 - The sound format needs one of the [sound systems below](#sound-systems) on the same network. The Night Sound and Speech Enhancement icons work with Sonos, and should work with Sony's night and voice modes.
 - With more than one TV on Sonos, each TV finds its own by matching the volume. There's nothing to choose. If two have the same volume, it waits until one changes.

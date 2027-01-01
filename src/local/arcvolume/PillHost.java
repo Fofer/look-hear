@@ -356,18 +356,30 @@ class PillHost extends FrameLayout {
 
     /** A picture of the larger size for the settings list. */
     static View largerThumbnail(Context context) {
-        final float dp = context.getResources().getDisplayMetrics().density;
-        return new View(context) {
-            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        SizeChoice v = new SizeChoice(context);
+        v.set(true);
+        return v;
+    }
 
-            @Override protected void onDraw(Canvas canvas) {
-                float x = getWidth() / 2f, y = getHeight() / 2f;
-                paint.setColor(Tint.GRAY.top);
-                canvas.drawRoundRect(x - 11 * dp, y - 7 * dp, x - 5 * dp, y + 7 * dp, 3 * dp, 3 * dp, paint);
-                paint.setColor(Theme.FILL.ink);
-                canvas.drawRoundRect(x + 1 * dp, y - 11 * dp, x + 11 * dp, y + 11 * dp, 5 * dp, 5 * dp, paint);
-            }
-        };
+    /** The small pill and the large one side by side, with the chosen one in white. */
+    static final class SizeChoice extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private boolean large;
+
+        SizeChoice(Context context) { super(context); }
+
+        void set(boolean large) {
+            this.large = large;
+            invalidate();
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            float dp = getResources().getDisplayMetrics().density, x = getWidth() / 2f, y = getHeight() / 2f;
+            paint.setColor(large ? Tint.GRAY.top : Theme.FILL.ink);
+            canvas.drawRoundRect(x - 11 * dp, y - 7 * dp, x - 5 * dp, y + 7 * dp, 3 * dp, 3 * dp, paint);
+            paint.setColor(large ? Theme.FILL.ink : Tint.GRAY.top);
+            canvas.drawRoundRect(x + 1 * dp, y - 11 * dp, x + 11 * dp, y + 11 * dp, 5 * dp, 5 * dp, paint);
+        }
     }
 
     /** A TV with sound coming out of it. */
