@@ -129,7 +129,7 @@ public class VolumeNumberService extends AccessibilityService {
     // Kept in a field because the settings only hold on to it weakly.
     private final SharedPreferences.OnSharedPreferenceChangeListener changes = new SharedPreferences.OnSharedPreferenceChangeListener() {
         @Override public void onSharedPreferenceChanged(SharedPreferences p, String key) {
-            if ("soundbar_manual".equals(key) || Sonos.PRETEND.equals(key)) watchSonos(); // a new address to listen to, or none
+            if ("soundbar_manual".equals(key)) watchSonos(); // a new address to listen to
             if ("denon_live".equals(key)) watchDenon();
             if (REMOTE_MODES.equals(key)) catchKeys();
             if ("on".equals(key) || "mute_badge".equals(key) || "mute_timed".equals(key) || "mute_breathe".equals(key)) {

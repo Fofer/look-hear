@@ -59,15 +59,7 @@ class Sonos extends SoundSystem {
      * TV, but over HDMI a TV and its player share a volume, so that tells them apart. The TV
      * can miss the last of several quick steps, so one mismatch doesn't mean it's the wrong one.
      */
-    static final String PRETEND = "pretend_no_sonos";
-
-    /** For trying Look Hear as someone without a Sonos sees it: every Sonos is ignored. */
-    static boolean pretend(Context c) { return Style.prefs(c).getBoolean(PRETEND, false); }
-
-    static void savePretend(Context c, boolean on) { Style.prefs(c).edit().putBoolean(PRETEND, on).apply(); }
-
     String find() {
-        if (pretend(context)) return null;
         if (manual(context) != null) return manual(context); // no searching, as it may be out of reach of a search
         String saved = saved();
         int volume = tvVolume();
@@ -123,7 +115,6 @@ class Sonos extends SoundSystem {
 
     /** The one typed in the settings, or else the one found. */
     String saved() {
-        if (pretend(context)) return null;
         String manual = manual(context);
         return manual != null ? manual : Style.prefs(context).getString("soundbar", null);
     }
@@ -164,7 +155,6 @@ class Sonos extends SoundSystem {
     /** Addresses of the Sonos players on the home network. */
     Set<String> search() {
         Set<String> found = new LinkedHashSet<>();
-        if (pretend(context)) return found;
         byte[] ask = ("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\n"
                 + "MX: 1\r\nST: urn:schemas-upnp-org:device:ZonePlayer:1\r\n\r\n").getBytes();
         try (DatagramSocket socket = new DatagramSocket()) {
