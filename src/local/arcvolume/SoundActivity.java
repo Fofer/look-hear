@@ -24,7 +24,7 @@ public class SoundActivity extends Activity {
 
     private LinearLayout list;
     private final java.util.Map<String, android.graphics.Bitmap> pictures = new java.util.concurrent.ConcurrentHashMap<>();
-    private TextView searching, any;
+    private TextView searching, any, denon;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -54,17 +54,31 @@ public class SoundActivity extends Activity {
                 finish();
             }
         }, 8);
+        denon = choice(denonText(), new Runnable() {
+            @Override public void run() {
+                DenonWatch.save(SoundActivity.this, !DenonWatch.on(SoundActivity.this));
+                denon.setText(denonText());
+            }
+        }, 20);
+        TextView why = label("A Denon or Marantz takes one app at a time on this connection, so while it's on, another app "
+                + "such as Home Assistant may not get in.", 13, DIM);
+        why.setPadding(dp(16), dp(6), 0, 0);
+        list.addView(why);
         any = choice(anyText(), new Runnable() {
             @Override public void run() {
                 VolumeNumberService.saveAlways(SoundActivity.this, !VolumeNumberService.always(SoundActivity.this));
                 any.setText(anyText());
             }
-        }, 20);
+        }, 14);
         FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(dp(560), -2);
         at.setMargins(dp(48), dp(36), 0, 0);
         screen.addView(list, at);
         setContentView(screen);
         find();
+    }
+
+    private String denonText() {
+        return "Denon or Marantz volume: " + (DenonWatch.on(this) ? "Listening" : "Off");
     }
 
     private String anyText() {

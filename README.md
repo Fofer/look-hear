@@ -28,6 +28,7 @@ It's free. If you like it, you can [buy me a coffee](#support-the-project).
 
 - Shows the volume as a number, a level, or both.
 - Can leave the TV's own pill showing and add only the number, at its top or middle, to its left, above or below, with no pill of its own.
+- Can follow a Denon or Marantz receiver's own volume too: turn on **Denon or Marantz volume** under **Sound system**. Many of them let only one app at a time use that connection, so it's off to begin with. Not tried on a real one yet.
 - Follows a Sonos's own volume, so the pill shows its real level even when the Sonos app or its buttons change it, and on streaming boxes. Its address can be typed if it isn't found by itself.
 - Shows the sound format the soundbar or receiver is getting, such as Dolby Atmos or DTS 5.1. That works with Sonos, and [four more brands need testers](#sound-systems). Labels for plain stereo are optional.
 - Shows an icon when Night Sound or Speech Enhancement is on.

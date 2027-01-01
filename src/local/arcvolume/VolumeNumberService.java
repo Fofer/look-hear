@@ -130,6 +130,7 @@ public class VolumeNumberService extends AccessibilityService {
     private final SharedPreferences.OnSharedPreferenceChangeListener changes = new SharedPreferences.OnSharedPreferenceChangeListener() {
         @Override public void onSharedPreferenceChanged(SharedPreferences p, String key) {
             if ("soundbar_manual".equals(key)) watchSonos(); // a new address to listen to
+            if ("denon_live".equals(key)) watchDenon();
             if ("on".equals(key) || "mute_badge".equals(key) || "mute_timed".equals(key) || "mute_breathe".equals(key)) {
                 hideBadge();
                 if (number == null) showBadge();
@@ -141,11 +142,26 @@ public class VolumeNumberService extends AccessibilityService {
     private SonosWatch sonosWatch; // hears the Sonos's own volume, if there is one
     private static final long SETTLE_MS = 900;
     private long tvChangedAt = -SETTLE_MS; // when the TV last said its volume changed
-    private int waitingVolume;
+    private int waitingVolume, waitingMax = 100;
     private boolean waitingMuted;
     private final Runnable settled = new Runnable() {
-        @Override public void run() { fromSonos(waitingVolume, waitingMuted); }
+        @Override public void run() { fromSpeaker(waitingVolume, waitingMuted, waitingMax); }
     };
+    private DenonWatch denonWatch; // a Denon or Marantz receiver's volume, if that's turned on
+
+    private void watchDenon() {
+        if (denonWatch != null) denonWatch.end();
+        denonWatch = null;
+        if (!DenonWatch.on(this)) return;
+        denonWatch = new DenonWatch(this, new DenonWatch.Listener() {
+            @Override public void changed(final int volume, final boolean muted, final int max) {
+                handler.post(new Runnable() {
+                    @Override public void run() { fromSpeaker(volume, muted, max); }
+                });
+            }
+        });
+        denonWatch.start();
+    }
 
     /** Starts listening to the Sonos, or starts again, as it may have a new address. */
     private void watchSonos() {
@@ -153,7 +169,7 @@ public class VolumeNumberService extends AccessibilityService {
         sonosWatch = new SonosWatch(this, new SonosWatch.Listener() {
             @Override public void changed(final int volume, final boolean muted) {
                 handler.post(new Runnable() {
-                    @Override public void run() { fromSonos(volume, muted); }
+                    @Override public void run() { fromSpeaker(volume, muted, 100); }
                 });
             }
         });
@@ -161,18 +177,19 @@ public class VolumeNumberService extends AccessibilityService {
     }
 
     /**
-     * The Sonos says its volume changed. It shows whatever changed it, even what Android never hears about, such as the
-     * Sonos app or a streaming box that leaves the TV to set the volume. The TV's own change, if there was one, has
-     * usually shown first, and this puts the Sonos's real number in its place.
+     * The Sonos, or a Denon or Marantz, says its volume changed. It shows whatever changed it, even what Android never
+     * hears about, such as the Sonos app or a streaming box that leaves the TV to set the volume. The TV's own change,
+     * if there was one, has usually shown first, and this puts the speaker's real number in its place.
      */
-    private void fromSonos(int volume, boolean muted) {
-        if (!on(this) || sonosWatch == null) return;
+    private void fromSpeaker(int volume, boolean muted, int max) {
+        if (!on(this) || (sonosWatch == null && denonWatch == null)) return;
         // While the TV's volume is changing, the Sonos's announcements lag a step or two behind, and showing them would
         // make the number jump back and forth. So the last one waits until the presses stop, and shows only if it differs.
         long since = SystemClock.uptimeMillis() - tvChangedAt;
         if (since < SETTLE_MS) {
             waitingVolume = volume;
             waitingMuted = muted;
+            waitingMax = max;
             handler.removeCallbacks(settled);
             handler.postDelayed(settled, SETTLE_MS - since);
             return;
@@ -180,7 +197,7 @@ public class VolumeNumberService extends AccessibilityService {
         android.os.PowerManager power = getSystemService(android.os.PowerManager.class);
         if (power != null && !power.isInteractive()) return; // not while the TV is off
         VolumeLog.read(volume, muted);
-        show(volume, muted, 100);
+        show(volume, muted, max);
     }
     private AudioManager audio;
     private WindowManager windows;
@@ -249,6 +266,7 @@ public class VolumeNumberService extends AccessibilityService {
         });
         watch();
         watchSonos();
+        watchDenon();
         prepareSoon();
         WakeJob.ensureScheduled(this);
         Log.i(TAG, "ready, arc=" + isArcActive());
@@ -576,6 +594,8 @@ public class VolumeNumberService extends AccessibilityService {
         if (inputs != null) inputs.close();
         if (sonosWatch != null) sonosWatch.end();
         sonosWatch = null;
+        if (denonWatch != null) denonWatch.end();
+        denonWatch = null;
         hideNumber();
         hideBadge();
         handler.removeCallbacks(prepare);
