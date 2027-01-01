@@ -1231,8 +1231,36 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             @Override String hint() { return muteWordOnly ? "OK to color the whole pill" : "OK to keep the pill as it is and color only the word"; }
         });
         wordOnly.getLayoutParams().height = dp(LABEL_DP);
+        final LinearLayout sign = addSwitch(mutes, "Keep a sign on screen", null, null, new Toggle() {
+            @Override boolean chosen() { return MuteBadge.on(SettingsActivity.this); }
+            @Override String hint() { return chosen() ? "OK to turn it off" : "OK for a sign in the corner until it's unmuted"; }
+            @Override void choose() { previewMuted = true; }
+            @Override void click() {
+                MuteBadge.save(SettingsActivity.this, !chosen());
+                previewMuted = true;
+            }
+        });
+        final LinearLayout howLong = addSwitch(mutes, "Say how long", null, null, new Toggle() {
+            @Override boolean chosen() { return MuteBadge.timed(SettingsActivity.this); }
+            @Override String hint() { return chosen() ? "OK to turn it off" : "OK to say how long on the sign, such as Muted 3 min"; }
+            @Override void choose() { previewMuted = true; }
+            @Override void click() { MuteBadge.saveTimed(SettingsActivity.this, !chosen()); }
+        });
+        final LinearLayout breathe = addSwitch(mutes, "Breathe", null, null, new Toggle() {
+            @Override boolean chosen() { return MuteBadge.breathes(SettingsActivity.this); }
+            @Override String hint() { return chosen() ? "OK to turn it off" : "OK to dim and brighten slowly while muted"; }
+            @Override void choose() { previewMuted = true; }
+            @Override void click() {
+                MuteBadge.saveBreathes(SettingsActivity.this, !chosen());
+                previewMuted = true;
+            }
+        });
+        for (View v : new View[] {sign, howLong, breathe}) v.getLayoutParams().height = dp(LABEL_DP);
         values.add(new Runnable() {
-            @Override public void run() { enable(wordOnly, muteStyle == MuteStyle.WORD && muteTint != Tint.GRAY); }
+            @Override public void run() {
+                enable(wordOnly, muteStyle == MuteStyle.WORD && muteTint != Tint.GRAY);
+                enable(howLong, MuteBadge.on(SettingsActivity.this));
+            }
         });
     }
 
@@ -2464,6 +2492,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         to.pill.setLoudPicture(loudPicture);
         to.pill.setMuteStyle(muteStyle, crossed, muteTint);
         to.pill.setMuteWordOnly(muteWordOnly);
+        to.setBreathing(to == host && previewMuted && MuteBadge.breathes(this) && !quiet);
         to.setMore(rollNumber && !quiet, ripple && !quiet && !bare, quiet);
         boolean still = quiet || bare;
         to.pill.setWater(water);

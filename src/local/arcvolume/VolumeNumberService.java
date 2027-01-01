@@ -130,6 +130,10 @@ public class VolumeNumberService extends AccessibilityService {
     private final SharedPreferences.OnSharedPreferenceChangeListener changes = new SharedPreferences.OnSharedPreferenceChangeListener() {
         @Override public void onSharedPreferenceChanged(SharedPreferences p, String key) {
             if ("soundbar_manual".equals(key)) watchSonos(); // a new address to listen to
+            if ("on".equals(key) || "mute_badge".equals(key) || "mute_timed".equals(key) || "mute_breathe".equals(key)) {
+                hideBadge();
+                if (number == null) showBadge();
+            }
             prepareSoon();
         }
     };
@@ -204,6 +208,11 @@ public class VolumeNumberService extends AccessibilityService {
         @Override public void onReceive(Context context, Intent intent) {
             if (Intent.ACTION_SCREEN_ON.equals(intent.getAction())) {
                 if (Daily.on(context)) prepareSoon(); // the day may have changed while the TV slept
+                if (number == null) showBadge();
+                return;
+            }
+            if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
+                hideBadge();
                 return;
             }
             if (intent.getIntExtra(EXTRA_STREAM, -1) != AudioManager.STREAM_MUSIC) return;
@@ -229,6 +238,7 @@ public class VolumeNumberService extends AccessibilityService {
         IntentFilter filter = new IntentFilter(VOLUME_CHANGED);
         filter.addAction(MUTE_CHANGED);
         filter.addAction(Intent.ACTION_SCREEN_ON);
+        filter.addAction(Intent.ACTION_SCREEN_OFF);
         registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
         registered = true;
         Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY); // there's a race to win, on a busy TV
@@ -301,8 +311,45 @@ public class VolumeNumberService extends AccessibilityService {
         show(volume, muted, Math.max(1, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)));
     }
 
+    // The sign in the corner that stays while muted, after the pill has gone.
+    private MuteBadge badge;
+    private boolean mutedNow;
+    private long mutedSince;
+    private final Runnable tick = new Runnable() { // its minutes
+        @Override public void run() {
+            if (badge == null) return;
+            badge.requestLayout();
+            badge.invalidate();
+            handler.postDelayed(this, 30_000);
+        }
+    };
+
+    private void showBadge() {
+        if (!mutedNow || !MuteBadge.on(this) || !on(this) || badge != null) return;
+        badge = new MuteBadge(this);
+        badge.set(mutedSince, MuteBadge.timed(this), MuteBadge.breathes(this) && !Quiet.now(this));
+        try {
+            windows.addView(badge, badge.place());
+        } catch (RuntimeException e) {
+            badge = null;
+            return;
+        }
+        handler.postDelayed(tick, 30_000);
+    }
+
+    private void hideBadge() {
+        handler.removeCallbacks(tick);
+        if (badge == null) return;
+        badge.stop();
+        windows.removeView(badge);
+        badge = null;
+    }
+
     /** Shows a volume out of max, from the TV or the Sonos. */
     private void show(int volume, boolean muted, int max) {
+        if (muted && !mutedNow) mutedSince = SystemClock.uptimeMillis();
+        mutedNow = muted;
+        hideBadge(); // the pill says it now
         Style style = Style.load(this);
         String text = style + (muted ? " Mute" : " " + volume);
         if (number != null && text.equals(shown)) return;
@@ -322,6 +369,7 @@ public class VolumeNumberService extends AccessibilityService {
         host.comeBack();
         touched = now;
         updateLook();
+        host.setBreathing(muted && MuteBadge.breathes(this) && !Quiet.now(this));
         if (opening && lastLevel >= 0) host.startFrom(lastLevel);
         // The TV reports 0 while muted, so use what it was before.
         number.set(style, muted ? lastVolume : volume, max, muted);
@@ -507,6 +555,7 @@ public class VolumeNumberService extends AccessibilityService {
         windows.removeView(host);
         host = null;
         number = null;
+        showBadge(); // if it's still muted
         SettingsActivity.pillChanged();
         prepareSoon();
     }
@@ -526,6 +575,7 @@ public class VolumeNumberService extends AccessibilityService {
         if (sonosWatch != null) sonosWatch.end();
         sonosWatch = null;
         hideNumber();
+        hideBadge();
         handler.removeCallbacks(prepare);
         handler.removeCallbacks(rehearse);
         if (windows != null) dropSpare();
