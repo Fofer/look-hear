@@ -55,7 +55,7 @@ It's free. If you like it, you can [buy me a coffee](#support-the-project).
 
 ## The settings
 
-Everything is on one page, in two styles. **Menu style**, at the bottom left, switches between them, and your settings stay the same. Tell us [which one you like better](../../issues).
+Everything is on one page, in two styles. **Menu style**, at the bottom left, switches between them, and your settings stay the same. **Look Hear: On**, next to it, turns Look Hear off for a while and shows the TV's own pill, without going to Android's accessibility settings. Tell us [which one you like better](../../issues).
 
 **Menu style: Tiles** is the usual one. It has a tile for each setting. Press OK on one to open its choices, and Back to close them.
 

@@ -1461,6 +1461,26 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     /** The two that aren't settings, below the list. */
     private void addFoot(Lane left) {
         LinearLayout foot = new LinearLayout(this);
+        // Turns it off for a while, without going to Android's accessibility settings.
+        final TextView power = button(VolumeNumberService.on(this) ? "Look Hear: On" : "Look Hear: Off");
+        power.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override public void onFocusChange(View v, boolean focused) {
+                power.setTextColor(focused ? DARK : TEXT);
+                if (!focused) return;
+                browse(null);
+                hint.setText(VolumeNumberService.on(SettingsActivity.this) ? "OK to turn it off, and see the TV's own pill" : "OK to turn it back on");
+            }
+        });
+        power.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                boolean on = !VolumeNumberService.on(SettingsActivity.this);
+                VolumeNumberService.saveOn(SettingsActivity.this, on);
+                power.setText(on ? "Look Hear: On" : "Look Hear: Off");
+                hint.setText(on ? "It's on. OK to turn it off" : "It's off until you turn it back on here. OK to turn it on");
+            }
+        });
+        power.setId(View.generateViewId());
+        foot.addView(power, new LinearLayout.LayoutParams(-2, -1));
         final TextView other = button(tiles ? "Menu style: Tiles" : "Menu style: List");
         other.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean focused) {
@@ -1480,7 +1500,9 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         });
         otherDesign = other;
         other.setId(View.generateViewId());
-        foot.addView(other, new LinearLayout.LayoutParams(-2, -1));
+        LinearLayout.LayoutParams first = new LinearLayout.LayoutParams(-2, -1);
+        first.leftMargin = dp(7);
+        foot.addView(other, first);
         TextView report = button("Report your TV");
         report.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean focused) {
@@ -1493,7 +1515,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         report.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { startActivity(new Intent(SettingsActivity.this, ReportActivity.class)); }
         });
-        more.line.setNextFocusDownId(other.getId()); // it would go to one closer to the middle
+        more.line.setNextFocusDownId(power.getId()); // it would go to one closer to the middle
         LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(-2, -1);
         second.leftMargin = dp(7);
         foot.addView(report, second);

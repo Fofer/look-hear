@@ -162,7 +162,7 @@ public class VolumeNumberService extends AccessibilityService {
             if (VOLUME_CHANGED.equals(intent.getAction())) {
                 VolumeLog.announced(intent.getIntExtra(EXTRA_BEFORE, -1), intent.getIntExtra(EXTRA_VALUE, -1), intent.getIntExtra(EXTRA_FLAGS, -1));
             }
-            if (isArcActive() || always(context)) refresh(); else hideNumber();
+            if (on(context) && (isArcActive() || always(context))) refresh(); else hideNumber();
         }
     };
 
@@ -218,6 +218,11 @@ public class VolumeNumberService extends AccessibilityService {
 
     /** Whether to show it on any speakers, and not only on a sound system. */
     static boolean always(Context c) { return Style.prefs(c).getBoolean("always", false); }
+
+    /** The switch in the settings, to turn it off for a while and leave the service on. */
+    static boolean on(Context c) { return Style.prefs(c).getBoolean("on", true); }
+
+    static void saveOn(Context c, boolean on) { Style.prefs(c).edit().putBoolean("on", on).apply(); }
 
     static void saveAlways(Context c, boolean always) { Style.prefs(c).edit().putBoolean("always", always).apply(); }
 
