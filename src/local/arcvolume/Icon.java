@@ -54,10 +54,10 @@ enum Icon {
     }
 
     /** One of those that share a line in the settings. */
-    boolean extra() { return ordinal() >= WAVES.ordinal() && ordinal() <= KNOB.ordinal(); }
+    boolean extra() { return ordinal() <= KNOB.ordinal(); }
 
     /** The next of those. */
-    Icon next() { return this == KNOB ? WAVES : values()[ordinal() + 1]; }
+    Icon next() { return this == KNOB ? ORIGINAL : values()[ordinal() + 1]; }
 
     /** Moves when the volume changes: the speaker's waves pulse. */
     boolean moves() { return this == WAVES; }

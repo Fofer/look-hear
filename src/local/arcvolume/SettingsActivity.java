@@ -58,7 +58,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     private boolean warns;
     private LoudWarning warning;
     private boolean glow, growNumber, rollNumber, ripple, slide;
-    private Icon extra = Icon.WAVES; // the last one seen of those that share a line
+    private Icon extra = Icon.ORIGINAL; // the last one seen of those that share a line
     private PillView extraPicture;
     private TextView extraName;
     private Tint.Dots extraDots;
@@ -1036,7 +1036,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     private void addIcons(LinearLayout list) {
         icons = new Section(list, "Icon");
         for (final Icon i : Icon.values()) {
-            if (i == Icon.WAVES) addExtras();
+            if (i == Icon.ORIGINAL) addExtras();
             if (i.extra()) continue;
             PillView picture = PillView.iconSlice(this);
             picture.setLook(i, Format.NONE, Modes.NONE);
@@ -1103,7 +1103,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         });
         row.getLayoutParams().height = dp(LABEL_DP);
         extraName = (TextView) row.getChildAt(1);
-        extraDots = addDots(row, new Icon[] {Icon.WAVES, Icon.SOUNDBAR, Icon.PAIR, Icon.TV, Icon.SUB, Icon.HEADPHONES, Icon.NOTES, Icon.KNOB});
+        extraDots = addDots(row, new Icon[] {Icon.ORIGINAL, Icon.WAVES, Icon.SOUNDBAR, Icon.PAIR, Icon.TV, Icon.SUB, Icon.HEADPHONES, Icon.NOTES, Icon.KNOB});
     }
 
     private void addMutes(LinearLayout list) {
