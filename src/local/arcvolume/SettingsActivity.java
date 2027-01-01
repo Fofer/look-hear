@@ -866,6 +866,9 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
 
     private TextView contrastTitle;
 
+    /** Whether there's a Sonos, found or chosen, for its logo and its picture. */
+    private boolean hasSonos() { return new Sonos(this).saved() != null || SonosPicture.get(this) != null; }
+
     /** OK on a chosen theme goes on to its next color. High contrast goes yellow, white, then the light one's yellow and white. */
     private void nextColor(Theme t) {
         int i = t.ordinal();
@@ -1277,7 +1280,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             if (i == Icon.SONOS_TEXT) values.add(new Runnable() { // says Text until there are words of one's own, so it isn't mistaken for the Sonos logo
                 @Override public void run() { picture.setSampleText(Icon.ownText(SettingsActivity.this) ? null : "Text"); }
             });
-            add(icons, i.title, picture, new Row() {
+            final LinearLayout iconRow = add(icons, i.title, picture, new Row() {
                 @Override boolean chosen() { return icon == i; }
                 @Override void choose() { icon = i; }
                 @Override void click() {
@@ -1291,10 +1294,14 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
                     if (i == Icon.SONOS_TEXT) return WORDS;
                     return super.hint();
                 }
-            }).getLayoutParams().height = dp(LABEL_DP);
+            });
+            if (i == Icon.SONOS || i == Icon.MY_SONOS) values.add(new Runnable() { // only with a Sonos, whose logo or picture it is
+                @Override public void run() { enable(iconRow, hasSonos()); }
+            });
             iconPictures[i.ordinal()] = picture;
             written.add(picture);
         }
+        grid(icons, icons.views.size(), 3, 92, 1.2f); // three and three, like the others
         circleRow = addSwitch(icons, "Background circle", null, null, new Toggle() {
             @Override boolean chosen() { return icon.round() && Icon.circled(iconLook, pour != Pour.NONE); }
             @Override void choose() { }
@@ -2091,19 +2098,23 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     private final class PopUp extends Box {
         PopUp() {
             LinearLayout pictures = new LinearLayout(SettingsActivity.this);
-            for (Object look : new Object[] {Pour.AQUARIUM, Theme.BLOCKS, Pour.FIRE, Theme.METER, Pour.TUBE_MAN, Theme.OUTLINE, Pour.ROCKET}) {
-                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(27), dp(98));
-                p.rightMargin = dp(14);
-                pictures.addView(look instanceof Pour ? moving((Pour) look) : still((Theme) look), p);
+            // From one side of the box to the other, to show how many kinds there are.
+            Object[] all = {Pour.AQUARIUM, Theme.BLOCKS, Pour.FIRE, Theme.METER, Pour.TUBE_MAN, Theme.OUTLINE, Pour.ROCKET,
+                    Theme.SLIDER, Pour.LAVA, Theme.POCKET, Pour.FIREWORKS, Theme.MOVING, Pour.BEER};
+            for (int i = 0; i < all.length; i++) {
+                if (i > 0) pictures.addView(new View(SettingsActivity.this), new LinearLayout.LayoutParams(0, 1, 1));
+                Object look = all[i];
+                pictures.addView(look instanceof Pour ? moving((Pour) look) : still((Theme) look), new LinearLayout.LayoutParams(dp(27), dp(98)));
             }
-            box.addView(pictures);
+            box.addView(pictures, new LinearLayout.LayoutParams(-1, -2));
             TextView title = label("Surprise me daily", 24, TEXT);
             title.setPadding(0, dp(18), 0, dp(10));
             box.addView(title);
             TextView what = label("Wake up to a new look every day: a theme, a color and sometimes an animation, with something festive for the holidays.", 16, TEXT);
             what.setLineSpacing(0, 1.2f);
             box.addView(what);
-            TextView rest = label("Your size, icon, sound labels and loud warning stay the same. Turn it off anytime to get your own look back.", 15, DIM);
+            TextView rest = label("Your size, icon, sound labels and loud warning stay the same. Any animation you leave out, under "
+                    + "Animation with In order or Shuffled, is left out here too. Turn it off anytime to get your own look back.", 15, DIM);
             rest.setLineSpacing(0, 1.2f);
             rest.setPadding(0, dp(10), 0, dp(18));
             box.addView(rest);
@@ -2126,7 +2137,8 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         /** A whole pill, scaled down. */
         private View still(Theme t) {
             PillView pill = new PillView(SettingsActivity.this);
-            pill.setTheme(t, t == Theme.BLOCKS ? Tint.GREEN : t == Theme.METER ? Tint.PINK : Tint.TEAL);
+            pill.setTheme(t, t == Theme.BLOCKS ? Tint.GREEN : t == Theme.METER ? Tint.PINK : t == Theme.POCKET ? Tint.LIME
+                    : t == Theme.SLIDER ? Tint.ORANGE : t == Theme.MOVING ? Tint.PURPLE : Tint.TEAL);
             pill.setCircle(true);
             pill.setLook(Icon.ORIGINAL, Format.NONE, Modes.NONE);
             pill.set(Style.FILL_NUMBER, 54, 100, false);
