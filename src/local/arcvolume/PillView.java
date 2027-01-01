@@ -859,13 +859,8 @@ class PillView extends View {
             canvas.restore();
             return;
         }
-        if (circled()) {
-            paint.setColor(button());
-            canvas.drawCircle(w / 2f, iconY() * dp, 18 * dp, paint);
-        }
-        paint.setColor(iconInk(icon()));
-        drawIcon(canvas, w / 2f);
-        if (silenced()) slashIcon(canvas, w / 2f);
+        if (inCells()) drawIconInCells(canvas, w / 2f);
+        else drawWholeIcon(canvas, w / 2f);
         if (iconMoves()) postInvalidateOnAnimation();
         arrange();
         numberY = slide(numberY, numberSpot);
@@ -1295,6 +1290,55 @@ class PillView extends View {
         paint.clearShadowLayer();
     }
 
+    /** The icon with its circle and its slash for mute. */
+    private void drawWholeIcon(Canvas canvas, float x) {
+        if (circled()) {
+            paint.setColor(button());
+            canvas.drawCircle(x, iconY() * dp, 18 * dp, paint);
+        }
+        paint.setColor(iconInk(icon()));
+        drawIcon(canvas, x);
+        if (silenced()) slashIcon(canvas, x);
+    }
+
+    // Blocks is 8-bit, so its icon is too: drawn with one dot for each of the frame's cells, then made larger without smoothing.
+    private static final float CELLS_WIDE = 48, CELLS_TALL = 44; // dp around the icon, room for its circle
+    private Bitmap cells;
+    private boolean drawingCells;
+
+    /** Emoji, pictures and words keep their own look, and words already use the number's font. */
+    private boolean inCells() { Icon i = icon(); return theme == Theme.BLOCKS && i != Icon.PICTURE && i != Icon.SONOS_TEXT && i != Icon.NONE; }
+
+    private void drawIconInCells(Canvas canvas, float x) {
+        float cell = CELL * dp;
+        int cols = (int) Math.ceil(CELLS_WIDE * dp / cell), rows = (int) Math.ceil(CELLS_TALL * dp / cell);
+        // On the same grid as the frame, which starts at the pill's edge.
+        float left = Math.round((x - cols * cell / 2) / cell) * cell, top = Math.round((iconY() * dp - rows * cell / 2) / cell) * cell;
+        if (cells == null || cells.getWidth() != cols || cells.getHeight() != rows) cells = Bitmap.createBitmap(cols, rows, Bitmap.Config.ARGB_8888);
+        else cells.eraseColor(0);
+        Canvas small = new Canvas(cells);
+        small.scale(1 / cell, 1 / cell);
+        small.translate(-left, -top);
+        drawingCells = true;
+        paint.setAntiAlias(false);
+        stamping.setAntiAlias(false);
+        stamping.setFilterBitmap(false);
+        try {
+            drawWholeIcon(small, x);
+        } finally {
+            drawingCells = false;
+            paint.setAntiAlias(true);
+            stamping.setAntiAlias(true);
+            stamping.setFilterBitmap(true);
+        }
+        // Each dot is on or off, with no soft edges.
+        int[] dots = new int[cols * rows];
+        cells.getPixels(dots, 0, cols, 0, 0, cols, rows);
+        for (int i = 0; i < dots.length; i++) dots[i] = (dots[i] >>> 24) < 128 ? 0 : dots[i] | 0xFF000000;
+        cells.setPixels(dots, 0, cols, 0, 0, cols, rows);
+        canvas.drawBitmap(cells, null, new RectF(left, top, left + cols * cell, top + rows * cell), null);
+    }
+
     private void drawShape(Canvas canvas, Path shape, float x) {
         Matrix m = new Matrix();
         m.setScale(dp, dp);
@@ -1438,7 +1482,7 @@ class PillView extends View {
     private float sceneTime() { return Math.min(50, SystemClock.uptimeMillis() - lastScene) / 1000f; }
 
     /** Whether what's written needs a shadow to stand out. */
-    private boolean shaded() { return bare() || scene != null || (slice < 0 && snap() != null); }
+    private boolean shaded() { return !drawingCells && (bare() || scene != null || (slice < 0 && snap() != null)); }
 
     /** Text centred on a height, both in dp. */
     private void line(Canvas canvas, String s, float y, float size) {
