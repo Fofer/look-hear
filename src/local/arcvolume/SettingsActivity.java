@@ -1172,6 +1172,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             row.setBackground(bg);
             if (across == null || across.getChildCount() == columns) {
                 across = new LinearLayout(this);
+                across.setBaselineAligned(false); // or a name on two lines pushes its tile down
                 LinearLayout.LayoutParams line = new LinearLayout.LayoutParams(-1, -2);
                 if (n > 0) line.topMargin = dp(10);
                 section.choices.addView(across, at++, line);
@@ -1549,7 +1550,31 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             }
             @Override String hint() { return "OK for a code to scan. Save on one TV, then load on the other"; }
         });
-        more.choices.addView(under("Look Hear " + version(), 18)); // which one is installed, for a report
+        TextView version = label("Look Hear v" + version(), 14, DIM); // which one is installed, for a report
+        version.setPadding(0, dp(6), dp(10), 0);
+        more.lane.addView(version, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.RIGHT));
+        LinearLayout site = new LinearLayout(this); // where it comes from, for the rest of what it can do
+        site.setGravity(Gravity.CENTER_VERTICAL);
+        site.setPadding(dp(10), dp(18), 0, 0);
+        ReportActivity.Code code = new ReportActivity.Code(this);
+        code.set(QrCode.of(SITE));
+        site.addView(code, new LinearLayout.LayoutParams(dp(104), dp(104)));
+        TextView about = label("Look Hear on GitHub\n", 16, TEXT);
+        about.append(styled("Scan for how it all works, what's new, and the newest version to install.\n", DIM, 14));
+        about.append(styled(SITE.replace("https://", ""), DIM, 14));
+        about.setLineSpacing(0, 1.15f);
+        about.setPadding(dp(16), 0, 0, 0);
+        site.addView(about, new LinearLayout.LayoutParams(0, -2, 1));
+        more.choices.addView(site);
+    }
+
+    private static final String SITE = "https://github.com/Fofer/look-hear";
+
+    private static CharSequence styled(String text, int color, int sp) {
+        android.text.SpannableString t = new android.text.SpannableString(text);
+        t.setSpan(new android.text.style.ForegroundColorSpan(color), 0, t.length(), 0);
+        t.setSpan(new android.text.style.AbsoluteSizeSpan(sp, true), 0, t.length(), 0);
+        return t;
     }
 
     private String version() {

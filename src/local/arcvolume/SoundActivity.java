@@ -165,9 +165,42 @@ public class SoundActivity extends Activity {
         }
         List<String[]> withTv = new ArrayList<>(), others = new ArrayList<>();
         for (String[] s : found) (s[2].isEmpty() ? others : withTv).add(s);
+        java.util.Collections.sort(withTv, new java.util.Comparator<String[]>() { // soundbars first, as they're most likely the TV's
+            @Override public int compare(String[] a, String[] b) { return Boolean.compare(!soundbar(a[1]), !soundbar(b[1])); }
+        });
         if (!withTv.isEmpty()) at = tiles(withTv, others.isEmpty() ? "Sonos" : "Sonos with a TV", using, at);
-        if (!others.isEmpty()) at = tiles(others, withTv.isEmpty() ? "Sonos" : "Other Sonos speakers, for sound sent to them, such as AirPlay from an Apple TV", using, at);
+        if (others.isEmpty()) return;
+        if (withTv.isEmpty()) {
+            tiles(others, "Sonos", using, at);
+            return;
+        }
+        // The rest fold away, as they're only for sound sent straight to them, such as AirPlay from an Apple TV.
+        final int from = at + 1, count = others.size();
+        boolean inUse = false;
+        for (String[] o : others) inUse |= o[0].equals(Sonos.manual(this));
+        final TextView more = choice("", null, 10);
+        list.removeView(more);
+        list.addView(more, at++, row(10));
+        final int end = tiles(others, "For sound sent straight to them, such as AirPlay from an Apple TV", using, at);
+        final List<View> folded = new ArrayList<>();
+        for (int i = from; i < end; i++) folded.add(list.getChildAt(i));
+        final boolean[] open = {inUse};
+        final Runnable show = new Runnable() {
+            @Override public void run() {
+                for (View v : folded) v.setVisibility(open[0] ? View.VISIBLE : View.GONE);
+                more.setText((open[0] ? "Hide" : "Show") + " other Sonos speakers (" + count + ")");
+            }
+        };
+        show.run();
+        more.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                open[0] = !open[0];
+                show.run();
+            }
+        });
     }
+
+    private static boolean soundbar(String name) { return name.matches(".*\\b(Arc|Beam|Ray|Playbar|Playbase)\\b.*"); }
 
     /** Sonos speakers side by side, under a heading. Returns where the next thing goes. */
     private int tiles(List<String[]> found, String title, String using, int at) {
@@ -180,6 +213,7 @@ public class SoundActivity extends Activity {
         for (final String[] s : found) {
             if (across == null || across.getChildCount() == perRow) {
                 across = new LinearLayout(this);
+                across.setBaselineAligned(false); // or a name on two lines pushes its tile down
                 across.setOrientation(LinearLayout.HORIZONTAL);
                 across.setWeightSum(Math.max(perRow, 4)); // two or three don't stretch out into long bars
                 LinearLayout.LayoutParams under = new LinearLayout.LayoutParams(-1, -2);
@@ -196,7 +230,7 @@ public class SoundActivity extends Activity {
             list.removeView(v);
             v.setText(tileName(s[1], mine));
             v.setGravity(Gravity.CENTER);
-            v.setPadding(dp(6), dp(8), dp(6), dp(6));
+            v.setPadding(dp(6), dp(6), dp(6), dp(4));
             v.setMaxLines(2); // a long one wraps to a second line, and never runs off the tile
             v.setEllipsize(android.text.TextUtils.TruncateAt.END);
             v.setLineSpacing(0, 0.95f);
@@ -206,11 +240,11 @@ public class SoundActivity extends Activity {
                 android.graphics.drawable.LayerDrawable d = new android.graphics.drawable.LayerDrawable(
                         new android.graphics.drawable.Drawable[] {box(0xFFFFFFFF), shot}); // the pictures are dark, so on a light tile
                 d.setLayerInset(1, dp(3), dp(3), dp(3), dp(3));
-                d.setBounds(0, 0, dp(40), dp(40));
+                d.setBounds(0, 0, dp(34), dp(34));
                 v.setCompoundDrawables(null, d, null, null);
                 v.setCompoundDrawablePadding(dp(4));
             }
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(96), 1);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(84), 1);
             if (across.getChildCount() > 0) p.leftMargin = dp(10);
             across.addView(v, p);
         }
@@ -222,7 +256,7 @@ public class SoundActivity extends Activity {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(?:Sonos )?(.+) \\((.+)\\)$").matcher(name);
         String top = (mine ? "✓ " : "") + (m.matches() ? m.group(2) : name);
         android.text.SpannableString t = new android.text.SpannableString(m.matches() ? top + " (" + m.group(1) + ")" : top);
-        t.setSpan(new android.text.style.AbsoluteSizeSpan(15, true), 0, t.length(), 0);
+        t.setSpan(new android.text.style.AbsoluteSizeSpan(13, true), 0, t.length(), 0);
         if (m.matches()) t.setSpan(new android.text.style.ForegroundColorSpan(DIM), top.length(), t.length(), 0);
         return t;
     }
