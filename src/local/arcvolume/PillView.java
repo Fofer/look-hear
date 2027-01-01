@@ -373,6 +373,17 @@ class PillView extends View {
     /** Whether the level looks like sand or water, instead of having the theme's color. */
     private boolean material() { return pour == Pour.SAND || pour == Pour.WATER; }
 
+    /**
+     * Paints with the chosen gradient, if there is one, from top to bottom of where the level can go. It stays put, so more
+     * of it shows the louder it is. Returns whether it did.
+     */
+    private boolean gradient(float top, float bottom) {
+        int[] stops = tint.gradient();
+        if (stops == null || loud() || material() || bottom <= top) return false;
+        paint.setShader(new LinearGradient(0, top, 0, bottom, stops, null, Shader.TileMode.CLAMP));
+        return true;
+    }
+
     /** Light in a color, with the number in the same color. */
     private boolean clashes() { return lightColored() && !loud() && !muted && textTint == tint && pour == Pour.NONE && slice < 0; }
 
@@ -380,9 +391,8 @@ class PillView extends View {
     private void paintLevel(float top, int h) {
         paint.setColor(levelColor());
         if (pour == Pour.SAND && !loud()) paint.setShader(sandTexture());
-        else if (theme == Theme.FILL && tint.gradient() != null && !loud() && !material()) {
-            // A gradient the height of the pill that stays put, so more of it shows the louder it is.
-            paint.setShader(new LinearGradient(0, 0, 0, h, tint.gradient(), null, Shader.TileMode.CLAMP));
+        else if ((theme == Theme.FILL || lightColored()) && gradient(0, h)) {
+            // set by gradient()
         } else if (theme == Theme.FILL || (lightColored() && !loud()) || (material() && !loud())) {
             paint.setShader(new LinearGradient(0, top, 0, h, levelTop(), levelBottom(), Shader.TileMode.CLAMP));
         }
@@ -1119,6 +1129,7 @@ class PillView extends View {
             canvas.clipRect(0, h * (1 - shown), w, h);
             paint.setColor(levelTop());
             if (pour == Pour.SAND && !loud()) paint.setShader(sandTexture());
+            else gradient(first, last);
             canvas.drawRoundRect(in, first, w - in, last, round, round, paint);
             paint.setShader(null);
             canvas.restore();
@@ -1137,6 +1148,7 @@ class PillView extends View {
         if (shown <= 0) return;
         paint.setColor(levelTop());
         if (pour == Pour.SAND && !loud()) paint.setShader(sandTexture());
+        else gradient(top, bottom);
         float full = Math.max(2 * half, (bottom - top) * shown); // never shorter than its round ends
         canvas.drawRoundRect(x - half, bottom - full, x + half, bottom, half, half, paint);
         paint.setShader(null);

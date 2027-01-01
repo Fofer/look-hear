@@ -20,7 +20,7 @@ enum Tint {
     BLUE(0xFF6C9BFF, 0xFF3D63D8, 0xFF3D63D8, 0xFF6C9BFF),
     PURPLE(0xFFA97BFF, 0xFF6B3FD4, 0xFF6B3FD4, 0xFFA97BFF),
     PINK(0xFFFF7CCB, 0xFFD63A9B, 0xFFC1348C, 0xFFFF7CCB),
-    // Gradients, only for Fill. Their colors drift slowly while the pill shows.
+    // Gradients, for every theme with colors but Blocks.
     RAINBOW(0xFFFF6B6B, 0xFF6C9BFF, 0xFF6B3FD4, 0xFFA97BFF),
     SUNSET(0xFFFFB347, 0xFFD6336C, 0xFFB0305A, 0xFFFF8FA3),
     AURORA(0xFF5EF2C2, 0xFF7B5CFF, 0xFF1A7E6D, 0xFF5EF2C2),
@@ -59,20 +59,16 @@ enum Tint {
 
     /** The colors a theme comes in. The first is its plain one. */
     static Tint[] choices(Theme theme) {
-        if (theme == Theme.FILL) { // gray first, as white would hide the text, and the gradients last
-            Tint[] colors = Arrays.copyOfRange(values(), 1, values().length);
-            colors[0] = GRAY;
-            return colors;
-        }
-        if (theme == Theme.LIGHT) { // white over gray, the reverse, or a color on white
-            Tint[] colors = plain();
+        if (theme == Theme.LIGHT) { // white over gray, the reverse, or a color or gradient on white
+            Tint[] colors = Arrays.copyOfRange(values(), 0, values().length);
             colors[0] = WHITE;
             colors[1] = GRAY;
             return colors;
         }
         if (theme == Theme.POCKET) return new Tint[] {LIME, GRAY}; // the two kinds of screen
         if (theme.contrast()) return new Tint[] {GOLD, WHITE}; // yellow or white, with black
-        Tint[] colors = Arrays.copyOfRange(plain(), 1, plain().length);
+        // Blocks is 8-bit, which never had fine gradients, so it has only the single colors.
+        Tint[] colors = theme == Theme.BLOCKS ? Arrays.copyOfRange(plain(), 1, plain().length) : Arrays.copyOfRange(values(), 1, values().length);
         if (theme == Theme.BLOCKS) { // green first, as they were
             colors[0] = GREEN;
             colors[Arrays.asList(values()).indexOf(GREEN) - 1] = WHITE;
