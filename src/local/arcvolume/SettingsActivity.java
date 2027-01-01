@@ -1309,7 +1309,6 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     private void addMore(LinearLayout list) {
         more = new Section(list, "More");
         more.say("\u203A");
-        addLoud();
         addSwitch(more, "Show on any speakers", "Not only on a soundbar or receiver", PillHost.anySpeakersThumbnail(this), alwaysChoice());
         addValue(more, "Move the pill", "To line it up with your TV's own", null, new Row() {
             @Override boolean chosen() { return false; }
@@ -1318,6 +1317,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             @Override String hint() { return "OK to move it"; }
             @Override String value() { return Spot.moved(SettingsActivity.this) ? Spot.words(SettingsActivity.this) : "Not moved"; }
         });
+        addLoud();
         addValue(more, "Stay on screen", null, null, new Row() {
             @Override boolean chosen() { return false; }
             @Override void choose() { }
