@@ -433,7 +433,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         at = null;
         highlighted = null;
         host = null;
-        tiles = menu().getInt("design", 0) != 3; // 3 is List. Before 2.66, 0 was List and the usual one, so it turns into Tiles
+        tiles = menu().getInt("design", 0) != 3; // 3 is List. Before 2.7, 0 was List and the usual one, so it turns into Tiles
         load();
         page = new FrameLayout(this);
         page.setBackgroundColor(DARK);
