@@ -105,13 +105,8 @@ class PillHost extends FrameLayout {
 
     void setBeside(Beside beside) { pill.setBeside(beside); }
 
-    private android.animation.ObjectAnimator breath;
-
-    /** Slowly dims and brightens while muted. */
-    void setBreathing(boolean on) {
-        if ((breath != null) == on) return;
-        breath = MuteBadge.breathe(pill, breath, on);
-    }
+    /** Slowly dims and brightens what's on it while muted. */
+    void setBreathing(boolean on) { pill.setBreathing(on); }
 
     /** Moves it down from the middle of the screen, or up. What it pours out still goes all the way to the bottom. */
     void setDown(int down) { moving.setTranslationY(down * getResources().getDisplayMetrics().density); }

@@ -926,6 +926,7 @@ class PillView extends View {
             numberY = slide(numberY, NUMBER_LOUD_Y);
             formatShift = modesY = meterTop = meterBottom = Float.NaN;
             if (numbered()) drawNumber(canvas, w / 2f);
+            breatheOver(canvas);
             canvas.restore();
             return;
         }
@@ -959,7 +960,27 @@ class PillView extends View {
             canvas.restore();
         }
         if (modes.any()) drawModes(canvas, w / 2f);
+        breatheOver(canvas);
         canvas.restore();
+    }
+
+    private boolean breathing;
+
+    /** While muted, everything on the pill slowly fades toward the pill's color and back. The pill itself stays solid, so the TV's own never shows through. */
+    void setBreathing(boolean on) {
+        breathing = on;
+        invalidate();
+    }
+
+    private void breatheOver(Canvas canvas) {
+        if (!breathing || slice >= 0) return;
+        float t = (SystemClock.uptimeMillis() % 3200) / 3200f, deep = 0.6f * (0.5f - 0.5f * (float) Math.cos(2 * Math.PI * t));
+        int was = paint.getColor();
+        paint.setColor(background());
+        paint.setAlpha(Math.round(255 * deep));
+        canvas.drawPath(capsule, paint);
+        paint.setColor(was);
+        postInvalidateOnAnimation();
     }
 
     /**
