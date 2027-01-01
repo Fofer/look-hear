@@ -83,6 +83,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     private Context iconLook; // where its icon is saved
     private Context fontLook; // and its font
     private boolean textMatches;
+    private Water water = Water.MISTY;
     private Tint numberTint = Tint.GRAY; // a color of the number's own, or gray for none
     private NumberSize numberSize;
     private List<Inputs.Input> plugged = new ArrayList<>();
@@ -371,6 +372,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             act();
         }
         @Override void click() {
+            if (look == Pour.WATER && chosen()) water = water.next(); // OK again for the next kind of water
             pour = look;
             act();
             if (!rotation.turns()) {
@@ -381,6 +383,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         }
         @Override void left() { stopActing(); }
         @Override String hint() {
+            if (look == Pour.WATER && chosen()) return water.title + ". OK for " + water.next().title.toLowerCase(java.util.Locale.ROOT);
             if (!Rotation.load(SettingsActivity.this.look).turns()) return super.hint();
             return Rotation.hidden(SettingsActivity.this).contains(look) ? "OK to bring it back" : "OK to leave it out";
         }
@@ -1981,6 +1984,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         }
         textMatches = NumberFont.matches(fontLook);
         numberTint = Tint.loadText(fontLook);
+        water = Water.load(look);
         numberSize = NumberSize.load(fontLook);
         rotation = Rotation.load(look);
         pour = rotation.current(look);
@@ -2234,6 +2238,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         }
         NumberFont.saveMatches(fontLook, textMatches);
         numberTint.saveText(fontLook);
+        water.save(look);
         numberSize.save(fontLook);
         style.save(this);
         icon.save(iconLook);
@@ -2430,6 +2435,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         to.pill.setMuteWordOnly(muteWordOnly);
         to.setMore(rollNumber && !quiet, ripple && !quiet && !bare, quiet);
         boolean still = quiet || bare;
+        to.pill.setWater(water);
         to.setEffects(glow && !still, glowTint, still ? Move.NONE : move, still ? Resize.NONE : resize, growNumber,
                 still ? Pour.NONE : daily != null ? daily.pour : pour);
         if (quiet && now.pale()) to.pill.setTheme(Theme.FILL, Tint.GRAY);

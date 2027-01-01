@@ -434,12 +434,19 @@ class PillView extends View {
      * Clear water: a faint tint that deepens downward, seen mostly by the light on its surface and edges.
      * What's behind it is the pill, not the screen, or the TV's own pill would show through.
      */
+    private Water water = Water.MISTY;
+
+    void setWater(Water kind) {
+        water = kind;
+        invalidate();
+    }
+
     private void drawWater(Canvas canvas, int w, int h, float top) {
         boolean light = theme == Theme.LIGHT;
         canvas.save();
         canvas.clipPath(capsule);
         if (h - top > dp) {
-            paint.setColor(light ? 0x50FFFFFF : 0x38C4E0E6); // the surface, seen at a slant to its far edge
+            paint.setColor(light ? 0x50FFFFFF : water.surface); // the surface, seen at a slant to its far edge
             canvas.drawPath(waterSurface(behind, w, h, top - 2.6f * dp, 1.7f), paint);
         }
         Path near = waterSurface(surface, w, h, top, 0);
@@ -447,7 +454,7 @@ class PillView extends View {
             paintLevel(top, h);
         } else {
             paint.setColor(0xFF000000);
-            paint.setShader(new LinearGradient(0, top, 0, h, light ? 0x405A9AAB : 0x2EB9DCE3, light ? 0x8C4F8FA2 : 0x665F9DAD,
+            paint.setShader(new LinearGradient(0, top, 0, h, light ? water.lightTop : water.top, light ? water.lightBottom : water.bottom,
                     Shader.TileMode.CLAMP));
         }
         canvas.drawPath(near, paint);

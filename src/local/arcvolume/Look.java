@@ -77,6 +77,7 @@ final class Look extends ContextWrapper {
         if (!hasFont(c, input)) copyFonts(c, to);
         Rotation.load(c).save(to);
         Pour.load(c).save(to);
+        Water.load(c).save(to);
         Style.prefs(c).edit().putBoolean("own@" + input, true).apply();
     }
 
