@@ -902,7 +902,7 @@ class PillView extends View {
     }
 
     /**
-     * Only the number, in the middle of the TV's own pill, or above, below or to the left of it. The settings have no
+     * Only the number, at the top or in the middle of the TV's own pill, or to the left, above or below it. The settings have no
      * TV pill behind the preview, so a made-up one stands in for it there: gray, with a bar for the volume.
      */
     private void drawBare(Canvas canvas) {
@@ -910,7 +910,8 @@ class PillView extends View {
         if (!(getContext() instanceof VolumeNumberService)) drawTvPill(canvas, w);
         float size = numberSize(), half = size * 0.36f; // the digits' height is about 0.72 of the size
         float x = w / 2f, gap = Beside.GAP_DP;
-        if (beside == Beside.MIDDLE) numberY = tall / 2f;
+        if (beside == Beside.TOP) numberY = NUMBER_ON_TOP_Y;
+        else if (beside == Beside.MIDDLE) numberY = tall / 2f;
         else if (beside == Beside.ABOVE) numberY = -gap - half;
         else if (beside == Beside.BELOW) numberY = tall + gap + half;
         else {

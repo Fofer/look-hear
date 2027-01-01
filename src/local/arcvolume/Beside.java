@@ -4,22 +4,22 @@ import android.content.Context;
 
 /**
  * Whether it covers the TV's own pill, or leaves that pill showing and puts only the number on it or next to it, with no
- * pill of its own. That's the None theme. There's no spot to the right, as the TV's pill is at the screen's right edge.
+ * pill of its own. There's no spot to the right, as the TV's pill is at the screen's right edge.
  */
 enum Beside {
-    COVER("Cover the TV's pill"), MIDDLE("In the middle"), ABOVE("Above"), BELOW("Below"), LEFT("To the left");
+    COVER("Cover the TV's pill"), TOP("At the top"), MIDDLE("In the middle"), LEFT("To the left"), ABOVE("Above"), BELOW("Below");
 
     final String title;
 
     Beside(String title) { this.title = title; }
 
-    static final Beside[] SPOTS = {MIDDLE, ABOVE, BELOW, LEFT};
+    static final Beside[] SPOTS = {TOP, MIDDLE, LEFT, ABOVE, BELOW};
 
     /** Whether only the number shows, on or next to the TV's pill. */
     boolean bare() { return this != COVER; }
 
-    /** The next place for the number, round and round. */
-    Beside next() { return this == LEFT ? MIDDLE : values()[ordinal() + 1]; }
+    /** The next place for the number, then back to covering the TV's pill. */
+    Beside next() { return values()[(ordinal() + 1) % values().length]; }
 
     /** The gap between the TV's pill and the number, in dp. */
     static final int GAP_DP = 14;

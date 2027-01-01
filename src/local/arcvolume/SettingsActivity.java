@@ -758,16 +758,15 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             picture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
             picture.setSample(Style.FILL_NUMBER, false);
             LinearLayout v = add(themes, t.title, picture, new Row() {
-                @Override boolean chosen() { return theme == t && !covered() && !beside.bare(); }
-                @Override boolean starts() { return theme == t && !beside.bare(); }
+                @Override boolean chosen() { return theme == t && !covered(); }
+                @Override boolean starts() { return theme == t; }
                 @Override void choose() {
                     theme = t;
-                    beside = Beside.COVER;
                     previewTheme = true;
                     if (covered()) pour = Pour.NONE; // or there'd be nothing to see
                 }
                 @Override void click() {
-                    boolean was = theme == t && !beside.bare(), hid = covered();
+                    boolean was = theme == t, hid = covered();
                     theme = t;
                     if (hid || covered()) { // OK brings the theme back, in the color it had
                         choose();
@@ -784,21 +783,6 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             themeDots[t.ordinal()] = addDots(v, Tint.choices(t));
             v.getLayoutParams().height = dp(THEME_DP);
         }
-        // No pill of its own: the TV's stays, and only the number is added, on it or next to it.
-        LinearLayout none = add(themes, "None: only the number", PillHost.besideThumbnail(this), new Row() {
-            @Override boolean chosen() { return beside.bare(); }
-            @Override void choose() {
-                if (!beside.bare()) beside = Beside.MIDDLE;
-                previewTheme = true;
-            }
-            @Override void click() {
-                beside = beside.bare() ? beside.next() : Beside.MIDDLE;
-                previewTheme = true;
-            }
-            @Override String hint() { return chosen() ? beside.title + ". OK for the next place" : "OK to keep the TV's own pill and add only the number"; }
-        });
-        besideDots = addDots(none, Beside.SPOTS);
-        none.getLayoutParams().height = dp(THEME_DP);
         addValue(themes, "Light by day", null, PillHost.dayThumbnail(this), new Row() {
             @Override boolean chosen() { return false; }
             @Override void choose() { lightByDay = true; }
@@ -923,10 +907,21 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             picture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
             picture.setSample(s, false);
             add(volumes, s.title, picture, new Row() {
-                @Override boolean chosen() { return style == s; }
-                @Override void choose() { style = s; }
+                @Override boolean chosen() { return style == s && !beside.bare(); }
+                @Override boolean starts() { return chosen(); }
+                @Override void choose() {
+                    style = s;
+                    beside = Beside.COVER;
+                }
             });
         }
+        // No pill of its own: the TV's stays, and only the number is added, on it or next to it.
+        besideDots = addDots(add(volumes, "Number only, on the TV's pill", PillHost.besideThumbnail(this), new Cycle() {
+            @Override boolean chosen() { return beside.bare(); }
+            @Override void choose() { if (!beside.bare()) beside = Beside.TOP; }
+            @Override void click() { beside = beside.next(); }
+            @Override String hint() { return chosen() ? beside.title + ". OK for the next place, then off" : "OK to keep the TV's own pill and add only the number"; }
+        }), Beside.SPOTS);
         warningPicture = PillView.volumeSlice(this);
         warningPicture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
         LinearLayout row = add(volumes, "Warn when loud", warningPicture, new Cycle() {
@@ -2237,12 +2232,12 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         for (View v : themes.views) v.setVisibility(on && v != largerRow ? View.GONE : View.VISIBLE); // the size is still a choice
         themeNote.setVisibility(on ? View.VISIBLE : View.GONE);
         animations.replace(on ? DAILY : null);
-        themes.say(on ? "Chosen daily" : beside.bare() ? "None, number " + beside.title.toLowerCase() : titled(theme, lightByDay && !tiles));
+        themes.say(on ? "Chosen daily" : titled(theme, lightByDay && !tiles));
         themes.dot.set(tints[theme.ordinal()]);
-        themes.dot.setVisibility(on || tiles || beside.bare() ? View.GONE : View.VISIBLE);
+        themes.dot.setVisibility(on || tiles ? View.GONE : View.VISIBLE);
         animations.say(on ? "Chosen daily" : rotation == Rotation.OFF ? "Off" : rotation == Rotation.SINGLE ? pour.title
                 : rotation == Rotation.ORDER ? "In order" : "Shuffled");
-        volumes.say(style.title);
+        volumes.say(beside.bare() ? "Number only, " + beside.title.toLowerCase(java.util.Locale.ROOT) : style.title);
         int effects = (glow ? 1 : 0) + (move != Move.NONE ? 1 : 0) + (resize != Resize.NONE ? 1 : 0) + (growNumber && style.number ? 1 : 0)
                 + (rollNumber && style.number ? 1 : 0) + (ripple ? 1 : 0) + (slide ? 1 : 0);
         changes.say(effects == 0 ? "Nothing extra" : effects > 1 ? effects + " effects" : glow ? "Glow" : move == Move.RAISE ? "Raise"
