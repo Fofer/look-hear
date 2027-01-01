@@ -63,6 +63,20 @@ enum Tint {
         return colors;
     }
 
+    /** The colors of the number or icon's own, when not white or the theme's. Gray means none. */
+    static Tint[] own() { return Arrays.copyOfRange(values(), 2, values().length); }
+
+    /** Its name, as the settings say it. */
+    String title() { return name().charAt(0) + name().substring(1).toLowerCase(java.util.Locale.ROOT); }
+
+    static Tint loadText(Context c) { return load(c, Look.key(c, "number_tint"), GRAY); }
+
+    void saveText(Context c) { Style.prefs(c).edit().putString(Look.key(c, "number_tint"), name()).apply(); }
+
+    static Tint loadIcon(Context c) { return load(c, Look.key(c, "icon_tint"), GRAY); }
+
+    void saveIcon(Context c) { Style.prefs(c).edit().putString(Look.key(c, "icon_tint"), name()).apply(); }
+
     /** The one after this, going back to the first after the last. */
     Tint next(Tint[] all) {
         return all[(Arrays.asList(all).indexOf(this) + 1) % all.length];

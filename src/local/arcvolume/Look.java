@@ -45,6 +45,7 @@ final class Look extends ContextWrapper {
     private static void copyFonts(Context c, Look to) {
         for (Theme t : Theme.values()) NumberFont.save(to, t, NumberFont.load(c, t));
         NumberFont.saveMatches(to, NumberFont.matches(c));
+        Tint.loadText(c).saveText(to);
         NumberSize.load(c).save(to);
     }
 
@@ -59,6 +60,7 @@ final class Look extends ContextWrapper {
             Icon.saveCircled(to, animated, Icon.circled(c, animated));
             Icon.saveColored(to, animated, Icon.colored(c, animated));
         }
+        Tint.loadIcon(c).saveIcon(to);
         Style.prefs(c).edit().putBoolean("own_icon@" + input, true).apply();
     }
 

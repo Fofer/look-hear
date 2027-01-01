@@ -343,6 +343,7 @@ public class VolumeNumberService extends AccessibilityService {
         Context fontLook = Look.font(this, input());
         number.setNumberFont(NumberFont.load(fontLook, theme));
         number.setTextMatches(NumberFont.matches(fontLook));
+        number.setTextTint(Tint.loadText(fontLook));
         number.setNumberScale(NumberSize.load(fontLook).scale);
         Context iconLook = Look.icon(this, input());
         Icon icon = Icon.load(iconLook);
@@ -350,6 +351,7 @@ public class VolumeNumberService extends AccessibilityService {
         if (!arc) icon = icon.withoutSoundSystem(iconLook);
         number.setCircle(Icon.circled(iconLook, own != Pour.NONE && !quiet));
         number.setIconMatches(Icon.colored(iconLook, own != Pour.NONE && !quiet));
+        number.setIconTint(Tint.loadIcon(iconLook));
         number.setLook(icon, FormatStyle.load(this).apply(format, FormatStyle.labelsStereo(this)),
                 modes.and(Modes.allowed(this)));
     }

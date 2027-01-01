@@ -82,6 +82,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     private Context iconLook; // where its icon is saved
     private Context fontLook; // and its font
     private boolean textMatches;
+    private Tint numberTint = Tint.GRAY; // a color of the number's own, or gray for none
     private NumberSize numberSize;
     private List<Inputs.Input> plugged = new ArrayList<>();
     private boolean previewQuiet; // while its row is highlighted
@@ -680,6 +681,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         themeFace.setTheme(now, tint);
         themeFace.setNumberFont(fonts[now.ordinal()]);
         themeFace.setTextMatches(textMatches);
+        themeFace.setTextTint(numberTint);
         Pour shown = daily != null ? daily.pour : pour;
         lookFace.set(shown == Pour.NONE ? Pour.AQUARIUM : shown, tint.top);
         lookFace.setAlpha(shown == Pour.NONE ? 0.45f : 1);
@@ -699,6 +701,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         formatFace.setSampleMatch(match());
         iconFace.setNumberFont(fontNow());
         iconFace.setTextMatches(textMatches);
+        iconFace.setTextTint(numberTint);
         formatFace.setLook(Icon.NONE, format.apply(sample, true), Modes.NONE);
     }
 
@@ -833,6 +836,24 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     private void circle(PillView v) {
         v.setCircle(Icon.circled(iconLook, pour != Pour.NONE));
         v.setIconMatches(Icon.colored(iconLook, pour != Pour.NONE));
+        v.setIconTint(Tint.loadIcon(iconLook));
+    }
+
+    /** What the usual color of writing is called, in the theme that's chosen. */
+    private String usualInk() {
+        Theme t = daily != null ? daily.theme : theme;
+        return t == Theme.CONTRAST ? "Yellow" : t == Theme.POCKET ? "Dark green" : t.pale() ? "Black" : "White";
+    }
+
+    /** Where OK goes from a color: the usual one, then the theme's if it has one, then each of the others, then back. */
+    private Tint nextTint(Tint now, boolean matching) {
+        Tint[] own = Tint.own();
+        if (now != Tint.GRAY) return now == own[own.length - 1] ? Tint.GRAY : now.next(own);
+        return matching || match() == 0 ? own[0] : Tint.GRAY;
+    }
+
+    private String colorName(Tint t, boolean matching) {
+        return t != Tint.GRAY ? t.title() : matching && match() != 0 ? "The theme's" : usualInk();
     }
 
     private void addAnimations(LinearLayout list) {
@@ -965,14 +986,18 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             @Override boolean chosen() { return false; }
             @Override void choose() { previewTheme = true; }
             @Override void click() {
-                if (match() != 0) textMatches = !textMatches;
+                boolean matching = textMatches && match() != 0;
+                Tint next = nextTint(numberTint, matching);
+                textMatches = next == Tint.GRAY && numberTint == Tint.GRAY && !matching;
+                numberTint = next;
                 previewTheme = true;
             }
             @Override String hint() {
-                if (match() == 0) return "This can only be plain now";
-                return textMatches ? "OK for white" : "OK to match the theme's color";
+                boolean matching = textMatches && match() != 0;
+                Tint next = nextTint(numberTint, matching);
+                return "OK for " + colorName(next, next == Tint.GRAY && numberTint == Tint.GRAY && !matching).toLowerCase(java.util.Locale.ROOT);
             }
-            @Override String value() { return textMatches && match() != 0 ? "The theme's" : "Plain"; }
+            @Override String value() { return colorName(numberTint, textMatches); }
             @Override boolean text() { return true; }
         });
         for (View v : new View[] {sizeRow, colorRow, fontRow}) v.getLayoutParams().height = dp(LABEL_DP);
@@ -1081,13 +1106,18 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             @Override void click() {
                 ownIcon();
                 previewTheme = true;
-                if (match() != 0) Icon.saveColored(iconLook, pour != Pour.NONE, !Icon.colored(iconLook, pour != Pour.NONE));
+                boolean was = Icon.colored(iconLook, pour != Pour.NONE), matching = was && match() != 0;
+                Tint now = Tint.loadIcon(iconLook), next = nextTint(now, matching);
+                Icon.saveColored(iconLook, pour != Pour.NONE, next == Tint.GRAY && now == Tint.GRAY && !matching);
+                next.saveIcon(iconLook);
             }
             @Override String hint() {
-                return match() == 0 ? "This can only be plain now" : Icon.colored(iconLook, pour != Pour.NONE) ? "OK for white" : "OK to match the theme's color";
+                boolean matching = Icon.colored(iconLook, pour != Pour.NONE) && match() != 0;
+                Tint now = Tint.loadIcon(iconLook), next = nextTint(now, matching);
+                return "OK for " + colorName(next, next == Tint.GRAY && now == Tint.GRAY && !matching).toLowerCase(java.util.Locale.ROOT);
             }
             @Override String value() {
-                return !icon.matches() ? "" : match() != 0 && Icon.colored(iconLook, pour != Pour.NONE) ? "The theme's" : "Plain";
+                return !icon.matches() ? "" : colorName(Tint.loadIcon(iconLook), Icon.colored(iconLook, pour != Pour.NONE));
             }
         });
         explainPlain((LinearLayout) colorIconRow, "Icon color", true);
@@ -1268,13 +1298,18 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         return row;
     }
 
-    /** Says under a color's name why it can only be plain, while it can't match the theme. */
+    /**
+     * Says under a color's name why the theme's color isn't among its choices now. An icon that can't be colored at all
+     * is grayed out, and the remote skips it.
+     */
     private void explainPlain(final LinearLayout row, final String text, final boolean icons) {
         final TextView title = (TextView) row.getChildAt(0);
         values.add(new Runnable() {
             @Override public void run() {
-                String why = icons && !icon.matches() ? icon == Icon.NONE ? "There's no icon to color" : "This icon keeps its own color"
-                        : match() != 0 ? null : pour != Pour.NONE && daily == null ? "Always plain on this animation" : "Only Meter, Outline and Blocks have a color to match";
+                boolean none = icons && !icon.matches();
+                String why = none ? icon == Icon.NONE ? "There's no icon to color" : "This icon keeps its own color"
+                        : match() != 0 ? null : pour != Pour.NONE && daily == null ? "No theme color with this animation" : "Theme color only in Meter, Outline and Blocks";
+                enable(row, !none);
                 if (why == null) title.setText(text); else explain(row, title, text, why);
                 row.getLayoutParams().height = dp(why == null ? LABEL_DP : 48);
                 row.requestLayout();
@@ -1870,6 +1905,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             fonts[t.ordinal()] = NumberFont.load(fontLook, t);
         }
         textMatches = NumberFont.matches(fontLook);
+        numberTint = Tint.loadText(fontLook);
         numberSize = NumberSize.load(fontLook);
         rotation = Rotation.load(look);
         pour = rotation.current(look);
@@ -2121,6 +2157,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             NumberFont.save(fontLook, t, fonts[t.ordinal()]);
         }
         NumberFont.saveMatches(fontLook, textMatches);
+        numberTint.saveText(fontLook);
         numberSize.save(fontLook);
         style.save(this);
         icon.save(iconLook);
@@ -2229,6 +2266,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             themePictures[t.ordinal()].setTheme(t, tints[t.ordinal()]);
             themePictures[t.ordinal()].setNumberFont(fonts[t.ordinal()]);
             themePictures[t.ordinal()].setTextMatches(textMatches);
+            themePictures[t.ordinal()].setTextTint(numberTint);
         }
         enable(fontRow, daily == null && !racing());
         mutePicture.setMuteStyle(MuteStyle.WORD, crossed, muteTint);
@@ -2240,10 +2278,12 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         for (PillView v : written) {
             v.setNumberFont(fontNow());
             v.setTextMatches(textMatches);
+            v.setTextTint(numberTint);
             v.setSampleMatch(match());
         }
         crossedPicture.setNumberFont(fontNow());
         crossedPicture.setTextMatches(textMatches);
+        crossedPicture.setTextTint(numberTint);
         glowPicture.setTint(glowTint);
         warningPicture.setWarnAt(warning.volume);
         warningPicture.set(Style.FILL_NUMBER, warning.volume, 100, false);
@@ -2294,6 +2334,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         to.pill.setTheme(now, daily != null ? daily.tint : tints[now.ordinal()]);
         to.pill.setNumberFont(fonts[now.ordinal()]);
         to.pill.setTextMatches(textMatches);
+        to.pill.setTextTint(numberTint);
         to.pill.setNumberScale(numberSize.scale);
         to.pill.setWarnAt(warns ? warning.volume : 0);
         boolean tv = always && !VolumeNumberService.isArcActive(getSystemService(AudioManager.class));

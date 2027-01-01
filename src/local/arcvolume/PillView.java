@@ -658,8 +658,24 @@ class PillView extends View {
     }
 
     private int iconInk(Icon icon) {
+        if (iconTint != Tint.GRAY && icon.matches() && !colored()) return own(iconTint);
         return iconMatches && icon.matches() ? matched() : ink();
     }
+
+    private Tint textTint = Tint.GRAY, iconTint = Tint.GRAY; // colors of their own, or gray for none
+
+    void setTextTint(Tint t) {
+        textTint = t;
+        invalidate();
+    }
+
+    void setIconTint(Tint t) {
+        iconTint = t;
+        invalidate();
+    }
+
+    /** A color of its own, darker on a pale pill so it can be read. */
+    private int own(Tint t) { return theme.pale() ? t.bottom : t.top; }
 
     private boolean textMatches;
 
@@ -672,6 +688,7 @@ class PillView extends View {
     /** Not on the loud warning, where it would be red on red. */
     private int textInk() {
         if (bare()) return bareInk();
+        if (textTint != Tint.GRAY && !colored() && (slice >= 0 || !loud())) return own(textTint);
         return textMatches && (slice >= 0 || !loud()) ? matched() : ink();
     }
 
@@ -679,6 +696,7 @@ class PillView extends View {
     private int bareInk() {
         if (loud()) return SLASH;
         if (colored()) return mutePill();
+        if (textTint != Tint.GRAY) return textTint.top;
         int color = textMatches ? matched() : 0;
         return color != 0 && color != ink() ? color : 0xFFFFFFFF;
     }
