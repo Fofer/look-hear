@@ -135,6 +135,13 @@ public class VolumeNumberService extends AccessibilityService {
     };
 
     private SonosWatch sonosWatch; // hears the Sonos's own volume, if there is one
+    private static final long SETTLE_MS = 900;
+    private long tvChangedAt = -SETTLE_MS; // when the TV last said its volume changed
+    private int waitingVolume;
+    private boolean waitingMuted;
+    private final Runnable settled = new Runnable() {
+        @Override public void run() { fromSonos(waitingVolume, waitingMuted); }
+    };
 
     /** Starts listening to the Sonos, or starts again, as it may have a new address. */
     private void watchSonos() {
@@ -156,6 +163,16 @@ public class VolumeNumberService extends AccessibilityService {
      */
     private void fromSonos(int volume, boolean muted) {
         if (!on(this) || sonosWatch == null) return;
+        // While the TV's volume is changing, the Sonos's announcements lag a step or two behind, and showing them would
+        // make the number jump back and forth. So the last one waits until the presses stop, and shows only if it differs.
+        long since = SystemClock.uptimeMillis() - tvChangedAt;
+        if (since < SETTLE_MS) {
+            waitingVolume = volume;
+            waitingMuted = muted;
+            handler.removeCallbacks(settled);
+            handler.postDelayed(settled, SETTLE_MS - since);
+            return;
+        }
         android.os.PowerManager power = getSystemService(android.os.PowerManager.class);
         if (power != null && !power.isInteractive()) return; // not while the TV is off
         VolumeLog.read(volume, muted);
@@ -190,6 +207,7 @@ public class VolumeNumberService extends AccessibilityService {
                 return;
             }
             if (intent.getIntExtra(EXTRA_STREAM, -1) != AudioManager.STREAM_MUSIC) return;
+            tvChangedAt = SystemClock.uptimeMillis();
             if (VOLUME_CHANGED.equals(intent.getAction())) {
                 VolumeLog.announced(intent.getIntExtra(EXTRA_BEFORE, -1), intent.getIntExtra(EXTRA_VALUE, -1), intent.getIntExtra(EXTRA_FLAGS, -1));
             }

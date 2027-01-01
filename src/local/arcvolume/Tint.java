@@ -179,6 +179,13 @@ enum Tint {
                     canvas.drawCircle(x, y, r, paint);
                     r -= dp;
                 }
+                int[] stops = t.gradient();
+                if (stops != null) { // a little gradient, so it's clear it isn't one color
+                    paint.setShader(new android.graphics.LinearGradient(x, y - r, x, y + r, stops, null, android.graphics.Shader.TileMode.CLAMP));
+                    canvas.drawCircle(x, y, r, paint);
+                    paint.setShader(null);
+                    continue;
+                }
                 paint.setColor(t.bottom);
                 canvas.drawCircle(x, y, r, paint);
             }

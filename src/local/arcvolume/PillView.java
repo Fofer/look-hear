@@ -381,10 +381,8 @@ class PillView extends View {
         paint.setColor(levelColor());
         if (pour == Pour.SAND && !loud()) paint.setShader(sandTexture());
         else if (theme == Theme.FILL && tint.gradient() != null && !loud() && !material()) {
-            // A gradient that drifts up slowly, round and round, while the pill shows. Thumbnails keep still.
-            float tall = getHeight() > 0 ? getHeight() : h, drift = slice >= 0 ? 0 : (SystemClock.uptimeMillis() % 9000) / 9000f;
-            paint.setShader(new LinearGradient(0, -drift * 2 * tall, 0, (1 - drift * 2) * tall, tint.gradient(), null, Shader.TileMode.MIRROR));
-            if (slice < 0) postInvalidateOnAnimation();
+            // A gradient the height of the pill that stays put, so more of it shows the louder it is.
+            paint.setShader(new LinearGradient(0, 0, 0, h, tint.gradient(), null, Shader.TileMode.CLAMP));
         } else if (theme == Theme.FILL || (lightColored() && !loud()) || (material() && !loud())) {
             paint.setShader(new LinearGradient(0, top, 0, h, levelTop(), levelBottom(), Shader.TileMode.CLAMP));
         }
