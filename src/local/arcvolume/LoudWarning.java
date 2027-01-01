@@ -10,6 +10,8 @@ import android.view.View;
 
 /** Volumes, in percent, from which the pill can start to warn, and its color from each one up. */
 enum LoudWarning {
+    AT_30(30, 0xFFD6CF3A, 0xFFA59F12, 0xFF3D3A00, 0xFF292700, 0xFFF4F0B0, 0xFFFAF8D9),
+    AT_40(40, 0xFFE3BF2C, 0xFFB5920C, 0xFF453500, 0xFF2E2300, 0xFFFFEDB0, 0xFFFFF6D9),
     AT_50(50, 0xFFE0B020, 0xFFB38600, 0xFF4D3A00, 0xFF332600, 0xFFFFEBB0, 0xFFFFF5D9),
     AT_60(60, 0xFFFF9A3D, 0xFFD9661A, 0xFF733000, 0xFF4D2000, 0xFFFFD2A6, 0xFFFFE6CF),
     AT_70(70, 0xFFFF6A2B, 0xFFC94410, 0xFF701C00, 0xFF4A1200, 0xFFFFBFA3, 0xFFFFDFD1),
@@ -31,7 +33,7 @@ enum LoudWarning {
 
     /** The color for a volume in percent, hotter the louder it is. */
     static LoudWarning at(float volume) {
-        LoudWarning hottest = AT_50;
+        LoudWarning hottest = values()[0];
         for (LoudWarning w : values()) if (volume >= w.volume) hottest = w;
         return hottest;
     }

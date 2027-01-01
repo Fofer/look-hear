@@ -823,6 +823,9 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         v.setIconTint(Tint.loadIcon(iconLook));
     }
 
+    /** Whether the number shows, so its size, color and font mean something. */
+    private boolean numbered() { return style.number || beside.bare(); }
+
     /** What the usual color of writing is called, in the theme that's chosen. */
     private String usualInk() {
         Theme t = daily != null ? daily.theme : theme;
@@ -834,6 +837,22 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         Tint[] own = Tint.own();
         if (now != Tint.GRAY) return now == own[own.length - 1] ? Tint.GRAY : now.next(own);
         return matching || match() == 0 ? own[0] : Tint.GRAY;
+    }
+
+    private Tint.Dots numberDots, iconDots;
+
+    /** The dots for a color: the usual white first, then the colors of their own. */
+    private static Tint[] inkChoices() {
+        Tint[] own = Tint.own(), all = new Tint[own.length + 1];
+        all[0] = Tint.WHITE;
+        System.arraycopy(own, 0, all, 1, own.length);
+        return all;
+    }
+
+    /** The dot for a color: its own, the theme's, or the usual white. */
+    private Tint inkDot(Tint t, boolean matching) {
+        if (t != Tint.GRAY) return t;
+        return matching && match() != 0 ? tints[(daily != null ? daily.theme : theme).ordinal()] : Tint.WHITE;
     }
 
     private String colorName(Tint t, boolean matching) {
@@ -924,20 +943,28 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         }), Beside.SPOTS);
         warningPicture = PillView.volumeSlice(this);
         warningPicture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
-        LinearLayout row = add(volumes, "Warn when loud", warningPicture, new Cycle() {
+        LinearLayout row = add(volumes, "Warn when loud", warningPicture, new Toggle() {
             @Override boolean chosen() { return warns; }
             @Override void choose() { warns = previewLoud = true; }
             @Override void click() {
-                // OK turns it on, then goes through the volumes, then turns it off.
-                if (warns) {
-                    warning = warning.next();
-                    warns = warning != LoudWarning.AT_50;
-                } else {
-                    warns = true;
-                }
+                warns = !warns;
                 previewLoud = warns;
             }
-            @Override String hint() { return chosen() ? "From " + warning.volume + " percent. OK for the next one, then off" : super.hint(); }
+        });
+        // What counts as loud is up to each home, so it has a line of its own.
+        final LinearLayout from = addValue(volumes, "Loud from", null, null, new Row() {
+            @Override boolean chosen() { return false; }
+            @Override void choose() { previewLoud = true; }
+            @Override void click() {
+                warning = warning.next();
+                previewLoud = true;
+            }
+            @Override String hint() { return "OK for " + warning.next().volume; }
+            @Override String value() { return String.valueOf(warning.volume); }
+        });
+        from.getLayoutParams().height = dp(LABEL_DP);
+        values.add(new Runnable() {
+            @Override public void run() { enable(from, warns); }
         });
         warningWedge = new LoudWarning.Wedge(this);
         LinearLayout.LayoutParams wedge = new LinearLayout.LayoutParams(dp(LoudWarning.Wedge.WIDTH_DP), dp(16));
@@ -992,10 +1019,11 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
                 Tint next = nextTint(numberTint, matching);
                 return "OK for " + colorName(next, next == Tint.GRAY && numberTint == Tint.GRAY && !matching).toLowerCase(java.util.Locale.ROOT);
             }
-            @Override String value() { return colorName(numberTint, textMatches); }
+            @Override String value() { return ""; }
             @Override boolean text() { return true; }
         });
         for (View v : new View[] {sizeRow, colorRow, fontRow}) v.getLayoutParams().height = dp(LABEL_DP);
+        numberDots = addDots((LinearLayout) colorRow, inkChoices());
         explainPlain((LinearLayout) colorRow, "Number color", false);
     }
 
@@ -1112,9 +1140,10 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
                 return "OK for " + colorName(next, next == Tint.GRAY && now == Tint.GRAY && !matching).toLowerCase(java.util.Locale.ROOT);
             }
             @Override String value() {
-                return !icon.matches() ? "" : colorName(Tint.loadIcon(iconLook), Icon.colored(iconLook, pour != Pour.NONE));
+                return "";
             }
         });
+        iconDots = addDots((LinearLayout) colorIconRow, inkChoices());
         explainPlain((LinearLayout) colorIconRow, "Icon color", true);
         circleRow.getLayoutParams().height = dp(LABEL_DP);
     }
@@ -1301,10 +1330,11 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         final TextView title = (TextView) row.getChildAt(0);
         values.add(new Runnable() {
             @Override public void run() {
-                boolean none = icons && !icon.matches();
-                String why = none ? icon == Icon.NONE ? "There's no icon to color" : "This icon keeps its own color"
-                        : match() != 0 ? null : pour != Pour.NONE && daily == null ? "No theme color with this animation" : "Theme color only in Meter, Outline and Blocks";
+                boolean none = icons ? !icon.matches() : !numbered();
+                String why = !none ? null : !icons ? "There's no number in this style" : icon == Icon.NONE ? "There's no icon to color" : "This icon keeps its own color";
                 enable(row, !none);
+                if (icons) iconDots.choose(inkDot(Tint.loadIcon(iconLook), Icon.colored(iconLook, pour != Pour.NONE)));
+                else numberDots.choose(inkDot(numberTint, textMatches));
                 if (why == null) title.setText(text); else explain(row, title, text, why);
                 row.getLayoutParams().height = dp(why == null ? LABEL_DP : 48);
                 row.requestLayout();
@@ -2263,7 +2293,8 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             themePictures[t.ordinal()].setTextMatches(textMatches);
             themePictures[t.ordinal()].setTextTint(numberTint);
         }
-        enable(fontRow, daily == null && !racing());
+        enable(fontRow, daily == null && !racing() && numbered());
+        enable(sizeRow, numbered());
         mutePicture.setMuteStyle(MuteStyle.WORD, crossed, muteTint);
         crossedPicture.setLook(icon, Format.NONE, Modes.NONE);
         circle(crossedPicture);
