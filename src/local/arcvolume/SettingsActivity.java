@@ -1472,6 +1472,14 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
                 }
             }).getLayoutParams().height = dp(LABEL_DP);
         }
+        addSwitch(labels, "Switch them with OK", null, null, new Toggle() {
+            @Override boolean chosen() { return VolumeNumberService.remoteModes(SettingsActivity.this); }
+            @Override void choose() { }
+            @Override void click() { VolumeNumberService.saveRemoteModes(SettingsActivity.this, !chosen()); }
+            @Override String hint() {
+                return chosen() ? "OK to turn it off" : "With a Sonos, OK while the pill is showing opens Night Sound and Speech Enhancement";
+            }
+        }).getLayoutParams().height = dp(LABEL_DP);
     }
 
     /** The warning when it's loud, with Volume as it's about the volume. */

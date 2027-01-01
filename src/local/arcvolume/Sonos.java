@@ -192,6 +192,26 @@ class Sonos extends SoundSystem {
         return new Modes(wanted.night && setting(address, "NightMode") > 0, speech);
     }
 
+    /** Turns Night Sound on or off. Whether the player said it did. */
+    static boolean setNight(String address, boolean on) { return change(address, "NightMode", on ? 1 : 0); }
+
+    /** Turns Speech Enhancement on or off. Ultra soundbars have a switch of its own and keep their level. */
+    static boolean setSpeech(String address, boolean on) {
+        if (setting(address, "SpeechEnhanceEnabled") >= 0) {
+            if (on && setting(address, "DialogLevel") <= 0) change(address, "DialogLevel", 1);
+            return change(address, "SpeechEnhanceEnabled", on ? 1 : 0);
+        }
+        return change(address, "DialogLevel", on ? 1 : 0);
+    }
+
+    private static boolean change(String address, String name, int value) {
+        String body = "<?xml version=\"1.0\"?><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\""
+                + " s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>"
+                + "<u:SetEQ xmlns:u=\"" + RENDERING + "\"><InstanceID>0</InstanceID><EQType>" + name + "</EQType>"
+                + "<DesiredValue>" + value + "</DesiredValue></u:SetEQ></s:Body></s:Envelope>";
+        return fetch(address, "/MediaRenderer/RenderingControl/Control", RENDERING + "#SetEQ", body).contains("SetEQResponse");
+    }
+
     private static int setting(String address, String name) {
         return ask(address, "/MediaRenderer/RenderingControl/Control", RENDERING, "GetEQ",
                 "<InstanceID>0</InstanceID><EQType>" + name + "</EQType>", VALUE);

@@ -131,6 +131,7 @@ public class VolumeNumberService extends AccessibilityService {
         @Override public void onSharedPreferenceChanged(SharedPreferences p, String key) {
             if ("soundbar_manual".equals(key)) watchSonos(); // a new address to listen to
             if ("denon_live".equals(key)) watchDenon();
+            if (REMOTE_MODES.equals(key)) catchKeys();
             if ("on".equals(key) || "mute_badge".equals(key) || "mute_timed".equals(key) || "mute_breathe".equals(key)) {
                 hideBadge();
                 if (number == null) showBadge();
@@ -161,6 +162,136 @@ public class VolumeNumberService extends AccessibilityService {
             }
         });
         denonWatch.start();
+    }
+
+    static final String REMOTE_MODES = "remote_modes";
+    private static final long PANEL_IDLE_MS = 6000;
+
+    /** Whether OK, while the pill is showing, opens Night Sound and Speech Enhancement to switch them. */
+    static boolean remoteModes(Context c) { return Style.prefs(c).getBoolean(REMOTE_MODES, false); }
+
+    static void saveRemoteModes(Context c, boolean on) { Style.prefs(c).edit().putBoolean(REMOTE_MODES, on).apply(); }
+
+    private ModesPanel panel; // open, or null
+    private String panelAddress;
+    private boolean okCaught; // whether the last OK opened the panel, so its letting go is ours too
+    private final java.util.concurrent.ExecutorService asker = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private final Runnable closePanel = new Runnable() {
+        @Override public void run() { closePanel(); }
+    };
+
+    /** Asks to see the remote's buttons only while that's on, so otherwise nothing is in their way. */
+    private void catchKeys() {
+        AccessibilityServiceInfo info = getServiceInfo();
+        if (info == null) return;
+        if (remoteModes(this)) info.flags |= AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
+        else info.flags &= ~AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
+        setServiceInfo(info);
+    }
+
+    private static boolean isOk(int code) {
+        return code == android.view.KeyEvent.KEYCODE_DPAD_CENTER || code == android.view.KeyEvent.KEYCODE_ENTER
+                || code == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER;
+    }
+
+    /**
+     * OK while the pill is showing opens the panel, and then up, down, OK and Back are its. Anything else closes it and
+     * goes on as usual. Without a Sonos, or with the pill gone, every button is the TV's.
+     */
+    @Override protected boolean onKeyEvent(android.view.KeyEvent e) {
+        int code = e.getKeyCode();
+        boolean down = e.getAction() == android.view.KeyEvent.ACTION_DOWN;
+        if (panel != null) {
+            boolean mine = isOk(code) || code == android.view.KeyEvent.KEYCODE_DPAD_UP || code == android.view.KeyEvent.KEYCODE_DPAD_DOWN
+                    || code == android.view.KeyEvent.KEYCODE_BACK || code == android.view.KeyEvent.KEYCODE_DPAD_LEFT;
+            if (!mine) {
+                if (down) closePanel();
+                return false;
+            }
+            if (!down || e.getRepeatCount() > 0) return true;
+            handler.removeCallbacks(closePanel);
+            handler.postDelayed(closePanel, PANEL_IDLE_MS);
+            if (code == android.view.KeyEvent.KEYCODE_DPAD_UP) panel.move(-1);
+            else if (code == android.view.KeyEvent.KEYCODE_DPAD_DOWN) panel.move(1);
+            else if (isOk(code)) toggleMode();
+            else closePanel();
+            return true;
+        }
+        if (!isOk(code)) return false;
+        if (!down) {
+            boolean was = okCaught;
+            okCaught = false;
+            return was;
+        }
+        if (e.getRepeatCount() > 0) return okCaught;
+        okCaught = false;
+        if (!remoteModes(this) || number == null || !arc || sonosWatch == null || sonosWatch.address() == null) return false;
+        okCaught = true;
+        Log.i(TAG, "remote modes: OK while the pill is showing, opening the panel");
+        openPanel(sonosWatch.address());
+        return true;
+    }
+
+    private void openPanel(final String address) {
+        panelAddress = address;
+        panel = new ModesPanel(this);
+        WindowManager.LayoutParams p = new WindowManager.LayoutParams(dp(ModesPanel.WIDTH_DP), dp(ModesPanel.HEIGHT_DP),
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT);
+        p.gravity = Gravity.RIGHT | Gravity.CENTER_VERTICAL;
+        p.x = dp(rightDp() + Spot.left(this) + PillView.WIDTH_DP + 16); // just to the left of the pill
+        p.y = dp(Spot.down(this));
+        windows.addView(panel, p);
+        handler.removeCallbacks(hide); // the pill stays while this is open
+        handler.postDelayed(closePanel, PANEL_IDLE_MS);
+        panel.setBusy();
+        final ModesPanel asking = panel;
+        asker.execute(new Runnable() {
+            @Override public void run() {
+                final Modes now = Sonos.modes(address, new Modes(true, true));
+                handler.post(new Runnable() {
+                    @Override public void run() { if (panel == asking) panel.set(now); }
+                });
+            }
+        });
+    }
+
+    private void toggleMode() {
+        final Modes was = panel.modes();
+        if (was == null) return; // still asking
+        final boolean night = panel.at() == 0, on = !(night ? was.night : was.speech);
+        final String address = panelAddress;
+        final ModesPanel asking = panel;
+        panel.setBusy();
+        asker.execute(new Runnable() {
+            @Override public void run() {
+                if (night) Sonos.setNight(address, on); else Sonos.setSpeech(address, on);
+                final Modes now = Sonos.modes(address, new Modes(true, true));
+                handler.post(new Runnable() {
+                    @Override public void run() {
+                        if (panel == asking) panel.set(now);
+                        modes = now; // the pill's icons follow
+                        if (number != null) updateLook();
+                    }
+                });
+            }
+        });
+    }
+
+    private void closePanel() {
+        handler.removeCallbacks(closePanel);
+        if (panel == null) return;
+        try {
+            windows.removeView(panel);
+        } catch (IllegalArgumentException gone) {
+            // Already gone.
+        }
+        panel = null;
+        if (number != null) {
+            handler.removeCallbacks(hide);
+            handler.postDelayed(hide, 1500); // a moment to see the icons change
+        }
     }
 
     /** Starts listening to the Sonos, or starts again, as it may have a new address. */
@@ -267,6 +398,7 @@ public class VolumeNumberService extends AccessibilityService {
         watch();
         watchSonos();
         watchDenon();
+        catchKeys();
         prepareSoon();
         WakeJob.ensureScheduled(this);
         Log.i(TAG, "ready, arc=" + isArcActive());
@@ -569,6 +701,7 @@ public class VolumeNumberService extends AccessibilityService {
     private int x() { return dp(rightDp() + Spot.left(this) + PillView.WIDTH_DP / 2 - PillHost.WINDOW_WIDTH_DP / 2); }
 
     private void hideNumber() {
+        if (panel != null) closePanel();
         handler.removeCallbacks(hide);
         handler.removeCallbacks(poll);
         if (number == null) return;
