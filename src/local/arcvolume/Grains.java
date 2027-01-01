@@ -5,6 +5,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.os.SystemClock;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 
@@ -24,7 +25,53 @@ final class Grains {
     private static final class Gush {
         long start, end;
         float beat, wander, wide; // how it wobbles
+        float glug, glugs; // how much it comes in pulses, and how many a second
+        float apart; // how far down it starts to break up, in dp
+        float splash, many, lean; // how hard and how much it splashes, and how much more to one side, from -1 to 1
+        float run; // how far the puddle spreads, next to the most
         boolean landed;
+    }
+
+    /** Ways a liquid can pour. Each has its turn before any comes again, as the race car's crashes do. */
+    private static final int STEADY = 0, GLUG = 1, SPLASHY = 2, TRICKLE = 3, KINDS = 4;
+    private static final List<Integer> kinds = new ArrayList<>();
+    private static int lastKind = -1;
+
+    private int nextKind() {
+        if (kinds.isEmpty()) {
+            for (int i = 0; i < KINDS; i++) kinds.add(i);
+            Collections.shuffle(kinds, random);
+            if (kinds.get(KINDS - 1) == lastKind) Collections.swap(kinds, 0, KINDS - 1);
+        }
+        return lastKind = kinds.remove(kinds.size() - 1);
+    }
+
+    private float between(float from, float to) { return from + (to - from) * random.nextFloat(); }
+
+    /** Picks how this one pours, a little different from the last. */
+    private void style(Gush g) {
+        g.beat = 11 + 7 * random.nextFloat();
+        g.wander = 6 * random.nextFloat();
+        g.lean = between(-0.45f, 0.45f);
+        g.glugs = between(4, 6.5f);
+        switch (nextKind()) {
+            case GLUG: // comes out in gulps, like from a bottle
+                g.wide = between(1, 1.3f); g.glug = between(0.35f, 0.55f); g.apart = between(45, 65);
+                g.splash = between(1, 1.25f); g.many = between(0.9f, 1.2f); g.run = between(0.8f, 1);
+                break;
+            case SPLASHY: // fast and wide, breaking up early and splashing far
+                g.wide = between(1.1f, 1.35f); g.glug = between(0.05f, 0.15f); g.apart = between(32, 48);
+                g.splash = between(1.2f, 1.45f); g.many = between(1.2f, 1.5f); g.run = 1;
+                g.lean = between(-0.7f, 0.7f);
+                break;
+            case TRICKLE: // thin and careful
+                g.wide = between(0.6f, 0.8f); g.glug = between(0, 0.08f); g.apart = between(70, 95);
+                g.splash = between(0.55f, 0.75f); g.many = between(0.5f, 0.7f); g.run = between(0.55f, 0.75f);
+                break;
+            default: // steady
+                g.wide = between(0.85f, 1.15f); g.glug = between(0, 0.1f); g.apart = between(55, 75);
+                g.splash = between(0.8f, 1); g.many = between(0.85f, 1.05f); g.run = between(0.75f, 0.95f);
+        }
     }
 
     private final List<Grain> grains = new ArrayList<>(); // or drops of a splash
@@ -35,6 +82,7 @@ final class Grains {
     private final float dp;
     private final boolean floor;
     private float pool, spread, clock; // the puddle's depth from 0 to 1, how far it has run in dp, and seconds for its ripples
+    private float run = 0.85f; // how far the last pour's puddle spreads, next to the most
     private long last, until;
     private float due;
     private boolean water, melting;
@@ -63,9 +111,7 @@ final class Grains {
                 Gush g = new Gush();
                 g.start = now;
                 g.end = now + ms;
-                g.beat = 11 + 7 * random.nextFloat();
-                g.wander = 6 * random.nextFloat();
-                g.wide = 0.8f + 0.5f * random.nextFloat();
+                style(g);
                 gushes.add(g);
             }
         }
@@ -166,10 +212,10 @@ final class Grains {
         return d;
     }
 
-    /** A crown of this many drops, thrown up and out to both sides. */
-    private void crown(float x, float to, int many, float strong) {
+    /** A crown of this many drops, thrown up and out to both sides, more to one side if it leans. */
+    private void crown(float x, float to, int many, float strong, float lean) {
         for (int i = 0; i < many && grains.size() < 260; i++) {
-            float side = (i % 2 == 0 ? 1 : -1) * (12 + 85 * random.nextFloat()), big = random.nextFloat();
+            float side = (random.nextFloat() < 0.5f + lean / 2 ? 1 : -1) * (12 + 85 * random.nextFloat()), big = random.nextFloat();
             drop(x + side * 0.05f * dp, to, side * strong, (90 + 240 * random.nextFloat()) * strong, 0.45f + 1.25f * big * big);
         }
     }
@@ -178,8 +224,11 @@ final class Grains {
     private void drawPool(Canvas canvas, float time, float x, float to) {
         clock += time;
         boolean fed = false;
-        for (Gush g : gushes) fed |= g.landed;
-        spread += ((fed ? 40 : REACH - 4) - spread) * Math.min(1, (fed ? 3.2f : 1.6f) * time);
+        for (Gush g : gushes) {
+            fed |= g.landed;
+            run = g.run;
+        }
+        spread += ((fed ? 40 * run : (REACH - 4) * Math.min(1, run + 0.15f)) - spread) * Math.min(1, (fed ? 3.2f : 1.6f) * time);
         if (!fed) pool -= (0.4f + 1.5f * pool) * time;
         if (pool <= 0.01f) {
             pool = spread = 0;
@@ -239,7 +288,7 @@ final class Grains {
         float head = Math.min(to, from + fallen((now - g.start) / 1000f));
         float tail = now < g.end ? from : from + fallen((now - g.end) / 1000f);
         if (tail >= to) {
-            if (floor) crown(x, to, 16, 0.8f); // the last of it
+            if (floor) crown(x, to, Math.round(16 * g.many), 0.8f * g.splash, g.lean); // the last of it
             return false;
         }
         int steps = Math.max(2, Math.round((head - tail) / (1.5f * dp)));
@@ -248,9 +297,10 @@ final class Grains {
             float y = tail + (head - tail) * i / steps, taken = fall(y - from);
             float left = now / 1000f - taken; // when this bit left, so its wobble falls along with it
             float speed = START + GRAVITY * taken;
-            float apart = Math.min(1.5f, Math.max(0, (y - from) / dp - 55) / 60);
+            float apart = Math.min(1.5f, Math.max(0, (y - from) / dp - g.apart) / 60);
             float wobble = (float) (Math.sin(left * g.beat * 6.28 + g.wander) + 0.5 * Math.sin(left * g.beat * 10.3));
-            wide[i] = halfWidth * g.wide * (float) Math.sqrt(START / speed) * Math.max(0, 1 + (0.12f + apart) * wobble);
+            float gulp = 1 + g.glug * (float) Math.sin(left * g.glugs * 6.28 + g.wander);
+            wide[i] = halfWidth * g.wide * gulp * (float) Math.sqrt(START / speed) * Math.max(0, 1 + (0.12f + apart) * wobble);
             float end = Math.min(y - tail, head < to ? head - y : 99 * dp); // round ends
             wide[i] *= Math.min(1, (float) Math.sqrt(Math.max(0, end) / (2.5f * dp)) + (tail == from ? 1 : 0) * (y - from < 3 * dp ? 1 : 0));
             middle[i] = x + 0.5f * dp * (float) Math.sin(left * 9 + g.wander) * Math.min(1, taken * 5);
@@ -265,18 +315,18 @@ final class Grains {
         paint.setColor(stream[2]);
         canvas.drawPath(shape, paint);
         if (head >= to && floor) {
-            if (!g.landed) crown(x, to, 26, 1.05f);
+            if (!g.landed) crown(x, to, Math.round(26 * g.many), 1.05f * g.splash, g.lean);
             g.landed = true;
             pool = Math.min(1, pool + 2.6f * time);
-            due += 105 * time;
-            crown(x, to, (int) due, 0.55f + 0.4f * random.nextFloat());
+            due += 105 * time * g.many;
+            crown(x, to, (int) due, (0.55f + 0.4f * random.nextFloat()) * g.splash, g.lean);
             due -= (int) due;
         } else if (head >= to && random.nextInt(3) > 0) {
             Grain d = new Grain();
             d.x = x + (random.nextFloat() - 0.5f) * 3 * dp;
             d.y = to;
             d.down = -(35 + 85 * random.nextFloat() * random.nextFloat()) * dp;
-            d.across = (float) random.nextGaussian() * 26 * dp;
+            d.across = ((float) random.nextGaussian() + g.lean) * 26 * g.splash * dp;
             d.size = (0.35f + 0.6f * random.nextFloat()) * dp;
             d.color = stream[3];
             grains.add(d);

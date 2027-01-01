@@ -21,6 +21,22 @@ final class DrinkScene extends Scene {
     private final float least, most; // foam, in dp
     private final float[][] trails = new float[7][3]; // across, width, length
     private float foam, foaming, tilt, tilting, waves, phase, due, wet, wetTop, last;
+    private float heady = 1, fizzing = 1; // this pour's foam, next to the usual, and its bubbles
+
+    /** How much foam a pour makes, from a little to a lot. Each has its turn, so two in a row are never alike. */
+    private static final float[] HEADS = {0.45f, 0.75f, 1, 1.22f};
+    private static final List<Integer> heads = new ArrayList<>();
+    private static int lastHead = -1;
+
+    private float nextHead() {
+        if (heads.isEmpty()) {
+            for (int i = 0; i < HEADS.length; i++) heads.add(i);
+            java.util.Collections.shuffle(heads, random);
+            if (heads.get(HEADS.length - 1) == lastHead) java.util.Collections.swap(heads, 0, HEADS.length - 1);
+        }
+        lastHead = heads.remove(heads.size() - 1);
+        return HEADS[lastHead] + between(-0.07f, 0.07f);
+    }
 
     DrinkScene(float dp, int high, Pour drink) {
         super(dp, high);
@@ -87,7 +103,11 @@ final class DrinkScene extends Scene {
     }
 
     @Override void land() {
-        foaming = between(0.55f, 0.9f);
+        foaming = between(0.45f, 1);
+        if (frothy > 0 && !legs) {
+            heady = nextHead();
+            fizzing = between(0.7f, 1.4f);
+        }
         slosh(legs ? 1.5f : 1);
     }
 
@@ -108,7 +128,7 @@ final class DrinkScene extends Scene {
         tilt += tilting * time;
         waves *= (float) Math.exp(-1.5f * time);
         foaming -= time;
-        if (foaming > 0) foam += (most - foam) * (1 - (float) Math.exp(-3.2f * time));
+        if (foaming > 0) foam += (least + (most - least) * heady - foam) * (1 - (float) Math.exp(-3.2f * time));
         else foam += (least - foam) * (1 - (float) Math.exp(-settle * time));
         float top = h * (1 - level), tall = h - top;
         last = top;
@@ -188,7 +208,7 @@ final class DrinkScene extends Scene {
     }
 
     private void drawBubbles(Canvas canvas, float top, float time) {
-        due += time * (fizzy + 2.2f * Math.max(0, foam - least)) * Math.min(1, (h - top) / (40 * dp) + 0.3f);
+        due += time * (fizzy * fizzing + 2.2f * Math.max(0, foam - least)) * Math.min(1, (h - top) / (40 * dp) + 0.3f);
         for (; due >= 1; due--) {
             if (bubbles.size() > 110) continue;
             boolean stream = random.nextInt(3) > 0;
