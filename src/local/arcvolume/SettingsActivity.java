@@ -1270,11 +1270,15 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         return d;
     }
 
+    private boolean builtWithSonos; // whether the Icon choices were made with the Sonos ones
+
     private void addIcons(LinearLayout list) {
         icons = new Section(list, "Icon");
+        builtWithSonos = hasSonos();
         for (final Icon i : Icon.values()) {
             if (i == Icon.ORIGINAL) addExtras();
             if (i.extra()) continue;
+            if ((i == Icon.SONOS || i == Icon.MY_SONOS) && !builtWithSonos) continue; // its logo and picture, only with one
             final PillView picture = PillView.iconSlice(this);
             picture.setLook(i, Format.NONE, Modes.NONE);
             if (i == Icon.SONOS_TEXT) values.add(new Runnable() { // says Text until there are words of one's own, so it isn't mistaken for the Sonos logo
@@ -1295,13 +1299,10 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
                     return super.hint();
                 }
             });
-            if (i == Icon.SONOS || i == Icon.MY_SONOS) values.add(new Runnable() { // only with a Sonos, whose logo or picture it is
-                @Override public void run() { enable(iconRow, hasSonos()); }
-            });
             iconPictures[i.ordinal()] = picture;
             written.add(picture);
         }
-        grid(icons, icons.views.size(), 3, 92, 1.2f); // three and three, like the others
+        grid(icons, icons.views.size(), builtWithSonos ? 3 : 2, 92, 1.2f); // three and three, or two and two without a Sonos
         circleRow = addSwitch(icons, "Background circle", null, null, new Toggle() {
             @Override boolean chosen() { return icon.round() && Icon.circled(iconLook, pour != Pour.NONE); }
             @Override void choose() { }
@@ -2251,6 +2252,10 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
 
     @Override protected void onResume() {
         super.onResume();
+        if (icons != null && hasSonos() != builtWithSonos) { // a Sonos was found or chosen, or is gone: Icon's choices change
+            recreate();
+            return;
+        }
         screen = this;
         makeWay();
         boolean on = VolumeNumberService.enabled(this);
