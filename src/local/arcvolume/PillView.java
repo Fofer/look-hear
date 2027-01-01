@@ -1405,6 +1405,20 @@ class PillView extends View {
     private Bitmap cells;
     private boolean drawingCells;
 
+    /** The Sonos's own picture, as its outline in the icon's color. A pair of speakers until the picture is known. */
+    private void drawMySonos(Canvas canvas, float x) {
+        Bitmap b = SonosPicture.get(getContext());
+        if (b == null) {
+            drawShape(canvas, Shapes.of(Icon.PAIR), x);
+            return;
+        }
+        float most = 32 * dp, tall = 20 * dp, scale = Math.min(most / b.getWidth(), tall / b.getHeight());
+        float w = b.getWidth() * scale, h = b.getHeight() * scale, y = iconY() * dp;
+        Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        ink.setColorFilter(new android.graphics.PorterDuffColorFilter(paint.getColor(), android.graphics.PorterDuff.Mode.SRC_IN));
+        canvas.drawBitmap(b, null, new RectF(x - w / 2, y - h / 2, x + w / 2, y + h / 2), ink);
+    }
+
     /** How many waves the icon that follows the volume has: none at 0, then one, two or three as it gets louder. */
     private int waveCount() {
         float level = slice >= 0 ? 0.6f : target;
@@ -1493,6 +1507,9 @@ class PillView extends View {
             case WAVES:
                 if (muted && !silenced()) picture(canvas, R.drawable.speaker_muted, x, iconY(), 24, iconInk(icon()));
                 else drawShape(canvas, Shapes.waves(pulse(0), pulse(1)), x);
+                break;
+            case MY_SONOS:
+                drawMySonos(canvas, x);
                 break;
             case LEVELS:
                 if (muted && !silenced()) picture(canvas, R.drawable.speaker_muted, x, iconY(), 24, iconInk(icon()));

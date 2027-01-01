@@ -15,6 +15,7 @@ enum Icon {
     HEADPHONES("Headphones"),
     NOTES("Music note"),
     SONOS("Sonos logo"),
+    MY_SONOS("Your Sonos"), // its own picture, in outline
     SONOS_TEXT("Text"), // Sonos, or the user's own words
     PICTURE("Emoji or picture"), // see Snap
     NONE("Hide");
@@ -25,7 +26,7 @@ enum Icon {
 
     /** For the TV's own speakers or headphones, where a soundbar or its name would be wrong. */
     Icon withoutSoundSystem(Context c) {
-        return this == SOUNDBAR || this == TV || this == SUB || this == SONOS || this == SONOS_TEXT && !ownText(c) ? ORIGINAL : this;
+        return this == SOUNDBAR || this == TV || this == SUB || this == SONOS || this == MY_SONOS || this == SONOS_TEXT && !ownText(c) ? ORIGINAL : this;
     }
 
     static final int MOST_TEXT = 12; // letters

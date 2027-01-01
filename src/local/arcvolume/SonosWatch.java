@@ -32,6 +32,7 @@ final class SonosWatch extends Thread {
     private static final Pattern MUTE = Pattern.compile("<Mute channel=\"Master\" val=\"([01])\"");
 
     private final Sonos sonos;
+    private final Context context;
     private final Listener listener;
     private volatile boolean stopped;
     private ServerSocket server;
@@ -41,6 +42,7 @@ final class SonosWatch extends Thread {
         super("sonos-watch");
         setDaemon(true);
         sonos = new Sonos(context);
+        this.context = context.getApplicationContext();
         this.listener = listener;
     }
 
@@ -69,6 +71,7 @@ final class SonosWatch extends Thread {
                     rest(RETRY_MS);
                     continue;
                 }
+                SonosPicture.keep(context, address);
                 id = subscribe(address, null);
                 Log.i(TAG, "sonos watch: listening to " + address);
                 volume = muted = -1; // its first announcement says how things are, and isn't a change
