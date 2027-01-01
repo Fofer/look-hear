@@ -1405,6 +1405,12 @@ class PillView extends View {
     private Bitmap cells;
     private boolean drawingCells;
 
+    /** How many waves the icon that follows the volume has: none at 0, then one, two or three as it gets louder. */
+    private int waveCount() {
+        float level = slice >= 0 ? 0.6f : target;
+        return level <= 0 ? 0 : level < 0.34f ? 1 : level < 0.67f ? 2 : 3;
+    }
+
     /** Only icons with a drawing of their own. Emoji, pictures, words and the Sonos logo keep their look. */
     private boolean inCells() { return theme == Theme.BLOCKS && Sprites.of(icon(), false) != null; }
 
@@ -1427,7 +1433,8 @@ class PillView extends View {
                 paint.setColor(button());
                 small.drawCircle(x, iconY() * dp, 18 * dp, paint);
             }
-            String[] sprite = Sprites.of(icon(), muted && !silenced());
+            String[] sprite = icon() == Icon.LEVELS && !(muted && !silenced()) ? Sprites.levels(Math.min(2, waveCount()))
+                    : Sprites.of(icon(), muted && !silenced());
             small.save();
             small.translate(left, top);
             small.scale(cell, cell); // back to one unit for each cell
@@ -1486,6 +1493,10 @@ class PillView extends View {
             case WAVES:
                 if (muted && !silenced()) picture(canvas, R.drawable.speaker_muted, x, iconY(), 24, iconInk(icon()));
                 else drawShape(canvas, Shapes.waves(pulse(0), pulse(1)), x);
+                break;
+            case LEVELS:
+                if (muted && !silenced()) picture(canvas, R.drawable.speaker_muted, x, iconY(), 24, iconInk(icon()));
+                else drawShape(canvas, Shapes.levels(waveCount()), x);
                 break;
             case SOUNDBAR:
                 if (!circled()) {

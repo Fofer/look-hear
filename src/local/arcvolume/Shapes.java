@@ -96,6 +96,18 @@ final class Shapes {
         return p;
     }
 
+    private static Path farther;
+
+    /** The speaker with this many waves, from none to three, for the icon that follows the volume. */
+    static synchronized Path levels(int count) {
+        waves(1, 1); // makes the horn and the first two
+        if (farther == null) farther = wave(9, 10.6f, 14.5f);
+        Path p = new Path(horn);
+        Path[] all = {near, far, farther};
+        for (int i = 0; i < Math.min(3, count); i++) p.addPath(lined(all[i], 2));
+        return p;
+    }
+
     /** An arc that bulges to the right, from half above to half below the middle. */
     private static Path wave(float x, float half, float r) {
         float middle = x - (float) Math.sqrt(r * r - half * half), turn = (float) Math.toDegrees(Math.asin(half / r));

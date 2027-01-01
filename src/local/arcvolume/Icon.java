@@ -7,6 +7,7 @@ import android.content.SharedPreferences;
 enum Icon {
     ORIGINAL("Original speaker"),
     WAVES("Speaker"),
+    LEVELS("Speaker that follows the volume"), // no waves when quiet, up to three when loud
     SOUNDBAR("Soundbar"),
     PAIR("Speaker pair"), // see Shapes for these
     TV("TV and soundbar"),

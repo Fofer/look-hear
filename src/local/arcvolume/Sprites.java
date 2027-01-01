@@ -121,11 +121,23 @@ final class Sprites {
         ".##........",
     };
 
+    /** The speaker with none, one or both of its waves. */
+    static String[] levels(int count) {
+        int from = count <= 0 ? 6 : count == 1 ? 9 : 99; // the columns where the waves begin
+        String[] rows = new String[WAVES.length];
+        for (int i = 0; i < rows.length; i++) {
+            StringBuilder b = new StringBuilder(WAVES[i]);
+            for (int j = from; j < b.length(); j++) b.setCharAt(j, '.');
+            rows[i] = b.toString();
+        }
+        return rows;
+    }
+
     /** Null for an icon that has none and keeps its smooth look. */
     static String[] of(Icon icon, boolean muted) {
         switch (icon) {
             case ORIGINAL: return ORIGINAL;
-            case WAVES: return muted ? MUTED : WAVES;
+            case WAVES: case LEVELS: return muted ? MUTED : WAVES;
             case SOUNDBAR: return SOUNDBAR;
             case PAIR: return PAIR;
             case TV: return TV;
