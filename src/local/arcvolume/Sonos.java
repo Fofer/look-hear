@@ -204,6 +204,41 @@ class Sonos extends SoundSystem {
         return change(address, "DialogLevel", on ? 1 : 0);
     }
 
+    /**
+     * The volume limit: how loud the Sonos's 100 is, as a share of the most it can do. 100 without one, or -1 if it has
+     * none to set. The volume still goes from 0 to 100, over a smaller range.
+     */
+    static int limit(String address) {
+        int now = setting(address, "VolumeScalingFactor");
+        return now < 1 || now > 100 ? -1 : now;
+    }
+
+    /**
+     * Sets the limit, and moves the volume with it so it sounds the same: turned down before a higher limit, and after a
+     * lower one, so it's never louder on the way. Whether it took.
+     */
+    static boolean setLimit(String address, int next) {
+        int now = limit(address), volume = ask(address, "/MediaRenderer/RenderingControl/Control", RENDERING, "GetVolume",
+                "<InstanceID>0</InstanceID><Channel>Master</Channel>", VOLUME);
+        if (now < 0 || volume < 0) return false;
+        int same = volume == 0 ? 0 : Math.max(1, Math.min(100, Math.round(volume * now / (float) next)));
+        if (next > now) setVolume(address, same);
+        if (!change(address, "VolumeScalingFactor", next)) {
+            if (next > now) setVolume(address, volume);
+            return false;
+        }
+        if (next < now) setVolume(address, same);
+        return true;
+    }
+
+    private static void setVolume(String address, int volume) {
+        String body = "<?xml version=\"1.0\"?><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\""
+                + " s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>"
+                + "<u:SetVolume xmlns:u=\"" + RENDERING + "\"><InstanceID>0</InstanceID><Channel>Master</Channel>"
+                + "<DesiredVolume>" + volume + "</DesiredVolume></u:SetVolume></s:Body></s:Envelope>";
+        fetch(address, "/MediaRenderer/RenderingControl/Control", RENDERING + "#SetVolume", body);
+    }
+
     private static boolean change(String address, String name, int value) {
         String body = "<?xml version=\"1.0\"?><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\""
                 + " s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>"

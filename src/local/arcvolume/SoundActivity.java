@@ -24,7 +24,9 @@ public class SoundActivity extends Activity {
 
     private LinearLayout list;
     private final java.util.Map<String, android.graphics.Bitmap> pictures = new java.util.concurrent.ConcurrentHashMap<>();
-    private TextView searching, any, denon, why;
+    private TextView searching, any, denon, why, limit, limitWhy;
+    private volatile int limitNow = -1; // the Sonos's volume limit, or -1 until it says
+    private String limitOf; // which Sonos it's for
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -74,6 +76,15 @@ public class SoundActivity extends Activity {
                 any.setText(anyText());
             }
         }, 14);
+        limit = choice("", new Runnable() {
+            @Override public void run() { nextLimit(); }
+        }, 10);
+        limitWhy = label("The loudest the Sonos goes, for everything it plays, kept in the Sonos itself. "
+                + "The volume still counts to 100, and it sounds the same when the limit changes.", 13, DIM);
+        limitWhy.setPadding(dp(16), dp(6), 0, 0);
+        list.addView(limitWhy);
+        limit.setVisibility(View.GONE); // only once the Sonos says it has one
+        limitWhy.setVisibility(View.GONE);
         list.setPadding(dp(48), dp(28), dp(48), dp(28));
         android.widget.ScrollView scroll = new android.widget.ScrollView(this); // whatever is found, all of it can be reached
         scroll.setVerticalScrollBarEnabled(false);
@@ -85,6 +96,39 @@ public class SoundActivity extends Activity {
 
     private String denonText() {
         return "Denon or Marantz volume: " + (DenonWatch.on(this) ? "Listening" : "Off");
+    }
+
+    private static final int[] LIMITS = {100, 90, 80, 70, 60, 50, 40};
+
+    private void showLimit() {
+        boolean known = limitNow > 0;
+        limit.setVisibility(known ? View.VISIBLE : View.GONE);
+        limitWhy.setVisibility(known ? View.VISIBLE : View.GONE);
+        if (known) limit.setText("Volume limit: " + (limitNow >= 100 ? "None" : limitNow + "%"));
+    }
+
+    /** None, then 90% down to 40%, then none again. It's set on the Sonos right away. */
+    private void nextLimit() {
+        if (limitNow <= 0 || limitOf == null) return;
+        int i = 0;
+        while (i < LIMITS.length && LIMITS[i] > limitNow) i++; // the one it's at, or the next below
+        if (i < LIMITS.length && LIMITS[i] == limitNow) i++;
+        final int next = LIMITS[i % LIMITS.length];
+        final String address = limitOf;
+        limit.setText("Volume limit: setting\u2026");
+        new Thread("sonos-limit") {
+            @Override public void run() {
+                final boolean took = Sonos.setLimit(address, next);
+                final int now = Sonos.limit(address);
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (now > 0) limitNow = now;
+                        showLimit();
+                        if (!took) limit.setText(limit.getText() + " (the Sonos didn't take it)");
+                    }
+                });
+            }
+        }.start();
     }
 
     private String anyText() {
@@ -100,6 +144,8 @@ public class SoundActivity extends Activity {
                 Denon denons = new Denon(SoundActivity.this);
                 for (Nearby.Device d : Nearby.search()) receiver |= denons.makes(d);
                 final boolean hasReceiver = receiver;
+                final String bar = sonos.saved();
+                final int hasLimit = bar == null ? -1 : Sonos.limit(bar);
                 final List<String[]> found = new ArrayList<>();
                 List<String> everyone = new ArrayList<>(sonos.search());
                 if (!everyone.isEmpty()) { // the rooms as the Sonos app lists them, without surrounds and subs
@@ -120,6 +166,9 @@ public class SoundActivity extends Activity {
                             why.setVisibility(View.VISIBLE);
                         }
                         show(found, sonos.saved(), hasReceiver);
+                        limitOf = bar;
+                        limitNow = hasLimit;
+                        showLimit();
                     }
                 });
             }
