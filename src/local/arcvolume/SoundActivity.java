@@ -174,6 +174,9 @@ public class SoundActivity extends Activity {
             v.setText(tileName(s[1], mine));
             v.setGravity(Gravity.CENTER);
             v.setPadding(dp(6), dp(8), dp(6), dp(6));
+            v.setMaxLines(2); // a long one wraps to a second line, and never runs off the tile
+            v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            v.setLineSpacing(0, 0.95f);
             android.graphics.Bitmap picture = pictures.get(s[0]);
             if (picture != null) { // as the Sonos app shows it
                 android.graphics.drawable.BitmapDrawable shot = new android.graphics.drawable.BitmapDrawable(getResources(), picture);
@@ -182,23 +185,22 @@ public class SoundActivity extends Activity {
                 d.setLayerInset(1, dp(3), dp(3), dp(3), dp(3));
                 d.setBounds(0, 0, dp(40), dp(40));
                 v.setCompoundDrawables(null, d, null, null);
-                v.setCompoundDrawablePadding(dp(6));
+                v.setCompoundDrawablePadding(dp(4));
             }
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(90), 1);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(96), 1);
             if (across.getChildCount() > 0) p.leftMargin = dp(10);
             across.addView(v, p);
         }
         return at;
     }
 
-    /** "Sonos Amp (Kitchen)" as the room, with the model small beneath it. */
+    /** "Sonos Amp (Kitchen)" as "Kitchen (Amp)", the room first. */
     private static CharSequence tileName(String name, boolean mine) {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(?:Sonos )?(.+) \\((.+)\\)$").matcher(name);
-        String room = m.matches() ? m.group(2) : name, model = m.matches() ? m.group(1) : null;
-        String top = (mine ? "✓ " : "") + room;
-        android.text.SpannableString t = new android.text.SpannableString(model == null ? top : top + "\n" + model);
-        t.setSpan(new android.text.style.AbsoluteSizeSpan(16, true), 0, top.length(), 0);
-        if (model != null) t.setSpan(new android.text.style.AbsoluteSizeSpan(12, true), top.length(), t.length(), 0);
+        String top = (mine ? "✓ " : "") + (m.matches() ? m.group(2) : name);
+        android.text.SpannableString t = new android.text.SpannableString(m.matches() ? top + " (" + m.group(1) + ")" : top);
+        t.setSpan(new android.text.style.AbsoluteSizeSpan(15, true), 0, t.length(), 0);
+        if (m.matches()) t.setSpan(new android.text.style.ForegroundColorSpan(DIM), top.length(), t.length(), 0);
         return t;
     }
 
