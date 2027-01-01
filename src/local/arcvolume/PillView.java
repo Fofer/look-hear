@@ -1087,16 +1087,10 @@ class PillView extends View {
         return from + (to - from) * 0.25f;
     }
 
-    /** Night Sound and Speech Enhancement, side by side with a faint line between them, plain like the other icons. */
+    /** Night Sound and Speech Enhancement, side by side and close together, plain like the other icons. */
     private void drawModes(Canvas canvas, float x) {
         boolean both = modes.night && modes.speech;
-        float icon = MODE_SIZE * dp, gap = 7 * dp, y = modesY * dp, apart = both ? (gap + icon) / 2 : 0;
-        int was = paint.getColor();
-        if (both) {
-            paint.setColor(Tint.mix(ink(), background(), 0.55f));
-            canvas.drawRect(x - dp / 2, y - 4.5f * dp, x + dp / 2, y + 4.5f * dp, paint);
-        }
-        paint.setColor(was);
+        float apart = both ? (MODE_SIZE + 3) / 2 * dp : 0; // 3dp between them
         if (modes.night) picture(canvas, R.drawable.night, x - apart, modesY, MODE_SIZE);
         if (modes.speech) picture(canvas, R.drawable.speech, x + apart, modesY, MODE_SIZE);
     }
