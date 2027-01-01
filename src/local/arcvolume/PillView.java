@@ -1088,13 +1088,15 @@ class PillView extends View {
             paint.setColor(background());
             canvas.drawRect(x - half + line, top + line, x + half - line, bottom - line, paint);
             float in = small ? line : 2 * line, room = bottom - top - 2 * in;
-            float from = Math.round((bottom - in - room * shown) / line) * line;
-            if (shown > 0) {
+            // Like a real LCD, rows turn on and off at the top, and the lit ones below never move.
+            // So the stripes are counted from the bottom, and the level goes up and down a whole row at a time.
+            float floor = bottom - in, from = Math.max(top + in, floor - Math.round(room * shown / line) * line);
+            if (shown > 0 && from < floor) {
                 paint.setColor(levelTop());
-                canvas.drawRect(x - half + in, Math.max(top + in, from), x + half - in, bottom - in, paint);
+                canvas.drawRect(x - half + in, from, x + half - in, floor, paint);
                 paint.setColor(levelBottom());
-                for (float y = Math.max(top + in, from); y < bottom - in; y += 2 * line) {
-                    canvas.drawRect(x - half + in, y, x + half - in, Math.min(bottom - in, y + line), paint);
+                for (float y = floor - line; y + line > from; y -= 2 * line) {
+                    canvas.drawRect(x - half + in, Math.max(from, y), x + half - in, y + line, paint);
                 }
             }
         }
