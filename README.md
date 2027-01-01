@@ -282,7 +282,7 @@ Works on your TV, or doesn't? Either helps. Open **Look Hear**, choose **Report 
 - The app uses an accessibility service because that's the only way an ordinary app can draw above the volume pill. It reacts when the volume pill opens. On TVs that don't say which input is showing, it also notices when the TV opens an input or its home screen, and looks for the input's name there.
 - It reads the names of the TV's inputs, and which devices are awake, to give each input its own look. That stays on the TV.
 - While the code for **Emoji or picture** is on the screen, the TV runs a small web page that only your home network can reach. Its address has a secret in it that changes, and it stops when the code goes away. The picture goes straight from your phone to the TV and stays there.
-- It looks for sound systems on your home network and only reads from them. A Samsung soundbar is asked for the access token it requires, and a JBL is asked to send its format changes to the TV. Nothing is sent to the internet.
+- It looks for sound systems on your home network and only reads from them. A Samsung soundbar is asked for the access token it requires, and a JBL is asked to send its format changes to the TV. A Sonos is asked to send its volume changes to the TV, which listens for them only from that Sonos. Nothing is sent to the internet.
 
 ## Adding another sound system
 
@@ -299,6 +299,8 @@ You need a JDK and the Android command-line tools, with `build-tools;34.0.0` and
 The first build makes a signing key, `signing.jks`. Keep it safe and private: Android only accepts updates signed with the same key.
 
 ## Good to know
+
+Following the Sonos's own volume is an idea from [Molette](https://github.com/tcsevens/Molette) by tcsevens, which Look Hear inspired. Thanks!
 
 Sonos doesn't document the sound format value, so a Sonos update could break that part. Its meanings come from the [SoCo](https://github.com/SoCo/SoCo) project.
 
