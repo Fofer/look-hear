@@ -48,17 +48,18 @@ final class MercuryScene extends Scene {
         for (int y = 0; y < ROOM; y++) {
             for (int x = 0; x < ROOM; x++) {
                 float u = x / (float) ROOM, v = y / (float) ROOM;
-                float b = v < 0.1f ? 0.86f : v < 0.6f ? 0.66f - 0.3f * v : 0.3f + 0.3f * (v - 0.6f); // ceiling, wall, floor
-                if (v > 0.6f && v < 0.625f) b = 0.72f; // skirting
+                // A bright, plain room, so it looks like polished metal. Dark shapes, bent by the surface, looked like something inside it.
+                float b = v < 0.12f ? 0.92f : v < 0.6f ? 0.78f - 0.22f * v : 0.52f + 0.12f * (v - 0.6f); // ceiling, wall, floor
+                if (v > 0.6f && v < 0.62f) b = 0.8f; // skirting
                 boolean window = u > 0.13f && u < 0.35f && v > 0.14f && v < 0.52f;
                 if (window) {
-                    boolean bar = Math.abs(u - 0.245f) < 0.009f || Math.abs(v - 0.31f) < 0.012f;
-                    b = bar ? 0.3f : 0.97f - 0.35f * (v - 0.14f);
+                    boolean bar = Math.abs(u - 0.245f) < 0.007f || Math.abs(v - 0.31f) < 0.009f;
+                    b = bar ? 0.62f : 0.99f - 0.2f * (v - 0.14f);
                 }
-                if (u > 0.1f && u < 0.4f && v > 0.7f && v < 0.93f) b = 0.62f; // its light on the floor
-                if (u > 0.47f && u < 0.61f && v > 0.24f) b = 0.13f; // someone watching TV
-                if (u > 0.68f && u < 0.72f && v > 0.18f && v < 0.6f) b = 0.85f; // a door left open
-                if (u > 0.84f && u < 0.89f && v > 0.22f && v < 0.44f) b = 0.95f; // a lamp
+                if (u > 0.1f && u < 0.4f && v > 0.7f && v < 0.93f) b = 0.74f; // its light on the floor
+                if (u > 0.68f && u < 0.72f && v > 0.18f && v < 0.6f) b = 0.9f; // a door left open
+                if (u > 0.84f && u < 0.89f && v > 0.22f && v < 0.44f) b = 0.98f; // a lamp
+                b -= 0.12f * (float) Math.exp(-Math.pow((u - 0.55f) / 0.18f, 2)) * (v > 0.2f ? 1 : 0); // a soft shade in the middle, for depth
                 a[y * ROOM + x] = b;
             }
         }
@@ -143,7 +144,7 @@ final class MercuryScene extends Scene {
                     float v = 0.13f + deep / 190 * 0.75f - 0.3f * curl * (1 - 0.5f * wide) + 0.35f * bottom + columnDown[x] + rowDown[y] + 0.2f * bent;
                     float b = room[in((int) (v * ROOM)) * ROOM + in((int) (u * ROOM))];
                     if (deep < 3.5f) b += (0.97f - b) * (1 - Math.abs(deep - 1.7f) / 1.8f) * (0.35f + 0.6f * clamp(0.6f + 1.4f * dents[at])); // the sky along its top
-                    b *= 1 - 0.75f * (float) Math.pow(wide, 14);
+                    b *= 1 - 0.55f * (float) Math.pow(wide, 10); // darker where it curves away at the sides
                     b = b * b * (3 - 2 * Math.min(1, b)) * 0.35f + b * 0.65f; // hard contrast, like a mirror
                     float s = skin[at];
                     b = s < 0 ? b * (1 + s) : b + (0.58f + 0.1f * (1 - wide) - b) * s; // film scatters light, dust blocks it
