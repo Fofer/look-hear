@@ -933,13 +933,17 @@ class PillView extends View {
         int count = (numbered() ? 1 : 0) + (formatted ? 1 : 0) + (modes.any() ? 1 : 0) + (metered ? 1 : 0);
         float room = bottom - top - number - tall - mode;
         // A meter takes up whatever the gaps don't need.
-        float gap = metered ? METER_GAP : room / (count + 1);
+        // Two or more, counting the icon, go from end to end: the first at the top, the last down by the icon
+        // or the pill's end, and the rest evenly between. One alone sits in the middle.
+        int things = count + (icon != Icon.NONE ? 1 : 0);
+        boolean spread = !metered && count > 0 && things >= 2;
+        float gap = metered ? METER_GAP : spread ? room / (things - 1) : room / (count + 1);
         float meter = metered ? room - gap * (count + 1) : 0;
         boolean onTop = over();
         if (onTop) gap = 5;
         if (pour == Pour.RACE && numbered()) number = pixelsTall();
         if (signed()) number = SIGN;
-        float y = !onTop ? top + gap : signed() ? 8 : numbered() ? Math.max(9, (pour == Pour.RACE ? NUMBER_ON_TOP_Y : NUMBER_OVER_Y) - number / 2) : 16;
+        float y = !onTop ? spread ? top : top + gap : signed() ? 8 : numbered() ? Math.max(9, (pour == Pour.RACE ? NUMBER_ON_TOP_Y : NUMBER_OVER_Y) - number / 2) : 16;
         numberSpot = formatSpot = modesSpot = Float.NaN;
         if (numbered()) {
             numberSpot = y + number / 2;
