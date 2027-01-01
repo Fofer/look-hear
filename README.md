@@ -30,7 +30,7 @@ It's free. If you like it, you can [buy me a coffee](#support-the-project).
 
 - Shows the volume as a number, a level, or both.
 - Can leave the TV's own pill showing and add only the number, at its top or middle, to its left, above or below, with no pill of its own.
-- **Volume limit**, under **Sound system** with a Sonos, sets the loudest the Sonos will go, from 90% down to 40%. It's kept in the Sonos, so it covers everything it plays, the same as the limit in the Sonos app. It applies to the Sonos in use only, and leaves its volume as it is. The volume still counts to 100, over a smaller range.
+- **Volume limit**, under **Sound system** with a Sonos, sets the loudest the Sonos will go, from 95% down to 40%, 5% at a time. It's kept in the Sonos, so it covers everything it plays, the same as the limit in the Sonos app. It applies to the Sonos in use only, and leaves its volume as it is. The volume still counts to 100, over a smaller range.
 - Can follow a Denon or Marantz receiver's own volume too: turn on **Denon or Marantz volume** under **Sound system**. Many of them let only one app at a time use that connection, so it's off to begin with. Not tried on a real one yet.
 - Follows a Sonos's own volume, so the pill shows its real level even when the Sonos app or its buttons change it, and on streaming boxes. Its address can be typed if it isn't found by itself.
 - Shows the sound format the soundbar or receiver is getting, such as Dolby Atmos or DTS 5.1. That works with Sonos, and [four more brands need testers](#sound-systems). Labels for plain stereo are optional.

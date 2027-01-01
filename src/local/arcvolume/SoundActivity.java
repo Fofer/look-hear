@@ -110,7 +110,7 @@ public class SoundActivity extends Activity {
         return "Denon or Marantz volume: " + (DenonWatch.on(this) ? "Listening" : "Off");
     }
 
-    private static final int[] LIMITS = {100, 90, 80, 70, 60, 50, 40};
+    private static final int[] LIMITS = {100, 95, 90, 85, 80, 75, 70, 65, 60, 55, 50, 45, 40}; // none, then 5 at a time
 
     private void showLimit() {
         boolean known = limitNow > 0;
@@ -119,7 +119,7 @@ public class SoundActivity extends Activity {
         if (known) limit.setText("Volume limit: " + (limitNow >= 100 ? "None" : limitNow + "%"));
     }
 
-    /** None, then 90% down to 40%, then none again. It's set on the Sonos right away. */
+    /** None, then 95% down to 40% in fives, then none again. It's set on the Sonos right away. */
     private void nextLimit() {
         if (limitNow <= 0 || limitOf == null) return;
         int i = 0;
