@@ -943,46 +943,6 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             @Override void click() { beside = beside.next(); }
             @Override String hint() { return chosen() ? beside.title + ". OK for the next place, then off" : "OK to keep the TV's own pill and add only the number"; }
         }), Beside.SPOTS);
-        warningPicture = PillView.volumeSlice(this);
-        warningPicture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
-        LinearLayout row = add(volumes, "Warn when loud", warningPicture, new Toggle() {
-            @Override boolean chosen() { return warns; }
-            @Override void choose() { warns = previewLoud = true; }
-            @Override void click() {
-                warns = !warns;
-                previewLoud = warns;
-            }
-        });
-        // What counts as loud is up to each home, so it has a line of its own.
-        final LinearLayout from = addValue(volumes, "Loud from", null, null, new Row() {
-            @Override boolean chosen() { return false; }
-            @Override void choose() { previewLoud = true; }
-            @Override void click() {
-                warning = warning.next();
-                previewLoud = true;
-            }
-            @Override String hint() { return "OK for " + warning.next().volume; }
-            @Override String value() { return String.valueOf(warning.volume); }
-        });
-        from.getLayoutParams().height = dp(LABEL_DP);
-        values.add(new Runnable() {
-            @Override public void run() { enable(from, warns); }
-        });
-        warningWedge = new LoudWarning.Wedge(this);
-        LinearLayout.LayoutParams wedge = new LinearLayout.LayoutParams(dp(LoudWarning.Wedge.WIDTH_DP), dp(16));
-        wedge.rightMargin = dp(6);
-        row.addView(warningWedge, tiles ? 2 : 3, wedge);
-        PillView loud = PillView.volumeSlice(this);
-        loud.setLook(Icon.NONE, Format.NONE, Modes.NONE);
-        loud.setSnap(Snap.LOUD);
-        addSwitch(volumes, "Emoji or picture when loud", null, loud, new Toggle() {
-            @Override boolean chosen() { return warns && loudPicture; }
-            @Override void choose() { warns = loudPicture = previewLoud = true; }
-            @Override void click() {
-                loudPicture = !chosen();
-                warns = previewLoud = true;
-            }
-        });
         volumes.choices.addView(under("The number", 10));
         fontRow = addValue(volumes, "Number font", null, null, new Row() {
             @Override boolean chosen() { return false; }
@@ -1272,9 +1232,54 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         }
     }
 
+    /** The warning when it's loud. It's in More, as Volume had too many lines to fit. */
+    private void addLoud() {
+        warningPicture = PillView.volumeSlice(this);
+        warningPicture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
+        LinearLayout row = add(more, "Warn when loud", warningPicture, new Toggle() {
+            @Override boolean chosen() { return warns; }
+            @Override void choose() { warns = previewLoud = true; }
+            @Override void click() {
+                warns = !warns;
+                previewLoud = warns;
+            }
+        });
+        // What counts as loud is up to each home, so it has a line of its own.
+        final LinearLayout from = addValue(more, "Loud from", null, null, new Row() {
+            @Override boolean chosen() { return false; }
+            @Override void choose() { previewLoud = true; }
+            @Override void click() {
+                warning = warning.next();
+                previewLoud = true;
+            }
+            @Override String hint() { return "OK for " + warning.next().volume; }
+            @Override String value() { return String.valueOf(warning.volume); }
+        });
+        from.getLayoutParams().height = dp(LABEL_DP);
+        values.add(new Runnable() {
+            @Override public void run() { enable(from, warns); }
+        });
+        warningWedge = new LoudWarning.Wedge(this);
+        LinearLayout.LayoutParams wedge = new LinearLayout.LayoutParams(dp(LoudWarning.Wedge.WIDTH_DP), dp(16));
+        wedge.rightMargin = dp(6);
+        row.addView(warningWedge, tiles ? 2 : 3, wedge);
+        PillView loud = PillView.volumeSlice(this);
+        loud.setLook(Icon.NONE, Format.NONE, Modes.NONE);
+        loud.setSnap(Snap.LOUD);
+        addSwitch(more, "Emoji or picture when loud", null, loud, new Toggle() {
+            @Override boolean chosen() { return warns && loudPicture; }
+            @Override void choose() { warns = loudPicture = previewLoud = true; }
+            @Override void click() {
+                loudPicture = !chosen();
+                warns = previewLoud = true;
+            }
+        });
+    }
+
     private void addMore(LinearLayout list) {
         more = new Section(list, "More");
         more.say("\u203A");
+        addLoud();
         addSwitch(more, "Show on any speakers", "Not only on a soundbar or receiver", PillHost.anySpeakersThumbnail(this), alwaysChoice());
         addValue(more, "Move the pill", "To line it up with your TV's own", null, new Row() {
             @Override boolean chosen() { return false; }
