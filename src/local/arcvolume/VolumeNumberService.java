@@ -129,7 +129,7 @@ public class VolumeNumberService extends AccessibilityService {
     // Kept in a field because the settings only hold on to it weakly.
     private final SharedPreferences.OnSharedPreferenceChangeListener changes = new SharedPreferences.OnSharedPreferenceChangeListener() {
         @Override public void onSharedPreferenceChanged(SharedPreferences p, String key) {
-            if ("soundbar_manual".equals(key)) watchSonos(); // a new address to listen to
+            if ("soundbar_manual".equals(key) || Sonos.PRETEND.equals(key)) watchSonos(); // a new address to listen to, or none
             if ("denon_live".equals(key)) watchDenon();
             if (REMOTE_MODES.equals(key)) catchKeys();
             if ("on".equals(key) || "mute_badge".equals(key) || "mute_timed".equals(key) || "mute_breathe".equals(key)) {
@@ -234,7 +234,7 @@ public class VolumeNumberService extends AccessibilityService {
         okCaught = false;
         if (!remoteModes(this) || number == null || !arc || sonosWatch == null || sonosWatch.address() == null) return false;
         // Only while the pill is up for a real volume change: not in the settings, where it's the preview and OK chooses.
-        if (SettingsActivity.open() || touched < 0 || SystemClock.elapsedRealtime() - touched > 1000L * Math.max(3, Spot.stay(this)) + 500) return false;
+        if (SettingsActivity.open() || Front.ours() || touched < 0 || SystemClock.elapsedRealtime() - touched > 1000L * Math.max(3, Spot.stay(this)) + 500) return false;
         okCaught = true;
         Log.i(TAG, "remote modes: OK while the pill is showing, opening the panel");
         openPanel(sonosWatch.address());
@@ -330,6 +330,7 @@ public class VolumeNumberService extends AccessibilityService {
      * if there was one, has usually shown first, and this puts the speaker's real number in its place.
      */
     private void fromSpeaker(int volume, boolean muted, int max) {
+        if (Front.ours()) return; // on Look Hear's own screens, such as while setting the volume limit
         if (!on(this) || (sonosWatch == null && denonWatch == null)) return;
         // While the TV's volume is changing, the Sonos's announcements lag a step or two behind, and showing them would
         // make the number jump back and forth. So the last one waits until the presses stop, and shows only if it differs.

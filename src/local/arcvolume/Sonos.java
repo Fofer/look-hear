@@ -59,7 +59,15 @@ class Sonos extends SoundSystem {
      * TV, but over HDMI a TV and its player share a volume, so that tells them apart. The TV
      * can miss the last of several quick steps, so one mismatch doesn't mean it's the wrong one.
      */
+    static final String PRETEND = "pretend_no_sonos";
+
+    /** For trying Look Hear as someone without a Sonos sees it: every Sonos is ignored. */
+    static boolean pretend(Context c) { return Style.prefs(c).getBoolean(PRETEND, false); }
+
+    static void savePretend(Context c, boolean on) { Style.prefs(c).edit().putBoolean(PRETEND, on).apply(); }
+
     String find() {
+        if (pretend(context)) return null;
         if (manual(context) != null) return manual(context); // no searching, as it may be out of reach of a search
         String saved = saved();
         int volume = tvVolume();
@@ -115,6 +123,7 @@ class Sonos extends SoundSystem {
 
     /** The one typed in the settings, or else the one found. */
     String saved() {
+        if (pretend(context)) return null;
         String manual = manual(context);
         return manual != null ? manual : Style.prefs(context).getString("soundbar", null);
     }
@@ -155,6 +164,7 @@ class Sonos extends SoundSystem {
     /** Addresses of the Sonos players on the home network. */
     Set<String> search() {
         Set<String> found = new LinkedHashSet<>();
+        if (pretend(context)) return found;
         byte[] ask = ("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\n"
                 + "MX: 1\r\nST: urn:schemas-upnp-org:device:ZonePlayer:1\r\n\r\n").getBytes();
         try (DatagramSocket socket = new DatagramSocket()) {
@@ -213,31 +223,8 @@ class Sonos extends SoundSystem {
         return now < 1 || now > 100 ? -1 : now;
     }
 
-    /**
-     * Sets the limit, and moves the volume with it so it sounds the same: turned down before a higher limit, and after a
-     * lower one, so it's never louder on the way. Whether it took.
-     */
-    static boolean setLimit(String address, int next) {
-        int now = limit(address), volume = ask(address, "/MediaRenderer/RenderingControl/Control", RENDERING, "GetVolume",
-                "<InstanceID>0</InstanceID><Channel>Master</Channel>", VOLUME);
-        if (now < 0 || volume < 0) return false;
-        int same = volume == 0 ? 0 : Math.max(1, Math.min(100, Math.round(volume * now / (float) next)));
-        if (next > now) setVolume(address, same);
-        if (!change(address, "VolumeScalingFactor", next)) {
-            if (next > now) setVolume(address, volume);
-            return false;
-        }
-        if (next < now) setVolume(address, same);
-        return true;
-    }
-
-    private static void setVolume(String address, int volume) {
-        String body = "<?xml version=\"1.0\"?><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\""
-                + " s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>"
-                + "<u:SetVolume xmlns:u=\"" + RENDERING + "\"><InstanceID>0</InstanceID><Channel>Master</Channel>"
-                + "<DesiredVolume>" + volume + "</DesiredVolume></u:SetVolume></s:Body></s:Envelope>";
-        fetch(address, "/MediaRenderer/RenderingControl/Control", RENDERING + "#SetVolume", body);
-    }
+    /** Sets the limit on this Sonos only, leaving its volume as it is. Whether it took. */
+    static boolean setLimit(String address, int next) { return limit(address) > 0 && change(address, "VolumeScalingFactor", next); }
 
     private static boolean change(String address, String name, int value) {
         String body = "<?xml version=\"1.0\"?><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\""

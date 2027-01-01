@@ -28,6 +28,16 @@ public class SoundActivity extends Activity {
     private volatile int limitNow = -1; // the Sonos's volume limit, or -1 until it says
     private String limitOf; // which Sonos it's for
 
+    @Override protected void onResume() {
+        super.onResume();
+        Front.enter(); // the remote's OK is this screen's, and the pill stays out of the way
+    }
+
+    @Override protected void onPause() {
+        Front.leave();
+        super.onPause();
+    }
+
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         FrameLayout screen = new FrameLayout(this);
@@ -42,21 +52,29 @@ public class SoundActivity extends Activity {
         about.setPadding(0, dp(8), 0, 0);
         list.addView(about);
 
+        // Whether it shows at all comes first, as it decides which speakers below are worth choosing.
+        any = choice(anyText(), new Runnable() {
+            @Override public void run() {
+                VolumeNumberService.saveAlways(SoundActivity.this, !VolumeNumberService.always(SoundActivity.this));
+                recreate(); // the other speakers come or go
+            }
+        }, 16);
+        any.requestFocus();
         choice(Sonos.manual(this) == null ? "✓  Find it by itself" : "Find it by itself", new Runnable() {
             @Override public void run() {
                 Sonos.saveManual(SoundActivity.this, null);
                 finish();
             }
-        }, 16).requestFocus();
-        searching = label("Looking on the network…", 14, DIM);
-        searching.setPadding(dp(16), dp(10), 0, dp(2));
-        list.addView(searching);
+        }, 8);
         choice("Type a Sonos's address", new Runnable() {
             @Override public void run() {
                 startActivity(new Intent(SoundActivity.this, AddressActivity.class));
                 finish();
             }
         }, 8);
+        searching = label("Looking on the network…", 14, DIM);
+        searching.setPadding(dp(16), dp(10), 0, dp(2));
+        list.addView(searching);
         denon = choice(denonText(), new Runnable() {
             @Override public void run() {
                 DenonWatch.save(SoundActivity.this, !DenonWatch.on(SoundActivity.this));
@@ -70,17 +88,11 @@ public class SoundActivity extends Activity {
         boolean known = DenonWatch.on(this); // shown only once one is found, or if it's on already
         denon.setVisibility(known ? View.VISIBLE : View.GONE);
         why.setVisibility(known ? View.VISIBLE : View.GONE);
-        any = choice(anyText(), new Runnable() {
-            @Override public void run() {
-                VolumeNumberService.saveAlways(SoundActivity.this, !VolumeNumberService.always(SoundActivity.this));
-                any.setText(anyText());
-            }
-        }, 14);
         limit = choice("", new Runnable() {
             @Override public void run() { nextLimit(); }
         }, 10);
-        limitWhy = label("The loudest the Sonos goes, for everything it plays, kept in the Sonos itself. "
-                + "The volume still counts to 100, and it sounds the same when the limit changes.", 13, DIM);
+        limitWhy = label("The loudest this Sonos goes, for everything it plays, kept in the Sonos itself. "
+                + "The volume still counts to 100, over a smaller range.", 13, DIM);
         limitWhy.setPadding(dp(16), dp(6), 0, 0);
         list.addView(limitWhy);
         limit.setVisibility(View.GONE); // only once the Sonos says it has one
@@ -195,6 +207,7 @@ public class SoundActivity extends Activity {
             @Override public int compare(String[] a, String[] b) { return Boolean.compare(!soundbar(a[1]), !soundbar(b[1])); }
         });
         if (!withTv.isEmpty()) at = tiles(withTv, others.isEmpty() ? "Sonos" : "Sonos with a TV", using, at);
+        if (!VolumeNumberService.always(this)) others.clear(); // off, it only shows on a soundbar, receiver or amp, so those are all
         if (others.isEmpty()) return;
         if (withTv.isEmpty()) {
             tiles(others, "Sonos", using, at);

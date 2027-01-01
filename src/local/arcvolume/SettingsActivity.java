@@ -867,7 +867,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     private TextView contrastTitle;
 
     /** Whether there's a Sonos, found or chosen, for its logo and its picture. */
-    private boolean hasSonos() { return new Sonos(this).saved() != null || SonosPicture.get(this) != null; }
+    private boolean hasSonos() { return !Sonos.pretend(this) && (new Sonos(this).saved() != null || SonosPicture.get(this) != null); }
 
     /** OK on a chosen theme goes on to its next color. High contrast goes yellow, white, then the light one's yellow and white. */
     private void nextColor(Theme t) {
@@ -1586,6 +1586,9 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     private void addMore(LinearLayout list) {
         more = new Section(list, "More");
         more.say("\u203A");
+        more.value.setTextSize(24); // the arrow is small beside the others' words, so it's bigger
+        more.value.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        more.value.setIncludeFontPadding(false);
         addValue(more, "Move the pill", "To line it up with your TV's own", null, new Row() {
             @Override boolean chosen() { return false; }
             @Override void choose() { }
@@ -1606,6 +1609,16 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             @Override void click() { popUp = new HoursBox(false); }
             @Override String hint() { return Quiet.on(SettingsActivity.this) ? "OK to change the hours, or turn it off" : "OK to set it up"; }
             @Override String value() { return Quiet.on(SettingsActivity.this) ? Quiet.hours(SettingsActivity.this).toString() : "Off"; }
+        });
+        addValue(more, "Test without a Sonos", "See Look Hear as it is with any other sound system", null, new Row() {
+            @Override boolean chosen() { return false; }
+            @Override void choose() { }
+            @Override void click() {
+                Sonos.savePretend(SettingsActivity.this, !Sonos.pretend(SettingsActivity.this));
+                recreate(); // Icon and the sound system change with it
+            }
+            @Override String hint() { return Sonos.pretend(SettingsActivity.this) ? "OK to use your Sonos again" : "OK to act as if there's no Sonos"; }
+            @Override String value() { return Sonos.pretend(SettingsActivity.this) ? "On" : "Off"; }
         });
         addValue(more, "Saved looks", "Keep up to five, go back to one, or copy one to another TV", null, new Row() {
             @Override boolean chosen() { return false; }
@@ -1835,7 +1848,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
                 ((TextView) v).setTextColor(focused ? DARK : TEXT);
                 if (!focused) return;
                 browse(null);
-                hint.setText("Tells us how Look Hear works on your TV");
+                hint.setText("Tell us how Look Hear works on your TV, with your phone");
             }
         });
         report.setOnClickListener(new View.OnClickListener() {
