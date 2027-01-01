@@ -80,15 +80,19 @@ final class Backup {
     /** The look saved in this slot, from 0, or null if it's empty. */
     static String saved(Context c, int slot) { return slots(c).getString("look" + slot, null); }
 
+    /** What was in it when it was saved, or null for one saved before that was kept. */
+    static String words(Context c, int slot) { return slots(c).getString("words" + slot, null); }
+
     static long savedAt(Context c, int slot) { return slots(c).getLong("at" + slot, 0); }
 
     static void save(Context c, int slot) {
-        slots(c).edit().putString("look" + slot, export(c)).putLong("at" + slot, System.currentTimeMillis()).apply();
+        slots(c).edit().putString("look" + slot, export(c)).putLong("at" + slot, System.currentTimeMillis())
+                .putString("words" + slot, LookShot.words(c)).apply();
         LookShot.keep(c, slot);
     }
 
     static void clear(Context c, int slot) {
-        slots(c).edit().remove("look" + slot).remove("at" + slot).apply();
+        slots(c).edit().remove("look" + slot).remove("at" + slot).remove("words" + slot).apply();
         LookShot.forget(c, slot);
     }
 

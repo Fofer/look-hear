@@ -58,26 +58,39 @@ public class SavedActivity extends Activity {
             card.setBackground(box(TILE));
             card.addView(label("Look " + (i + 1), 16, TEXT));
             android.graphics.Bitmap shot = look == null ? null : LookShot.of(this, i);
-            if (shot != null) { // the whole pill, a little smaller than it really is
+            if (shot != null) { // the whole pill, a little smaller than it really is, and its animation beside it
+                LinearLayout pictures = new LinearLayout(this);
+                pictures.setGravity(Gravity.BOTTOM);
                 android.widget.ImageView pill = new android.widget.ImageView(this);
                 pill.setImageBitmap(shot);
                 pill.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
-                LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(dp(PillView.WIDTH_DP * 3 / 4), dp(PillView.HEIGHT_DP * 3 / 4));
+                pictures.addView(pill, new LinearLayout.LayoutParams(dp(PillView.WIDTH_DP * 3 / 4), dp(PillView.HEIGHT_DP * 3 / 4)));
+                android.graphics.Bitmap moving = LookShot.pourOf(this, i);
+                if (moving != null) {
+                    android.widget.ImageView pour = new android.widget.ImageView(this);
+                    pour.setImageBitmap(moving);
+                    pour.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+                    LinearLayout.LayoutParams beside = new LinearLayout.LayoutParams(dp(PourPicture.WIDTH_DP * 3 / 2), dp(PourPicture.HEIGHT_DP * 3 / 2));
+                    beside.leftMargin = dp(8);
+                    pictures.addView(pour, beside);
+                }
+                LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(-2, -2);
                 at.topMargin = dp(6);
-                card.addView(pill, at);
+                card.addView(pictures, at);
             } else {
                 TextView what = label(look == null ? "Empty" : "Save it again for a picture", 13, DIM);
                 what.setGravity(Gravity.CENTER);
                 card.addView(what, new LinearLayout.LayoutParams(-1, dp(PillView.HEIGHT_DP * 3 / 4) + dp(6)));
             }
             if (look != null) {
-                TextView what = label(Backup.describe(look), 12, DIM);
+                String words = Backup.words(this, i);
+                TextView what = label(words != null ? words : Backup.describe(look), 11, DIM);
                 what.setGravity(Gravity.CENTER);
-                what.setMaxLines(2);
+                what.setMaxLines(5);
                 what.setPadding(0, dp(4), 0, 0);
                 card.addView(what);
             }
-            column.addView(card, new LinearLayout.LayoutParams(-1, dp(212)));
+            column.addView(card, new LinearLayout.LayoutParams(-1, dp(236)));
             TextView use = null;
             if (look != null) {
                 use = button("Use this look", new Runnable() {
