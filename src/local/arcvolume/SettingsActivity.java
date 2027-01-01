@@ -120,7 +120,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     private View anotherRow, keepRow, dailyRow;
     private boolean kept; // just now
     private boolean sure; // OK was pressed once on Reset
-    private TextView reset, otherDesign;
+    private TextView reset;
     private final List<Switch> switches = new ArrayList<>();
 
     private final Runnable hidePreview = new Runnable() {
@@ -435,7 +435,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         at = null;
         highlighted = null;
         host = null;
-        tiles = menu().getInt("design", 0) != 3; // 3 is List. Before 2.7, 0 was List and the usual one, so it turns into Tiles
+        tiles = true; // the list is gone, though its layout code is still here
         load();
         page = new FrameLayout(this);
         page.setBackgroundColor(DARK);
@@ -1497,47 +1497,25 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     private void addFoot(Lane left) {
         LinearLayout foot = new LinearLayout(this);
         // Turns it off for a while, without going to Android's accessibility settings.
-        final TextView power = button(VolumeNumberService.on(this) ? "Look Hear: On" : "Look Hear: Off");
+        final TextView power = button(VolumeNumberService.on(this) ? "Enabled" : "Disabled");
         power.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean focused) {
                 power.setTextColor(focused ? DARK : TEXT);
                 if (!focused) return;
                 browse(null);
-                hint.setText(VolumeNumberService.on(SettingsActivity.this) ? "OK to turn it off, and see the TV's own pill" : "OK to turn it back on");
+                hint.setText(VolumeNumberService.on(SettingsActivity.this) ? "OK to disable it, and see the TV's own pill" : "OK to enable it again");
             }
         });
         power.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 boolean on = !VolumeNumberService.on(SettingsActivity.this);
                 VolumeNumberService.saveOn(SettingsActivity.this, on);
-                power.setText(on ? "Look Hear: On" : "Look Hear: Off");
-                hint.setText(on ? "It's on. OK to turn it off" : "It's off until you turn it back on here. OK to turn it on");
+                power.setText(on ? "Enabled" : "Disabled");
+                hint.setText(on ? "Enabled. OK to disable it" : "Disabled until you enable it here. OK to enable it");
             }
         });
         power.setId(View.generateViewId());
         foot.addView(power, new LinearLayout.LayoutParams(-2, -1));
-        final TextView other = button(tiles ? "Menu style: Tiles" : "Menu style: List");
-        other.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-            @Override public void onFocusChange(View v, boolean focused) {
-                other.setTextColor(focused ? DARK : TEXT);
-                if (!focused) return;
-                browse(null);
-                hint.setText(tiles ? "OK to switch to List" : "OK to switch to Tiles");
-            }
-        });
-        other.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                menu().edit().putInt("design", tiles ? 3 : 2).apply();
-                build();
-                makeWay();
-                otherDesign.requestFocus(); // so OK goes back and forth
-            }
-        });
-        otherDesign = other;
-        other.setId(View.generateViewId());
-        LinearLayout.LayoutParams first = new LinearLayout.LayoutParams(-2, -1);
-        first.leftMargin = dp(7);
-        foot.addView(other, first);
         TextView report = button("Report your TV");
         report.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean focused) {

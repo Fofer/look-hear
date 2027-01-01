@@ -51,19 +51,12 @@ It's free. If you like it, you can [buy me a coffee](#support-the-project).
 - Can rise off the screen and cast a faint light below it when the volume changes, or sink in like a pressed button.
 - Goes back to a plain look with **Reset**.
 - Shows mute as a word in any of ten colors, on a pill of that color or with only the word colored (**Color only the word**), a zero, your icon or the number crossed out, or an emoji or picture.
-- Has two menu styles to pick from: tiles, or a list.
 
 ## The settings
 
-Everything is on one page, in two styles. **Menu style**, at the bottom left, switches between them, and your settings stay the same. **Look Hear: On**, next to it, turns Look Hear off for a while and shows the TV's own pill, without going to Android's accessibility settings. Tell us [which one you like better](../../issues).
+Everything is on one page, with a tile for each setting. Press OK on one to open its choices, and Back to close them. **Enabled**, at the bottom left, switches Look Hear off for a while and shows the TV's own pill, without going to Android's accessibility settings. OK again switches it back on.
 
-**Menu style: Tiles** is the usual one. It has a tile for each setting. Press OK on one to open its choices, and Back to close them.
-
-![Menu style Tiles: ten tiles with a picture of each setting, from Surprise me daily to More](https://files.catbox.moe/rrybq0.png)
-
-**Menu style: List** is the other one. Move down the list on the left, and the choices for each setting appear beside it. Press right or OK to go in, OK to choose, and left or Back to return. The preview on the right follows along, and acts out the volume while you look through the animations.
-
-![The settings screen: a list of settings, small pictures of all 28 animations, and a live preview of the pill on the right](https://files.catbox.moe/gqe66b.png)
+![Ten tiles with a picture of each setting](https://files.catbox.moe/rrybq0.png)
 
 **Volume** has the number's size, color and font at the bottom.
 
@@ -215,7 +208,7 @@ It should say `Success`. If it says there's more than one device, add the TV's a
 
 ### 4. Switch it on
 
-In the TV's **Accessibility** settings, choose **Look Hear: On-Screen Volume Display Enhancer** and turn it on. Change the volume, and the number should appear.
+In the TV's **Accessibility** settings, choose **Look Hear** and turn it on. Change the volume, and the number should appear.
 
 To change how it looks, open **Look Hear** from the TV's apps.
 
