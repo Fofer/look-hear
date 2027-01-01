@@ -146,6 +146,11 @@ class PillView extends View {
     /** Whether the Light theme fills with gray over white, instead of white over gray. */
     private boolean reversed() { return theme == Theme.LIGHT && tint == Tint.GRAY; }
 
+    /** Light with a color: the level in that color on a white pill. */
+    private boolean lightColored() { return theme == Theme.LIGHT && tint != Tint.WHITE && tint != Tint.GRAY; }
+
+    private boolean inverted; // while the number is drawn again, white, over a level of its own color
+
     void setTheme(Theme theme, Tint tint) {
         chosen = theme;
         chosenTint = tint;
@@ -358,6 +363,7 @@ class PillView extends View {
 
     /** The color of the level, whichever way the theme shows it. */
     int levelColor() {
+        if (lightColored() && !loud() && !material()) return tint.top;
         return theme == Theme.LIGHT && !loud() && !material() ? reversed() ? theme.pill : LIGHT_FILL : levelTop();
     }
 
@@ -367,11 +373,14 @@ class PillView extends View {
     /** Whether the level looks like sand or water, instead of having the theme's color. */
     private boolean material() { return pour == Pour.SAND || pour == Pour.WATER; }
 
+    /** Light in a color, with the number in the same color. */
+    private boolean clashes() { return lightColored() && !loud() && !muted && textTint == tint && pour == Pour.NONE && slice < 0; }
+
     /** Makes the paint look like the level, whose top is at this height. Its shader has to be cleared after. */
     private void paintLevel(float top, int h) {
         paint.setColor(levelColor());
         if (pour == Pour.SAND && !loud()) paint.setShader(sandTexture());
-        else if (theme == Theme.FILL || (material() && !loud())) {
+        else if (theme == Theme.FILL || (lightColored() && !loud()) || (material() && !loud())) {
             paint.setShader(new LinearGradient(0, top, 0, h, levelTop(), levelBottom(), Shader.TileMode.CLAMP));
         }
     }
@@ -629,7 +638,7 @@ class PillView extends View {
         if (theme == Theme.FILL && tint == Tint.GRAY) return Theme.TILE;
         if (theme == Theme.POCKET && tint == Tint.GRAY) return 0xFFBDC2C6;
         if (theme == Theme.CONTRAST_LIGHT && tint == Tint.WHITE) return 0xFFFFFFFF;
-        return reversed() ? LIGHT_FILL : theme.pill;
+        return reversed() || lightColored() ? LIGHT_FILL : theme.pill;
     }
 
     /** Whether it's the icon that's crossed out. */
@@ -707,6 +716,7 @@ class PillView extends View {
     /** Not on the loud warning, where it would be red on red. */
     private int textInk() {
         if (bare()) return bareInk();
+        if (inverted) return LIGHT_FILL;
         if (wordTinted() && muteWordOnly) return theme.pale() ? muteTint.bottom : muteTint.top;
         if (textTint != Tint.GRAY && !colored() && (slice >= 0 || !loud())) return own(textTint);
         return textMatches && (slice >= 0 || !loud()) ? matched() : ink();
@@ -853,16 +863,16 @@ class PillView extends View {
         } else {
             shown = target;
         }
+        if (bare()) { // nothing of the pill at all, so the TV's own shows
+            drawBare(canvas);
+            canvas.restore();
+            return;
+        }
         if (theme.pixels()) {
             drawFrame(canvas, w, h);
         } else {
             paint.setColor(background());
             canvas.drawPath(capsule, paint);
-        }
-        if (bare()) {
-            drawBare(canvas);
-            canvas.restore();
-            return;
         }
         Snap snap = snap();
         if (snap == Snap.MUTED || (slice >= 0 && snap != null)) { // nothing else to see
@@ -912,6 +922,15 @@ class PillView extends View {
         if (metered) drawMeter(canvas, beside ? w * 0.78f : w / 2f);
         if (metered && pouring.running()) drawPour(canvas, w, h);
         if (numbered()) drawNumber(canvas, beside ? w * 0.4f : w / 2f);
+        if (numbered() && clashes() && style.fill && shown > 0) {
+            // The number is the level's own color, so where the level reaches it, it's white instead.
+            canvas.save();
+            canvas.clipRect(0, h * (1 - shown), w, h);
+            inverted = true;
+            drawNumber(canvas, beside ? w * 0.4f : w / 2f);
+            inverted = false;
+            canvas.restore();
+        }
         if (!format.text.isEmpty()) {
             canvas.save();
             canvas.translate(0, formatShift * dp);
