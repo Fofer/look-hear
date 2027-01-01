@@ -195,6 +195,7 @@ public class VolumeNumberService extends AccessibilityService {
         int code = e.getKeyCode();
         if (code != android.view.KeyEvent.KEYCODE_VOLUME_UP && code != android.view.KeyEvent.KEYCODE_VOLUME_DOWN) return false;
         if (e.getAction() == android.view.KeyEvent.ACTION_UP) return caught;
+        Log.i(TAG, "finer steps: volume " + (code == android.view.KeyEvent.KEYCODE_VOLUME_UP ? "up" : "down") + " pressed"); // so a report can tell if the TV passes it on
         caught = false;
         if (!fine(this) || !on(this) || sonosWatch == null) return false;
         final String address = sonosWatch.address();
