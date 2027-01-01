@@ -20,7 +20,9 @@ public class ThanksActivity extends Activity {
         page.setOrientation(LinearLayout.VERTICAL);
         page.setGravity(Gravity.CENTER_HORIZONTAL);
         page.addView(label("Send thanks", 24, TEXT));
-        TextView about = label("Look Hear is free. If it's made your TV better, scan one with your phone.", 14, DIM);
+        TextView about = label("Look Hear is free, and made in spare time. If it's made your TV experience better,\n"
+                + "you can send thanks by scanning either code with your phone.", 14, DIM);
+        about.setLineSpacing(0, 1.15f);
         about.setPadding(0, dp(8), 0, dp(24));
         page.addView(about);
         LinearLayout both = new LinearLayout(this);
@@ -28,7 +30,7 @@ public class ThanksActivity extends Activity {
         both.addView(new View(this), new LinearLayout.LayoutParams(dp(48), 1));
         both.addView(one("https://buymeacoffee.com/fofer", "Buy Me a Coffee", "buymeacoffee.com/fofer"));
         page.addView(both);
-        TextView back = label("Back on your remote to return to the settings", 14, DIM);
+        TextView back = label("Thank you for trying it.", 15, TEXT);
         back.setPadding(0, dp(28), 0, 0);
         page.addView(back);
         screen.addView(page, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
