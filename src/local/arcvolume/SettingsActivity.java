@@ -1341,26 +1341,43 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         final LinearLayout sign = addSwitch(mutes, "Keep a sign on screen", null, null, new Toggle() {
             @Override boolean chosen() { return MuteBadge.on(SettingsActivity.this); }
             @Override String hint() { return chosen() ? "OK to turn it off" : "OK for a sign in the corner until it's unmuted"; }
-            @Override void choose() { previewMuted = true; }
+            @Override void choose() {
+                previewMuted = true;
+                showSign(MuteBadge.timed(SettingsActivity.this)); // up in the corner, where it will be
+            }
             @Override void click() {
                 MuteBadge.save(SettingsActivity.this, !chosen());
                 previewMuted = true;
+                showSign(MuteBadge.timed(SettingsActivity.this));
             }
+            @Override void left() { showSign(null); }
         });
         final LinearLayout howLong = addSwitch(mutes, "Say how long", null, null, new Toggle() {
             @Override boolean chosen() { return MuteBadge.timed(SettingsActivity.this); }
             @Override String hint() { return chosen() ? "OK to turn it off" : "OK to say how long on the sign, such as Muted 3 min"; }
-            @Override void choose() { previewMuted = true; }
-            @Override void click() { MuteBadge.saveTimed(SettingsActivity.this, !chosen()); }
+            @Override void choose() {
+                previewMuted = true;
+                showSign(true);
+            }
+            @Override void click() {
+                MuteBadge.saveTimed(SettingsActivity.this, !chosen());
+                showSign(true);
+            }
+            @Override void left() { showSign(null); }
         });
         final LinearLayout breathe = addSwitch(mutes, "Breathe", null, null, new Toggle() {
             @Override boolean chosen() { return MuteBadge.breathes(SettingsActivity.this); }
             @Override String hint() { return chosen() ? "OK to turn it off" : "OK to dim and brighten slowly while muted"; }
-            @Override void choose() { previewMuted = true; }
+            @Override void choose() {
+                previewMuted = true;
+                if (MuteBadge.on(SettingsActivity.this)) showSign(MuteBadge.timed(SettingsActivity.this)); // it breathes too
+            }
             @Override void click() {
                 MuteBadge.saveBreathes(SettingsActivity.this, !chosen());
                 previewMuted = true;
+                if (MuteBadge.on(SettingsActivity.this)) showSign(MuteBadge.timed(SettingsActivity.this));
             }
+            @Override void left() { showSign(null); }
         });
         for (View v : new View[] {sign, howLong, breathe}) v.getLayoutParams().height = dp(LABEL_DP);
         values.add(new Runnable() {
@@ -1369,6 +1386,25 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
                 enable(howLong, MuteBadge.on(SettingsActivity.this));
             }
         });
+    }
+
+    private MuteBadge signPreview;
+
+    /** The muted sign in the top corner as it will look, saying how long or not; null takes it away. */
+    private void showSign(Boolean timed) {
+        if (signPreview == null) {
+            signPreview = new MuteBadge(this);
+            FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.RIGHT);
+            p.topMargin = p.rightMargin = dp(MuteBadge.MARGIN_DP);
+            addContentView(signPreview, p);
+        }
+        if (timed == null) {
+            signPreview.stop();
+            signPreview.setVisibility(View.GONE);
+            return;
+        }
+        signPreview.set(android.os.SystemClock.uptimeMillis() - 3 * 60_000, timed, MuteBadge.breathes(this)); // as if muted 3 minutes ago
+        signPreview.setVisibility(View.VISIBLE);
     }
 
     private static final String DAILY = "Surprise me daily is choosing this.\n\nTo choose it yourself, turn that off, or keep today's look and change it from there.";

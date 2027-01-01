@@ -18,7 +18,8 @@ import android.view.WindowManager;
  * broken. It can say how long it's been muted, and breathe.
  */
 final class MuteBadge extends View {
-    private static final int TALL_DP = 40, MARGIN_DP = 28;
+    private static final int TALL_DP = 40;
+    static final int MARGIN_DP = 28;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Drawable speaker;
     private final float dp;
