@@ -1042,6 +1042,17 @@ class PillView extends View {
         // or the pill's end, and the rest evenly between. One alone sits in the middle.
         int things = count + (icon != Icon.NONE ? 1 : 0);
         boolean spread = !metered && count > 0 && things >= 2;
+        if (spread && icon != Icon.NONE) {
+            // As far from the top as the icon is from the bottom, so it looks balanced. A small one, like the Sonos
+            // logo, sits higher above the end than a speaker does.
+            float below = circled() || icon == Icon.PICTURE ? 18 : icon == Icon.SONOS || icon == Icon.SONOS_TEXT ? split(iconText()) > 0 ? 9 : 4 : 12;
+            // Meter keeps the place it has with its meter, so the word doesn't move when the meter goes, as on a colored mute.
+            float even = theme == Theme.METER ? top + METER_GAP : Math.min(22, this.tall - iconY() - below);
+            if (even > top) {
+                room -= even - top;
+                top = even;
+            }
+        }
         float gap = metered ? METER_GAP : spread ? room / (things - 1) : room / (count + 1);
         float meter = metered ? room - gap * (count + 1) : 0;
         boolean onTop = over();
