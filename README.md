@@ -100,6 +100,15 @@ Built for two TVs, and tested on those and one streaming box:
 - A **Sony XBR-65X750D with Android 9** and a **Sonos Amp** on ARC, with an **Apple TV**. It covers the Apple TV's thin optional volume bar, which has no number (**Settings > Remotes and Devices > On-Screen Volume Display** on the Apple TV).
 - An **onn. 4K Plus** streaming box with Android 14, plugged into an LG TV. It works, but only after [changing a few settings](#streaming-boxes).
 
+**Tested by others.** People on [r/sonos](https://old.reddit.com/r/sonos/comments/1yvb7sj/look_hear_the_onscreen_volume_display_enhancer/) have reported these:
+
+- A **TCL C7L** (65") with a **Sonos Arc Ultra**: works. TCL's own volume bar still shows, so use **Move the pill** to put the pill over it.
+- A **TCL C6K / C69K Pro** (2026) with a **Sonos Beam (Gen 2)**: works. With the TV and the Sonos on different VLANs, the Sonos couldn't be found, so type its address under **Sound system**.
+- A **Google TV Streamer**: the way Look Hear works holds up there, in a pared-down copy someone made of it.
+- A **TCL QM7K** (2025, Android 14) with a **Sonos Arc Ultra** on eARC: not working yet. It finds the Arc Ultra, but the pill didn't appear when the volume changed, only TCL's own bar. That was before 2.7, which also shows the pill when the Sonos says its volume changed, so it may work now. Installed with Downloader, accessibility kept turning itself off, and TCL didn't offer "Allow restricted settings". Installing with `adb` fixed that.
+
+If yours works, or doesn't, please [send a report](#report-your-tv).
+
 - It's been tested on Android 9 and newer. Older versions haven't been tested, and the app won't install on them as it is.
 - The size and position of the pill match those two TVs, and the onn. box's own volume display too. Other TVs draw theirs differently, so it may not line up. **Move the pill**, in **More**, can fix the position but not the shape.
 - On the Sony, the TV's own bar at the bottom left isn't covered.
