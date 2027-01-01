@@ -420,7 +420,7 @@ class PillHost extends FrameLayout {
         };
     }
 
-    /** The TV's own pill, in gray with its volume bar, and only the number on it, for the settings list. */
+    /** Only the number, with a shadow, as it shows over the TV's own pill, for the settings list. */
     static View besideThumbnail(Context context) {
         final float dp = context.getResources().getDisplayMetrics().density;
         return new View(context) {
@@ -428,12 +428,6 @@ class PillHost extends FrameLayout {
 
             @Override protected void onDraw(Canvas canvas) {
                 float x = getWidth() / 2f, y = getHeight() / 2f;
-                paint.setColor(Tint.GRAY.top);
-                canvas.drawRoundRect(x - 8 * dp, y - 17 * dp, x + 8 * dp, y + 17 * dp, 8 * dp, 8 * dp, paint);
-                paint.setColor(0x50FFFFFF);
-                canvas.drawRect(x - 1 * dp, y - 12 * dp, x + 1 * dp, y + 12 * dp, paint);
-                paint.setColor(0xFFE8EAED);
-                canvas.drawRect(x - 1 * dp, y + 2 * dp, x + 1 * dp, y + 12 * dp, paint);
                 paint.setColor(Theme.FILL.ink);
                 paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
                 paint.setTextAlign(Paint.Align.CENTER);

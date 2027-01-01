@@ -64,7 +64,7 @@ Everything is on one page, with a tile for each setting. Press OK on one to open
 
 **Volume** has the number's size, color and font at the bottom.
 
-**Number only, on the TV's pill**, in **Volume**, leaves the TV's own pill showing and adds only the number, at its top, in its middle, to its left, above it or below it. Press OK again for the next place, then off. The preview shows a stand-in for the TV's pill. The number is white with a shadow, or the theme's color, and turns red when it's loud. The pill's effects and animations are off while it's on. If it isn't lined up, use **Move the pill**.
+**Number only, on the TV's pill**, in **Volume**, leaves the TV's own pill showing and adds only the number, at its top, in its middle, to its left, above it or below it. Press OK again for the next place, then off. The number is white with a shadow, or the theme's color, and turns red when it's loud. The pill's effects and animations are off while it's on. If it isn't lined up, use **Move the pill**.
 
 ![The Volume settings: number, level or both, warnings when it's loud, and the number's size, color and font](https://files.catbox.moe/2w9k8z.png)
 
