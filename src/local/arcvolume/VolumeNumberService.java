@@ -128,8 +128,39 @@ public class VolumeNumberService extends AccessibilityService {
     };
     // Kept in a field because the settings only hold on to it weakly.
     private final SharedPreferences.OnSharedPreferenceChangeListener changes = new SharedPreferences.OnSharedPreferenceChangeListener() {
-        @Override public void onSharedPreferenceChanged(SharedPreferences p, String key) { prepareSoon(); }
+        @Override public void onSharedPreferenceChanged(SharedPreferences p, String key) {
+            if ("soundbar_manual".equals(key)) watchSonos(); // a new address to listen to
+            prepareSoon();
+        }
     };
+
+    private SonosWatch sonosWatch; // hears the Sonos's own volume, if there is one
+
+    /** Starts listening to the Sonos, or starts again, as it may have a new address. */
+    private void watchSonos() {
+        if (sonosWatch != null) sonosWatch.end();
+        sonosWatch = new SonosWatch(this, new SonosWatch.Listener() {
+            @Override public void changed(final int volume, final boolean muted) {
+                handler.post(new Runnable() {
+                    @Override public void run() { fromSonos(volume, muted); }
+                });
+            }
+        });
+        sonosWatch.start();
+    }
+
+    /**
+     * The Sonos says its volume changed. It shows whatever changed it, even what Android never hears about, such as the
+     * Sonos app or a streaming box that leaves the TV to set the volume. The TV's own change, if there was one, has
+     * usually shown first, and this puts the Sonos's real number in its place.
+     */
+    private void fromSonos(int volume, boolean muted) {
+        if (!on(this) || sonosWatch == null) return;
+        android.os.PowerManager power = getSystemService(android.os.PowerManager.class);
+        if (power != null && !power.isInteractive()) return; // not while the TV is off
+        VolumeLog.read(volume, muted);
+        show(volume, muted, 100);
+    }
     private AudioManager audio;
     private WindowManager windows;
     static PillHost host; // null when closed; the settings screen draws on it too
@@ -189,6 +220,7 @@ public class VolumeNumberService extends AccessibilityService {
             @Override public void changed() { prepareSoon(); }
         });
         watch();
+        watchSonos();
         prepareSoon();
         WakeJob.ensureScheduled(this);
         Log.i(TAG, "ready, arc=" + isArcActive());
@@ -243,11 +275,16 @@ public class VolumeNumberService extends AccessibilityService {
         return 0;
     }
 
-    /** Shows the current volume; restarts the timeout only if it changed. */
+    /** Shows the TV's current volume; restarts the timeout only if it changed. */
     private void refresh() {
         int volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
         boolean muted = audio.isStreamMute(AudioManager.STREAM_MUSIC);
         VolumeLog.read(volume, muted);
+        show(volume, muted, Math.max(1, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)));
+    }
+
+    /** Shows a volume out of max, from the TV or the Sonos. */
+    private void show(int volume, boolean muted, int max) {
         Style style = Style.load(this);
         String text = style + (muted ? " Mute" : " " + volume);
         if (number != null && text.equals(shown)) return;
@@ -267,7 +304,6 @@ public class VolumeNumberService extends AccessibilityService {
         host.comeBack();
         touched = now;
         updateLook();
-        int max = Math.max(1, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
         if (opening && lastLevel >= 0) host.startFrom(lastLevel);
         // The TV reports 0 while muted, so use what it was before.
         number.set(style, muted ? lastVolume : volume, max, muted);
@@ -469,6 +505,8 @@ public class VolumeNumberService extends AccessibilityService {
         registered = false;
         running = null;
         if (inputs != null) inputs.close();
+        if (sonosWatch != null) sonosWatch.end();
+        sonosWatch = null;
         hideNumber();
         handler.removeCallbacks(prepare);
         handler.removeCallbacks(rehearse);

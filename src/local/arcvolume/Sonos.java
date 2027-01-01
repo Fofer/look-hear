@@ -58,6 +58,7 @@ class Sonos extends SoundSystem {
      * can miss the last of several quick steps, so one mismatch doesn't mean it's the wrong one.
      */
     String find() {
+        if (manual(context) != null) return manual(context); // no searching, as it may be out of reach of a search
         String saved = saved();
         int volume = tvVolume();
         boolean settled = lastVolume == -1 || volume == lastVolume; // while it's changing, one can be behind
@@ -110,7 +111,32 @@ class Sonos extends SoundSystem {
 
     private static boolean same(int a, int b) { return a >= 0 && Math.abs(a - b) <= 1; }
 
-    String saved() { return Style.prefs(context).getString("soundbar", null); }
+    /** The one typed in the settings, or else the one found. */
+    String saved() {
+        String manual = manual(context);
+        return manual != null ? manual : Style.prefs(context).getString("soundbar", null);
+    }
+
+    /** The address typed in the settings, or null to find it by itself. */
+    static String manual(android.content.Context c) {
+        String a = Style.prefs(c).getString("soundbar_manual", "");
+        return a.isEmpty() ? null : a;
+    }
+
+    static void saveManual(android.content.Context c, String address) {
+        Style.prefs(c).edit().putString("soundbar_manual", address == null ? "" : address).apply();
+    }
+
+    /** Four numbers with dots, on a home network. */
+    static boolean homeAddress(String s) {
+        if (!s.matches("\\d{1,3}(\\.\\d{1,3}){3}")) return false;
+        for (String part : s.split("\\.")) if (Integer.parseInt(part) > 255) return false;
+        try {
+            return InetAddress.getByName(s).isSiteLocalAddress();
+        } catch (java.net.UnknownHostException e) {
+            return false;
+        }
+    }
 
     void save(String address) { Style.prefs(context).edit().putString("soundbar", address).apply(); }
 

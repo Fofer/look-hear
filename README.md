@@ -28,6 +28,7 @@ It's free. If you like it, you can [buy me a coffee](#support-the-project).
 
 - Shows the volume as a number, a level, or both.
 - Can leave the TV's own pill showing and add only the number, at its top or middle, to its left, above or below, with no pill of its own.
+- Follows a Sonos's own volume, so the pill shows its real level even when the Sonos app or its buttons change it, and on streaming boxes. Its address can be typed if it isn't found by itself.
 - Shows the sound format the soundbar or receiver is getting, such as Dolby Atmos or DTS 5.1. That works with Sonos, and [four more brands need testers](#sound-systems). Labels for plain stereo are optional.
 - Shows an icon when Night Sound or Speech Enhancement is on.
 - Spaces everything to suit what you've chosen to show. On an animation, the number and labels are smaller and stay in the top third, out of the way.
@@ -105,7 +106,9 @@ Built for two TVs, and tested on those and one streaming box:
 
 ### Streaming boxes
 
-Look Hear can run on an Android TV or Google TV box, but it can only show the box's own volume. Usually the box sends its sound at full volume and the TV sets the level, so there's nothing for the app to show. For the pill to appear, the box has to control the volume.
+**With a Sonos**, Look Hear listens to the Sonos itself, so the pill shows the Sonos's real volume whatever changes it: the TV's remote, the Sonos app or the buttons on the soundbar. On a box, that should mean you can leave HDMI-CEC on and skip the steps below. The box only has to be on the same network as the Sonos. If it can't find the Sonos, such as when they're on different parts of the network, type its address in **More > Sonos address**. This is new and hasn't been tried on a box yet, so please [report how it goes](#report-your-tv).
+
+**Without a Sonos**, Look Hear can only show the box's own volume. Usually the box sends its sound at full volume and the TV sets the level, so there's nothing for the app to show. For the pill to appear, the box has to control the volume.
 
 This is what worked on an **onn. 4K Plus** with an LG TV:
 

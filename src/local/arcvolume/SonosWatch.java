@@ -1,0 +1,170 @@
+package local.arcvolume;
+
+import android.content.Context;
+import android.util.Log;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.net.SocketTimeoutException;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Hears from the Sonos itself whenever its volume or mute changes, whatever changed it: the TV's remote, the Sonos app,
+ * its own buttons, or a streaming box that never tells Android. It signs up for the Sonos's UPnP announcements, and the
+ * Sonos then calls a tiny server here. Without a Sonos, nothing happens, and the TV's own volume is all there is.
+ * The idea comes from Molette, https://github.com/tcsevens/Molette (MIT), which does this on streaming boxes.
+ */
+final class SonosWatch extends Thread {
+    interface Listener {
+        /** On this thread, not the main one. */
+        void changed(int volume, boolean muted);
+    }
+
+    private static final String TAG = "ArcVolume";
+    private static final String EVENTS = "/MediaRenderer/RenderingControl/Event";
+    private static final int LEASE_S = 300, RENEW_MS = 240_000, RETRY_MS = 30_000, TIMEOUT_MS = 2000, MOST = 65536;
+    private static final Pattern VOLUME = Pattern.compile("<Volume channel=\"Master\" val=\"(\\d{1,3})\"");
+    private static final Pattern MUTE = Pattern.compile("<Mute channel=\"Master\" val=\"([01])\"");
+
+    private final Sonos sonos;
+    private final Listener listener;
+    private volatile boolean stopped;
+    private ServerSocket server;
+    private int volume = -1, muted = -1;
+
+    SonosWatch(Context context, Listener listener) {
+        super("sonos-watch");
+        setDaemon(true);
+        sonos = new Sonos(context);
+        this.listener = listener;
+    }
+
+    void end() {
+        stopped = true;
+        interrupt();
+        try {
+            if (server != null) server.close();
+        } catch (IOException ignored) {
+            // It's going anyway.
+        }
+    }
+
+    @Override public void run() {
+        try {
+            server = new ServerSocket(0);
+        } catch (IOException e) {
+            Log.i(TAG, "sonos watch: no server, " + e.getMessage());
+            return;
+        }
+        while (!stopped) {
+            String address = null, id = null;
+            try {
+                address = sonos.find();
+                if (address == null) {
+                    rest(RETRY_MS);
+                    continue;
+                }
+                id = subscribe(address, null);
+                Log.i(TAG, "sonos watch: listening to " + address);
+                volume = muted = -1; // its first announcement says how things are, and isn't a change
+                long renewAt = System.currentTimeMillis() + RENEW_MS;
+                while (!stopped) {
+                    long left = renewAt - System.currentTimeMillis();
+                    if (left <= 0) {
+                        id = subscribe(address, id);
+                        renewAt = System.currentTimeMillis() + RENEW_MS;
+                        continue;
+                    }
+                    server.setSoTimeout((int) Math.min(left, 60_000));
+                    try (Socket s = server.accept()) {
+                        if (!s.getInetAddress().getHostAddress().equals(address)) continue;
+                        s.setSoTimeout(TIMEOUT_MS);
+                        String said = read(s.getInputStream());
+                        s.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".getBytes("UTF-8"));
+                        heard(said);
+                    } catch (SocketTimeoutException quiet) {
+                        // Nothing changed. Time to renew, perhaps.
+                    }
+                }
+            } catch (IOException e) {
+                if (stopped) return;
+                Log.i(TAG, "sonos watch: " + (address == null ? "" : address + ", ") + e.getMessage());
+                rest(RETRY_MS);
+            }
+        }
+    }
+
+    /** Signs up for its announcements, or renews, and returns the subscription's id. */
+    private String subscribe(String address, String id) throws IOException {
+        try (Socket s = new Socket()) {
+            s.connect(new InetSocketAddress(address, 1400), TIMEOUT_MS);
+            s.setSoTimeout(TIMEOUT_MS);
+            String back = "http://" + s.getLocalAddress().getHostAddress() + ":" + server.getLocalPort() + "/";
+            String ask = "SUBSCRIBE " + EVENTS + " HTTP/1.1\r\nHOST: " + address + ":1400\r\n"
+                    + (id != null ? "SID: " + id + "\r\n" : "CALLBACK: <" + back + ">\r\nNT: upnp:event\r\n")
+                    + "TIMEOUT: Second-" + LEASE_S + "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            OutputStream out = s.getOutputStream();
+            out.write(ask.getBytes("UTF-8"));
+            out.flush();
+            String head = head(s.getInputStream());
+            if (!head.matches("(?s)HTTP/1\\.\\d 200.*")) {
+                if (id != null) return subscribe(address, null); // the old one ran out: start again
+                throw new IOException("refused: " + head.split("\r\n")[0]);
+            }
+            Matcher sid = Pattern.compile("(?im)^SID:\\s*(\\S+)").matcher(head);
+            if (sid.find()) return sid.group(1);
+            if (id != null) return id;
+            throw new IOException("no SID");
+        }
+    }
+
+    /** What a Sonos announcement says, with its escaped XML made plain. */
+    private void heard(String said) {
+        String plain = said.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&amp;", "&");
+        Matcher v = VOLUME.matcher(plain), m = MUTE.matcher(plain);
+        int newVolume = v.find() ? Math.min(100, Integer.parseInt(v.group(1))) : volume;
+        int newMuted = m.find() ? Integer.parseInt(m.group(1)) : muted;
+        boolean first = volume < 0 && muted < 0;
+        boolean changed = newVolume != volume || newMuted != muted;
+        volume = newVolume;
+        muted = newMuted;
+        if (first || !changed || volume < 0) return;
+        listener.changed(volume, muted == 1);
+    }
+
+    private void rest(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            // Ending.
+        }
+    }
+
+    private static String head(InputStream in) throws IOException {
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        for (int c, count = 0; (c = in.read()) >= 0 && b.size() < MOST; ) {
+            b.write(c);
+            count = c == '\n' ? count + 1 : c == '\r' ? count : 0;
+            if (count == 2) break;
+        }
+        return b.toString("UTF-8");
+    }
+
+    /** A request's body, as long as its Content-Length says. */
+    private static String read(InputStream in) throws IOException {
+        String head = head(in);
+        Matcher length = Pattern.compile("(?im)^Content-Length:\\s*(\\d{1,6})").matcher(head);
+        int left = length.find() ? Math.min(MOST, Integer.parseInt(length.group(1))) : 0;
+        byte[] body = new byte[left];
+        for (int at = 0, n; at < left; at += n) {
+            n = in.read(body, at, left - at);
+            if (n < 0) break;
+        }
+        return new String(body, "UTF-8");
+    }
+}

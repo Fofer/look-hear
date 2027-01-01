@@ -1335,6 +1335,19 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             @Override String hint() { return Quiet.on(SettingsActivity.this) ? "OK to change the hours, or turn it off" : "OK to set it up"; }
             @Override String value() { return Quiet.on(SettingsActivity.this) ? Quiet.hours(SettingsActivity.this).toString() : "Off"; }
         });
+        addValue(more, "Sonos address", "If it isn't found by itself", null, new Row() {
+            @Override boolean chosen() { return false; }
+            @Override void choose() { }
+            @Override void click() {
+                back = true;
+                startActivity(new Intent(SettingsActivity.this, AddressActivity.class));
+            }
+            @Override String hint() { return "OK to type it, such as when the TV and Sonos are on different networks"; }
+            @Override String value() {
+                String manual = Sonos.manual(SettingsActivity.this);
+                return manual != null ? manual : "By itself";
+            }
+        });
         addPhone();
     }
 
