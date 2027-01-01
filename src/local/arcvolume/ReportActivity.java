@@ -75,7 +75,7 @@ public class ReportActivity extends Activity {
         code = new Code(this);
         mail = new Code(this);
         right.addView(pair(code, "With GitHub", mail, "By email, without GitHub", REPORT_DP));
-        TextView thanks = label("Support the developer", 14, TEXT);
+        TextView thanks = label("Send thanks", 14, TEXT);
         thanks.setPadding(0, dp(16), 0, 0);
         right.addView(thanks);
         Code kofi = new Code(this), coffee = new Code(this);
@@ -300,8 +300,9 @@ public class ReportActivity extends Activity {
             if (code == null) return;
             int all = code.size + 2 * EDGE, each = Math.max(1, Math.min(getWidth(), getHeight()) / all);
             int x = (getWidth() - each * all) / 2, y = (getHeight() - each * all) / 2;
+            int side = Math.min(getWidth(), getHeight()), left = (getWidth() - side) / 2, top = (getHeight() - side) / 2;
             paint.setColor(0xFFFFFFFF);
-            canvas.drawRect(x, y, x + each * all, y + each * all, paint);
+            canvas.drawRect(left, top, left + side, top + side, paint); // the whole square, so codes side by side match
             paint.setColor(0xFF000000);
             x += EDGE * each;
             y += EDGE * each;
