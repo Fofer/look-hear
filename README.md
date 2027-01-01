@@ -50,7 +50,7 @@ It's free. If you like it, you can [buy me a coffee](#support-the-project).
 - Can be moved up, down, left or right, to line up with your TV's own pill. It says how far it's been moved, such as "3 left, 2 up", so you can tell others with the same TV.
 - Can rise off the screen and cast a faint light below it when the volume changes, or sink in like a pressed button.
 - Goes back to a plain look with **Reset**.
-- Shows mute as a word in any of ten colors, a zero, your icon or the number crossed out, or an emoji or picture.
+- Shows mute as a word in any of ten colors, on a pill of that color or with only the word colored (**Color only the word**), a zero, your icon or the number crossed out, or an emoji or picture.
 - Has two menu styles to pick from: tiles, or a list.
 
 ## The settings

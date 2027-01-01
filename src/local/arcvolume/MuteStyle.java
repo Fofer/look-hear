@@ -40,6 +40,11 @@ enum MuteStyle {
 
     MuteStyle(String title) { this.title = title; }
 
+    /** Whether the word's color goes only on the word, and the pill stays as it is. */
+    static boolean wordOnly(Context c) { return Style.prefs(c).getBoolean("mute_word_only", false); }
+
+    static void saveWordOnly(Context c, boolean on) { Style.prefs(c).edit().putBoolean("mute_word_only", on).apply(); }
+
     static MuteStyle load(Context c) {
         String name = Style.prefs(c).getString("mute", WORD.name());
         if (name.equals("RED")) return WORD; // the red pill until 2.17; see Tint.loadMute

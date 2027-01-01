@@ -71,6 +71,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     private MuteStyle muteStyle;
     private MuteStyle.Crossed crossed;
     private Tint muteTint;
+    private boolean muteWordOnly; // the color on the word only, not the pill
     private FormatStyle format;
     private boolean stereo;
     private Modes allowed; // mode icons the user wants
@@ -695,6 +696,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         muteFace.setIconFrom(iconLook);
         muteFace.setSampleMatch(match());
         muteFace.setMuteStyle(muteStyle, crossed, muteTint);
+        muteFace.setMuteWordOnly(muteWordOnly);
         muteFace.setSample(Style.NUMBER, true);
         formatFace.setNumberFont(fontNow());
         formatFace.setTextMatches(textMatches);
@@ -1201,6 +1203,19 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
                 crossedDots = addDots(row, MuteStyle.Crossed.values());
             }
         }
+        final LinearLayout wordOnly = addSwitch(mutes, "Color only the word", null, null, new Toggle() {
+            @Override boolean chosen() { return muteWordOnly; }
+            @Override void choose() { previewMuted = true; }
+            @Override void click() {
+                muteWordOnly = !muteWordOnly;
+                previewMuted = true;
+            }
+            @Override String hint() { return muteWordOnly ? "OK to color the whole pill" : "OK to keep the pill as it is and color only the word"; }
+        });
+        wordOnly.getLayoutParams().height = dp(LABEL_DP);
+        values.add(new Runnable() {
+            @Override public void run() { enable(wordOnly, muteStyle == MuteStyle.WORD && muteTint != Tint.GRAY); }
+        });
     }
 
     private static final String DAILY = "Surprise me daily is choosing this.\n\nTo choose it yourself, turn that off, or keep today's look and change it from there.";
@@ -1973,6 +1988,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         muteStyle = MuteStyle.load(this);
         crossed = MuteStyle.Crossed.load(this);
         muteTint = Tint.loadMute(this);
+        muteWordOnly = MuteStyle.wordOnly(this);
     }
 
     /** Whether the animations have their own look, so the theme can't be seen. Plain colors, sand and water go with any theme but the 8-bit ones. */
@@ -2203,6 +2219,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         muteStyle.save(this);
         crossed.save(this);
         muteTint.saveMute(this);
+        MuteStyle.saveWordOnly(this, muteWordOnly);
         Spot.saveStay(this, stay);
     }
 
@@ -2296,6 +2313,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         enable(fontRow, daily == null && !racing() && numbered());
         enable(sizeRow, numbered());
         mutePicture.setMuteStyle(MuteStyle.WORD, crossed, muteTint);
+        mutePicture.setMuteWordOnly(muteWordOnly);
         crossedPicture.setLook(icon, Format.NONE, Modes.NONE);
         circle(crossedPicture);
         crossedPicture.setIconFrom(iconLook);
@@ -2374,6 +2392,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
                 allowed.and(new Modes(live.night || previewModes.night, live.speech || previewModes.speech)));
         to.pill.setLoudPicture(loudPicture);
         to.pill.setMuteStyle(muteStyle, crossed, muteTint);
+        to.pill.setMuteWordOnly(muteWordOnly);
         to.setMore(rollNumber && !quiet, ripple && !quiet && !bare, quiet);
         boolean still = quiet || bare;
         to.setEffects(glow && !still, glowTint, still ? Move.NONE : move, still ? Resize.NONE : resize, growNumber,

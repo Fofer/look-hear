@@ -608,7 +608,17 @@ class PillView extends View {
     }
 
     /** Whether the whole pill is in the color chosen for the word Mute. */
-    private boolean colored() { return muted && muteStyle == MuteStyle.WORD && muteTint != Tint.GRAY; }
+    private boolean colored() { return wordTinted() && !muteWordOnly; }
+
+    /** The word Mute in a color, on a pill of that color or on its own. */
+    private boolean wordTinted() { return muted && muteStyle == MuteStyle.WORD && muteTint != Tint.GRAY; }
+
+    private boolean muteWordOnly;
+
+    void setMuteWordOnly(boolean on) {
+        muteWordOnly = on;
+        invalidate();
+    }
 
     private int mutePill() { return theme.pale() ? muteTint.lightMutePill : muteTint.mutePill; }
 
@@ -688,6 +698,7 @@ class PillView extends View {
     /** Not on the loud warning, where it would be red on red. */
     private int textInk() {
         if (bare()) return bareInk();
+        if (wordTinted() && muteWordOnly) return theme.pale() ? muteTint.bottom : muteTint.top;
         if (textTint != Tint.GRAY && !colored() && (slice >= 0 || !loud())) return own(textTint);
         return textMatches && (slice >= 0 || !loud()) ? matched() : ink();
     }
@@ -696,6 +707,7 @@ class PillView extends View {
     private int bareInk() {
         if (loud()) return SLASH;
         if (colored()) return mutePill();
+        if (wordTinted()) return muteTint.top;
         if (textTint != Tint.GRAY) return textTint.top;
         int color = textMatches ? matched() : 0;
         return color != 0 && color != ink() ? color : 0xFFFFFFFF;

@@ -339,6 +339,7 @@ public class VolumeNumberService extends AccessibilityService {
         number.setWarnAt(LoudWarning.enabled(this) ? LoudWarning.load(this).volume : 0);
         number.setLoudPicture(Snap.loud(this));
         number.setMuteStyle(MuteStyle.load(this), MuteStyle.Crossed.load(this), Tint.loadMute(this));
+        number.setMuteWordOnly(MuteStyle.wordOnly(this));
         number.setTheme(theme, pale ? Tint.GRAY : daily != null ? daily.tint : Tint.load(look, theme));
         Context fontLook = Look.font(this, input());
         number.setNumberFont(NumberFont.load(fontLook, theme));
