@@ -1,0 +1,155 @@
+package local.arcvolume;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The sound system: which Sonos to listen to, and whether to show on any speakers. Usually it's found by itself: the
+ * only Sonos with a TV plugged in, or the one whose volume matches the TV's. A streaming box can't match volumes, and a
+ * Sonos on another part of the network can't be found, so here it can be chosen or typed.
+ */
+public class SoundActivity extends Activity {
+    private static final int TEXT = 0xFFE8EAED, DIM = 0xFF9AA0A6, DARK = 0xFF202124;
+
+    private LinearLayout list;
+    private TextView searching, any;
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        FrameLayout screen = new FrameLayout(this);
+        screen.setBackgroundColor(DARK);
+        list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.addView(label("Sound system", 24, TEXT));
+        TextView about = label("Look Hear listens to a Sonos for its real volume. It finds the one with a TV plugged in, or "
+                + "the one whose volume matches the TV's. Choose one here if it picks the wrong one.", 14, DIM);
+        about.setLineSpacing(0, 1.15f);
+        about.setPadding(0, dp(8), 0, 0);
+        list.addView(about);
+
+        choice(Sonos.manual(this) == null ? "✓  Find it by itself" : "Find it by itself", new Runnable() {
+            @Override public void run() {
+                Sonos.saveManual(SoundActivity.this, null);
+                finish();
+            }
+        }, 16).requestFocus();
+        searching = label("Looking for Sonos speakers…", 14, DIM);
+        searching.setPadding(dp(16), dp(10), 0, dp(2));
+        list.addView(searching);
+        choice("Type its address", new Runnable() {
+            @Override public void run() {
+                startActivity(new Intent(SoundActivity.this, AddressActivity.class));
+                finish();
+            }
+        }, 8);
+        any = choice(anyText(), new Runnable() {
+            @Override public void run() {
+                VolumeNumberService.saveAlways(SoundActivity.this, !VolumeNumberService.always(SoundActivity.this));
+                any.setText(anyText());
+            }
+        }, 20);
+        FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(dp(560), -2);
+        at.setMargins(dp(48), dp(36), 0, 0);
+        screen.addView(list, at);
+        setContentView(screen);
+        find();
+    }
+
+    private String anyText() {
+        return "Show on any speakers: " + (VolumeNumberService.always(this) ? "On" : "Off, only on a soundbar or receiver");
+    }
+
+    /** The Sonos speakers with a TV plugged in, by room and model. */
+    private void find() {
+        new Thread("sonos-list") {
+            @Override public void run() {
+                final Sonos sonos = new Sonos(SoundActivity.this);
+                final List<String[]> found = new ArrayList<>();
+                for (String address : sonos.search()) {
+                    if (sonos.input(address) <= 0) continue;
+                    String name = Sonos.name(address);
+                    found.add(new String[] {address, name != null ? name : "Sonos at " + address});
+                }
+                runOnUiThread(new Runnable() {
+                    @Override public void run() { show(found, sonos.saved()); }
+                });
+            }
+        }.start();
+    }
+
+    private void show(List<String[]> found, String using) {
+        if (isFinishing()) return;
+        int at = list.indexOfChild(searching);
+        list.removeView(searching);
+        if (found.isEmpty()) {
+            TextView none = label("No Sonos with a TV was found. If it's on another part of the network, type its address.", 14, DIM);
+            none.setPadding(dp(16), dp(10), 0, dp(2));
+            list.addView(none, at);
+            return;
+        }
+        String manual = Sonos.manual(this);
+        for (final String[] s : found) {
+            boolean mine = s[0].equals(manual) || (manual == null && s[0].equals(using));
+            TextView v = choice((mine ? "✓  " : "") + s[1] + (manual == null && mine ? ", found by itself" : ""), new Runnable() {
+                @Override public void run() {
+                    Sonos.saveManual(SoundActivity.this, s[0]);
+                    finish();
+                }
+            }, 8);
+            list.removeView(v);
+            list.addView(v, at++, row(8));
+        }
+    }
+
+    private TextView choice(String text, final Runnable click, int above) {
+        TextView v = label(text, 17, TEXT);
+        v.setGravity(Gravity.CENTER_VERTICAL);
+        v.setPadding(dp(16), 0, dp(16), 0);
+        StateListDrawable back = new StateListDrawable();
+        back.addState(new int[] {android.R.attr.state_focused}, box(TEXT));
+        back.addState(new int[] {}, box(0xFF3C4043));
+        v.setBackground(back);
+        v.setTextColor(new ColorStateList(new int[][] {{android.R.attr.state_focused}, {}}, new int[] {DARK, TEXT}));
+        v.setFocusable(true);
+        v.setDefaultFocusHighlightEnabled(false);
+        v.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View view) { click.run(); }
+        });
+        list.addView(v, row(above));
+        return v;
+    }
+
+    private LinearLayout.LayoutParams row(int above) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(42));
+        p.topMargin = dp(above);
+        return p;
+    }
+
+    private GradientDrawable box(int color) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(9));
+        return d;
+    }
+
+    private TextView label(String text, int sp, int color) {
+        TextView v = new TextView(this);
+        v.setText(text);
+        v.setTextSize(sp);
+        v.setTextColor(color);
+        return v;
+    }
+
+    private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
+}

@@ -28,7 +28,7 @@ import java.util.Set;
  */
 public class SettingsActivity extends Activity implements PhoneServer.Listener {
     private static final int TEXT = 0xFFE8EAED, DIM = 0xFF9AA0A6, DARK = 0xFF202124, SOFT = 0xFF303134, CHOSEN = 0xFF5F6368;
-    private static final int LIST_X = 35, LIST_WIDTH = 305, CHOICES_X = 365, CHOICES_WIDTH = 425, TOP = 88, FOOT = 474, PANEL_X = 145, PANEL_WIDTH = 590, TILES_WIDTH = 810, SCAN_X = 743, SCAN_WIDTH = 122;
+    private static final int LIST_X = 35, LIST_WIDTH = 305, CHOICES_X = 365, CHOICES_WIDTH = 425, TOP = 100, FOOT = 474, PANEL_X = 145, PANEL_WIDTH = 590, TILES_WIDTH = 810, SCAN_X = 743, SCAN_WIDTH = 122;
     private static final int ROW_DP = 40, LABEL_DP = 36, THEME_DP = 32, ROW_WIDTH = 365;
 
     private static SettingsActivity screen; // while it's in front
@@ -422,7 +422,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     /** Makes the page, or makes it again in the other design. */
     private void build() {
         CharSequence found = system == null ? "" : system.getText();
-        int seen = system == null ? View.VISIBLE : system.getVisibility(), off = status == null ? View.VISIBLE : status.getVisibility();
+        int off = status == null ? View.VISIBLE : status.getVisibility();
         if (host != null) {
             stopActing();
             host.removeCallbacks(hidePreview);
@@ -446,16 +446,41 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
 
         LinearLayout name = column();
         name.addView(label(getString(R.string.app_name), 25, TEXT));
-        system = label(found.toString(), 14, DIM);
-        system.setVisibility(seen);
-        name.addView(system);
+        // The sound system, which opens its own page: which Sonos, and whether to show on any speakers.
+        LinearLayout sound = new LinearLayout(this);
+        sound.setGravity(Gravity.CENTER_VERTICAL);
+        system = button(found.length() > 0 ? found.toString() : "Sound system");
+        system.setTextSize(14);
+        system.setPadding(dp(12), 0, dp(12), 0);
+        system.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override public void onFocusChange(View v, boolean focused) {
+                system.setTextColor(focused ? DARK : TEXT);
+                if (!focused) return;
+                browse(null);
+                hint.setText("OK to choose the Sonos, or to show on any speakers");
+            }
+        });
+        system.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                back = true;
+                startActivity(new Intent(SettingsActivity.this, SoundActivity.class));
+            }
+        });
+        sound.addView(system, new LinearLayout.LayoutParams(-2, dp(30)));
         status = label("Turned off. Switch on Look Hear in the TV's Accessibility settings.", 14, 0xFFFDD663);
         status.setVisibility(off);
-        name.addView(status);
+        status.setPadding(dp(12), 0, 0, 0);
+        sound.addView(status);
+        LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(-2, -2);
+        gap.topMargin = dp(4);
+        name.addView(sound, gap);
         page.addView(name, place(LIST_X + 13, 20, 760, -2));
 
         Lane left = new Lane() {
-            @Override View leave(int direction) { return !tiles && direction == View.FOCUS_RIGHT && at != null && at.line.isFocused() ? at.entry() : null; }
+            @Override View leave(int direction) {
+                if (direction == View.FOCUS_UP) return system; // up from the top row goes to the sound system
+                return !tiles && direction == View.FOCUS_RIGHT && at != null && at.line.isFocused() ? at.entry() : null;
+            }
         };
         page.addView(left, place(LIST_X, TOP, tiles ? TILES_WIDTH : LIST_WIDTH + 38, 540 - TOP));
         LinearLayout list = column();
@@ -463,17 +488,17 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         if (tiles) {
             for (int i = 0; i < tileRows.length; i++) {
                 tileRows[i] = new LinearLayout(this);
-                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(162));
+                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(150));
                 p.bottomMargin = dp(10);
                 list.addView(tileRows[i], p);
             }
             makePanel();
         }
         addVolumes(list);
-        addThemes(list);
-        addAnimations(list);
         addChanges(list);
         addIcons(list);
+        addThemes(list);
+        addAnimations(list);
         addMutes(list);
         addLabels(list);
         addInputs(list);
@@ -1269,28 +1294,27 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     private void addLoud() {
         warningPicture = PillView.volumeSlice(this);
         warningPicture.setLook(Icon.NONE, Format.NONE, Modes.NONE);
-        LinearLayout row = add(more, "Warn when loud", warningPicture, new Toggle() {
+        // What counts as loud is up to each home: OK goes from off through 30 to 80, then off, and the line says which.
+        LinearLayout row = addValue(more, "Warn when loud", null, warningPicture, new Row() {
             @Override boolean chosen() { return warns; }
-            @Override void choose() { warns = previewLoud = true; }
-            @Override void click() {
-                warns = !warns;
-                previewLoud = warns;
-            }
-        });
-        // What counts as loud is up to each home, so it has a line of its own.
-        final LinearLayout from = addValue(more, "Loud from", null, null, new Row() {
-            @Override boolean chosen() { return false; }
             @Override void choose() { previewLoud = true; }
             @Override void click() {
-                warning = warning.next();
-                previewLoud = true;
+                LoudWarning[] all = LoudWarning.values();
+                if (!warns) {
+                    warns = true;
+                    warning = all[0];
+                } else if (warning == all[all.length - 1]) {
+                    warns = false;
+                } else {
+                    warning = warning.next();
+                }
+                previewLoud = warns;
             }
-            @Override String hint() { return "OK for " + warning.next().volume; }
-            @Override String value() { return String.valueOf(warning.volume); }
-        });
-        from.getLayoutParams().height = dp(LABEL_DP);
-        values.add(new Runnable() {
-            @Override public void run() { enable(from, warns); }
+            @Override String hint() {
+                LoudWarning[] all = LoudWarning.values();
+                return !warns ? "OK to warn from " + all[0].volume : warning == all[all.length - 1] ? "OK to turn it off" : "OK for from " + warning.next().volume;
+            }
+            @Override String value() { return warns ? "From " + warning.volume : "Off"; }
         });
         warningWedge = new LoudWarning.Wedge(this);
         LinearLayout.LayoutParams wedge = new LinearLayout.LayoutParams(dp(LoudWarning.Wedge.WIDTH_DP), dp(16));
@@ -1312,7 +1336,6 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     private void addMore(LinearLayout list) {
         more = new Section(list, "More");
         more.say("\u203A");
-        addSwitch(more, "Show on any speakers", "Not only on a soundbar or receiver", PillHost.anySpeakersThumbnail(this), alwaysChoice());
         addValue(more, "Move the pill", "To line it up with your TV's own", null, new Row() {
             @Override boolean chosen() { return false; }
             @Override void choose() { }
@@ -1334,19 +1357,6 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             @Override void click() { popUp = new HoursBox(false); }
             @Override String hint() { return Quiet.on(SettingsActivity.this) ? "OK to change the hours, or turn it off" : "OK to set it up"; }
             @Override String value() { return Quiet.on(SettingsActivity.this) ? Quiet.hours(SettingsActivity.this).toString() : "Off"; }
-        });
-        addValue(more, "Sonos address", "If it isn't found by itself", null, new Row() {
-            @Override boolean chosen() { return false; }
-            @Override void choose() { }
-            @Override void click() {
-                back = true;
-                startActivity(new Intent(SettingsActivity.this, AddressActivity.class));
-            }
-            @Override String hint() { return "OK to type it, such as when the TV and Sonos are on different networks"; }
-            @Override String value() {
-                String manual = Sonos.manual(SettingsActivity.this);
-                return manual != null ? manual : "By itself";
-            }
         });
         addPhone();
     }
@@ -1947,9 +1957,6 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         } else {
             scan();
         }
-        boolean ask = format != FormatStyle.HIDE || allowed.any(); // turned off means no network use
-        system.setVisibility(ask ? View.VISIBLE : View.GONE);
-        if (!ask) return;
         system.setText("Sound system: looking\u2026");
         tries = 0;
         ask();

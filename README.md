@@ -39,7 +39,7 @@ It's free. If you like it, you can [buy me a coffee](#support-the-project).
 - Lets you choose the number's size, its color (white, the theme's, or one of nine others, and the same for the icon, which can also be the pill's own color, as if cut out) and its font: regular, 8-bit, digital, dots or round.
 - Can switch to Light by day and your own theme at night. Day is 7 am to 7 pm unless you change when it starts and ends.
 - Comes in two sizes.
-- Can warn you when it's loud, from a volume you choose between 30 and 80 under **More > Loud from**, going from gold to red as it gets louder.
+- Can warn you when it's loud, from a volume you choose between 30 and 80 under **More > Warn when loud**, going from gold to red as it gets louder.
 - Can glow, in ten colors, and grow or shrink when the volume changes. The number can grow on its own too, or roll like a counter, and ripples can spread from the pill.
 - Can slide in and out from the side. This covers the display of a streaming box that slides in too. See [Streaming boxes](#streaming-boxes).
 - Can pour in more color, sand, water (misty, clear, ocean or tropical: press OK again for the next), soda, coffee, beer, champagne, red wine or mercury when it gets louder, which drains to the bottom of the screen when it gets quieter. Or it can be a snow globe, a lava lamp, a melting candle, a fireplace, smoke, a storm, an aquarium, a plasma globe, a popcorn machine, fireworks, a rocket, a vine, a balloon, holiday lights, a tower of blocks, falling blocks, an inflatable tube man, a thermometer or an 8-bit race car, which crashes when you mute it.
@@ -106,13 +106,13 @@ Built for two TVs, and tested on those and one streaming box:
 
 ### Streaming boxes
 
-**With a Sonos**, Look Hear listens to the Sonos itself, so the pill shows the Sonos's real volume whatever changes it: the TV's remote, the Sonos app or the buttons on the soundbar. On a box, that should mean you can leave HDMI-CEC on and skip the steps below. The box only has to be on the same network as the Sonos. If it can't find the Sonos, such as when they're on different parts of the network, type its address in **More > Sonos address**. This is new and hasn't been tried on a box yet, so please [report how it goes](#report-your-tv).
+**With a Sonos**, Look Hear listens to the Sonos itself, so the pill shows the Sonos's real volume whatever changes it: the TV's remote, the Sonos app or the buttons on the soundbar. On a box, that should mean you can leave HDMI-CEC on and skip the steps below. The box only has to be on the same network as the Sonos. If it can't find the Sonos, such as when they're on different parts of the network, choose it or type its address under **Sound system**, at the top of the settings. This is new and hasn't been tried on a box yet, so please [report how it goes](#report-your-tv).
 
 **Without a Sonos**, Look Hear can only show the box's own volume. Usually the box sends its sound at full volume and the TV sets the level, so there's nothing for the app to show. For the pill to appear, the box has to control the volume.
 
 This is what worked on an **onn. 4K Plus** with an LG TV:
 
-1. In Look Hear, turn on **More > Show on any speakers**.
+1. In Look Hear, choose **Sound system** at the top and turn on **Show on any speakers**.
 2. On the box, go to **Settings > Display & Sound > HDMI-CEC** and turn it off. With CEC on, this box keeps its volume at full and ignores volume buttons.
 3. Go to **Settings > Remotes & Accessories > Set up remote buttons > Volume control** and choose the box instead of the TV.
 4. In the same place, set **Power button** to the TV, so the remote can still turn it on and off.
