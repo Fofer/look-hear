@@ -668,6 +668,7 @@ class PillView extends View {
     }
 
     private int iconInk(Icon icon) {
+        if (iconCut && icon.matches()) return background();
         if (iconTint != Tint.GRAY && icon.matches() && !colored()) return own(iconTint);
         return iconMatches && icon.matches() ? matched() : ink();
     }
@@ -681,6 +682,14 @@ class PillView extends View {
 
     void setIconTint(Tint t) {
         iconTint = t;
+        invalidate();
+    }
+
+    private boolean iconCut;
+
+    /** In the pill's own color, as if cut out of the level or the circle behind it. */
+    void setIconCut(boolean on) {
+        iconCut = on;
         invalidate();
     }
 

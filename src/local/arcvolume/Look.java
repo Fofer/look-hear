@@ -61,6 +61,7 @@ final class Look extends ContextWrapper {
             Icon.saveColored(to, animated, Icon.colored(c, animated));
         }
         Tint.loadIcon(c).saveIcon(to);
+        Tint.saveIconCut(to, Tint.iconCut(c));
         Style.prefs(c).edit().putBoolean("own_icon@" + input, true).apply();
     }
 

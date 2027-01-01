@@ -358,6 +358,7 @@ public class VolumeNumberService extends AccessibilityService {
         number.setCircle(Icon.circled(iconLook, own != Pour.NONE && !quiet));
         number.setIconMatches(Icon.colored(iconLook, own != Pour.NONE && !quiet));
         number.setIconTint(Tint.loadIcon(iconLook));
+        number.setIconCut(Tint.iconCut(iconLook));
         number.setLook(icon, FormatStyle.load(this).apply(format, FormatStyle.labelsStereo(this)),
                 modes.and(Modes.allowed(this)));
     }

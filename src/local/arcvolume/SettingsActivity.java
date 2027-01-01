@@ -823,6 +823,32 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         v.setCircle(Icon.circled(iconLook, pour != Pour.NONE));
         v.setIconMatches(Icon.colored(iconLook, pour != Pour.NONE));
         v.setIconTint(Tint.loadIcon(iconLook));
+        v.setIconCut(Tint.iconCut(iconLook));
+    }
+
+    // The icon's colors, in the order OK goes through them: white, the theme's if it has one, the pill's, then the others.
+    private static final int ICON_USUAL = 0, ICON_THEME = 1, ICON_CUT = 2, ICON_OWN = 3;
+
+    private int iconColorNow() {
+        if (Tint.iconCut(iconLook)) return ICON_CUT;
+        if (Tint.loadIcon(iconLook) != Tint.GRAY) return ICON_OWN;
+        return Icon.colored(iconLook, pour != Pour.NONE) && match() != 0 ? ICON_THEME : ICON_USUAL;
+    }
+
+    /** The next color's kind, and for one of its own, which. */
+    private Object[] iconColorNext() {
+        Tint[] own = Tint.own();
+        Tint t = Tint.loadIcon(iconLook);
+        switch (iconColorNow()) {
+            case ICON_USUAL: return match() != 0 ? new Object[] {ICON_THEME, Tint.GRAY} : new Object[] {ICON_CUT, Tint.GRAY};
+            case ICON_THEME: return new Object[] {ICON_CUT, Tint.GRAY};
+            case ICON_CUT: return new Object[] {ICON_OWN, own[0]};
+            default: return t == own[own.length - 1] ? new Object[] {ICON_USUAL, Tint.GRAY} : new Object[] {ICON_OWN, t.next(own)};
+        }
+    }
+
+    private String iconColorName(int kind, Tint t) {
+        return kind == ICON_OWN ? t.title() : kind == ICON_THEME ? "The theme's" : kind == ICON_CUT ? "The pill's color" : usualInk();
     }
 
     /** Whether the number shows, so its size, color and font mean something. */
@@ -1091,21 +1117,25 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             @Override void click() {
                 ownIcon();
                 previewTheme = true;
-                boolean was = Icon.colored(iconLook, pour != Pour.NONE), matching = was && match() != 0;
-                Tint now = Tint.loadIcon(iconLook), next = nextTint(now, matching);
-                Icon.saveColored(iconLook, pour != Pour.NONE, next == Tint.GRAY && now == Tint.GRAY && !matching);
-                next.saveIcon(iconLook);
+                Object[] next = iconColorNext();
+                int kind = (Integer) next[0];
+                Icon.saveColored(iconLook, pour != Pour.NONE, kind == ICON_THEME);
+                Tint.saveIconCut(iconLook, kind == ICON_CUT);
+                ((Tint) next[1]).saveIcon(iconLook);
             }
             @Override String hint() {
-                boolean matching = Icon.colored(iconLook, pour != Pour.NONE) && match() != 0;
-                Tint now = Tint.loadIcon(iconLook), next = nextTint(now, matching);
-                return "OK for " + colorName(next, next == Tint.GRAY && now == Tint.GRAY && !matching).toLowerCase(java.util.Locale.ROOT);
+                Object[] next = iconColorNext();
+                return "OK for " + iconColorName((Integer) next[0], (Tint) next[1]).toLowerCase(java.util.Locale.ROOT);
             }
             @Override String value() {
                 return "";
             }
         });
-        iconDots = addDots((LinearLayout) colorIconRow, inkChoices());
+        Tint[] inks = inkChoices(), withCut = new Tint[inks.length + 1];
+        withCut[0] = inks[0];
+        withCut[1] = Tint.GRAY; // the pill's color
+        System.arraycopy(inks, 1, withCut, 2, inks.length - 1);
+        iconDots = addDots((LinearLayout) colorIconRow, withCut);
         explainPlain((LinearLayout) colorIconRow, "Icon color", true);
         circleRow.getLayoutParams().height = dp(LABEL_DP);
     }
@@ -1353,7 +1383,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
                 boolean none = icons ? !icon.matches() : !numbered();
                 String why = !none ? null : !icons ? "There's no number in this style" : icon == Icon.NONE ? "There's no icon to color" : "This icon keeps its own color";
                 enable(row, !none);
-                if (icons) iconDots.choose(inkDot(Tint.loadIcon(iconLook), Icon.colored(iconLook, pour != Pour.NONE)));
+                if (icons) iconDots.choose(Tint.iconCut(iconLook) ? Tint.GRAY : inkDot(Tint.loadIcon(iconLook), Icon.colored(iconLook, pour != Pour.NONE)));
                 else numberDots.choose(inkDot(numberTint, textMatches));
                 if (why == null) title.setText(text); else explain(row, title, text, why);
                 row.getLayoutParams().height = dp(why == null ? LABEL_DP : 48);

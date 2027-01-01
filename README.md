@@ -35,7 +35,7 @@ It's free. If you like it, you can [buy me a coffee](#support-the-project).
 - Can show an emoji or picture when it's muted, when it's loud, or as the icon. You choose it on your phone, by scanning a code on the TV. See [Emoji and pictures](#emoji-and-pictures).
 - Has eight themes: Fill, Meter, Outline, Light, two in 8-bit style, Blocks and Pocket screen, and two for easy reading with a bigger number: High contrast, in yellow or white on black, and High contrast, light, in black on yellow or white. Most come in ten colors, Light can be reversed, and Pocket screen comes in green or gray: press OK again for the next one.
 - Can give each input its own theme, animation, icon and number font, such as an 8-bit look for a game console and a plain one for an Apple TV. See [A look for each input](#a-look-for-each-input).
-- Lets you choose the number's size, its color (white, the theme's, or one of nine others, and the same for the icon) and its font: regular, 8-bit, digital, dots or round.
+- Lets you choose the number's size, its color (white, the theme's, or one of nine others, and the same for the icon, which can also be the pill's own color, as if cut out) and its font: regular, 8-bit, digital, dots or round.
 - Can switch to Light by day and your own theme at night. Day is 7 am to 7 pm unless you change when it starts and ends.
 - Comes in two sizes.
 - Can warn you when it's loud, from a volume you choose between 30 and 80 under **More > Loud from**, going from gold to red as it gets louder.

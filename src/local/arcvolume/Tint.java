@@ -77,6 +77,11 @@ enum Tint {
 
     void saveIcon(Context c) { Style.prefs(c).edit().putString(Look.key(c, "icon_tint"), name()).apply(); }
 
+    /** Whether the icon is in the pill's own color, as if cut out of the level or its circle. */
+    static boolean iconCut(Context c) { return Style.prefs(c).getBoolean(Look.key(c, "icon_cut"), false); }
+
+    static void saveIconCut(Context c, boolean on) { Style.prefs(c).edit().putBoolean(Look.key(c, "icon_cut"), on).apply(); }
+
     /** The one after this, going back to the first after the last. */
     Tint next(Tint[] all) {
         return all[(Arrays.asList(all).indexOf(this) + 1) % all.length];
