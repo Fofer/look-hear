@@ -1219,14 +1219,19 @@ class PillView extends View {
         float half = (small ? 5 : 12) * dp, top = Math.round(meterTop * dp), bottom = Math.round(meterBottom * dp), line = small ? dp : CELL * dp;
         paint.setAntiAlias(false);
         if (theme == Theme.BLOCKS) {
-            int count = Math.max(3, Math.min(small ? 4 : 99, Math.round((bottom - top) / (10 * dp))));
-            float each = (bottom - top + line) / count;
-            int lit = shown <= 0 ? 0 : Math.max(1, Math.round(shown * count));
+            // Small blocks, and the top one fills up a pixel row at a time, so each press shows.
+            int count = Math.max(3, Math.min(small ? 4 : 99, Math.round((bottom - top) / (7 * dp))));
+            float each = (bottom - top + line) / count, exact = Math.max(0, shown) * count;
+            int lit = shown <= 0 ? 0 : Math.max(1, (int) Math.ceil(exact - 0.001f));
+            float part = small ? 1 : exact - (lit - 1); // how much of the top lit one is filled
             for (int i = 0; i < count; i++) {
                 float to = Math.round(bottom - i * each), from = Math.round(bottom - (i + 1) * each + line);
-                paint.setColor(i < lit ? Tint.mix(levelBottom(), 0xFF000000, 0.15f) : theme.button);
+                paint.setColor(theme.button);
                 canvas.drawRect(x - half, from, x + half, to, paint);
                 if (i >= lit) continue;
+                if (i == lit - 1 && part < 1) from = to - Math.max(line, Math.round((to - from) * part / line) * line); // whole pixel rows
+                paint.setColor(Tint.mix(levelBottom(), 0xFF000000, 0.15f));
+                canvas.drawRect(x - half, from, x + half, to, paint);
                 float edge = Math.min(line, (to - from) / 3);
                 paint.setColor(levelTop());
                 canvas.drawRect(x - half, from, x + half, to - edge, paint);
