@@ -11,7 +11,9 @@ import java.net.HttpURLConnection;
 import java.net.InetAddress;
 import java.net.SocketTimeoutException;
 import java.net.URL;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -209,6 +211,31 @@ class Sonos extends SoundSystem {
             return -1;
         }
     }
+
+    private static final Pattern MEMBER = Pattern.compile("<ZoneGroupMember ([^>]*)>");
+    private static final Pattern LOCATION = Pattern.compile("Location=\"http://([0-9.]{7,15}):1400/");
+
+    /**
+     * The rooms in the home, one address each, as the Sonos app lists them: not the surrounds, subs or the second of a
+     * pair, which are hidden. Empty if the player can't say.
+     */
+    static List<String> rooms(String address) {
+        String body = "<?xml version=\"1.0\"?><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\""
+                + " s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>"
+                + "<u:GetZoneGroupState xmlns:u=\"" + TOPOLOGY + "\"></u:GetZoneGroupState></s:Body></s:Envelope>";
+        String page = fetch(address, "/ZoneGroupTopology/Control", TOPOLOGY + "#GetZoneGroupState", body)
+                .replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&amp;", "&"); // the list comes escaped
+        List<String> rooms = new ArrayList<>();
+        Matcher m = MEMBER.matcher(page);
+        while (m.find()) {
+            if (m.group(1).contains("Invisible=\"1\"")) continue;
+            Matcher at = LOCATION.matcher(m.group(1));
+            if (at.find() && !rooms.contains(at.group(1))) rooms.add(at.group(1));
+        }
+        return rooms;
+    }
+
+    private static final String TOPOLOGY = "urn:schemas-upnp-org:service:ZoneGroupTopology:1";
 
     private static final Pattern PICTURE = Pattern.compile("<url>(/img/[A-Za-z0-9_-]{1,40}\\.png)</url>");
 

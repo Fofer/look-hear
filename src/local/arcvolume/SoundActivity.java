@@ -101,10 +101,15 @@ public class SoundActivity extends Activity {
                 for (Nearby.Device d : Nearby.search()) receiver |= denons.makes(d);
                 final boolean hasReceiver = receiver;
                 final List<String[]> found = new ArrayList<>();
-                for (String address : sonos.search()) {
-                    if (sonos.input(address) <= 0) continue;
+                List<String> everyone = new ArrayList<>(sonos.search());
+                if (!everyone.isEmpty()) { // the rooms as the Sonos app lists them, without surrounds and subs
+                    List<String> rooms = Sonos.rooms(everyone.get(0));
+                    if (!rooms.isEmpty()) everyone = rooms;
+                }
+                for (String address : everyone) {
                     String name = Sonos.name(address);
-                    found.add(new String[] {address, name != null ? name : "Sonos at " + address});
+                    if (name == null) continue; // not answering
+                    found.add(new String[] {address, name, sonos.input(address) > 0 ? "tv" : ""});
                     android.graphics.Bitmap picture = Sonos.picture(address);
                     if (picture != null) pictures.put(address, picture);
                 }
@@ -135,7 +140,15 @@ public class SoundActivity extends Activity {
             list.addView(none, at);
             return;
         }
-        TextView heading = label("Sonos", 14, DIM); // only when there's one
+        List<String[]> withTv = new ArrayList<>(), others = new ArrayList<>();
+        for (String[] s : found) (s[2].isEmpty() ? others : withTv).add(s);
+        if (!withTv.isEmpty()) at = tiles(withTv, others.isEmpty() ? "Sonos" : "Sonos with a TV", using, at);
+        if (!others.isEmpty()) at = tiles(others, withTv.isEmpty() ? "Sonos" : "Other Sonos speakers, for sound sent to them, such as AirPlay from an Apple TV", using, at);
+    }
+
+    /** Sonos speakers side by side, under a heading. Returns where the next thing goes. */
+    private int tiles(List<String[]> found, String title, String using, int at) {
+        TextView heading = label(title, 14, DIM);
         heading.setPadding(dp(16), dp(12), 0, 0);
         list.addView(heading, at++);
         String manual = Sonos.manual(this);
@@ -160,7 +173,7 @@ public class SoundActivity extends Activity {
             list.removeView(v);
             v.setText(tileName(s[1], mine));
             v.setGravity(Gravity.CENTER);
-            v.setPadding(dp(6), dp(10), dp(6), dp(8));
+            v.setPadding(dp(6), dp(8), dp(6), dp(6));
             android.graphics.Bitmap picture = pictures.get(s[0]);
             if (picture != null) { // as the Sonos app shows it
                 android.graphics.drawable.BitmapDrawable shot = new android.graphics.drawable.BitmapDrawable(getResources(), picture);
@@ -171,10 +184,11 @@ public class SoundActivity extends Activity {
                 v.setCompoundDrawables(null, d, null, null);
                 v.setCompoundDrawablePadding(dp(6));
             }
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(100), 1);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(90), 1);
             if (across.getChildCount() > 0) p.leftMargin = dp(10);
             across.addView(v, p);
         }
+        return at;
     }
 
     /** "Sonos Amp (Kitchen)" as the room, with the model small beneath it. */
