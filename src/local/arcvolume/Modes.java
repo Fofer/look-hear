@@ -24,6 +24,8 @@ final class Modes {
 
     Modes and(Modes o) { return new Modes(night && o.night, speech && o.speech); }
 
+    Modes or(Modes o) { return new Modes(night || o.night, speech || o.speech); }
+
     boolean any() { return night || speech; }
 
     @Override public boolean equals(Object o) {

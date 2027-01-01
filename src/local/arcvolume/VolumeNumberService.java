@@ -173,6 +173,13 @@ public class VolumeNumberService extends AccessibilityService {
     static void saveRemoteModes(Context c, boolean on) { Style.prefs(c).edit().putBoolean(REMOTE_MODES, on).apply(); }
 
     private ModesPanel panel; // open, or null
+    private Modes flashing = Modes.NONE; // just turned on from the panel, shown on the pill for a moment though it isn't kept there
+    private final Runnable flashDone = new Runnable() {
+        @Override public void run() {
+            flashing = Modes.NONE;
+            if (number != null) updateLook();
+        }
+    };
     private String panelAddress;
     private boolean okCaught; // whether the last OK opened the panel, so its letting go is ours too
     private final java.util.concurrent.ExecutorService asker = java.util.concurrent.Executors.newSingleThreadExecutor();
@@ -274,6 +281,14 @@ public class VolumeNumberService extends AccessibilityService {
                     @Override public void run() {
                         if (panel == asking) panel.set(now);
                         modes = now; // the pill's icons follow
+                        Modes kept = Modes.allowed(VolumeNumberService.this);
+                        boolean justOn = on && (night ? now.night && !kept.night : now.speech && !kept.speech);
+                        if (justOn && number != null) { // shown for a moment, then it fades, though it's still on
+                            flashing = night ? new Modes(true, false) : new Modes(false, true);
+                            number.setFlash(flashing);
+                            handler.removeCallbacks(flashDone);
+                            handler.postDelayed(flashDone, PillView.FLASH_MS);
+                        }
                         if (number != null) updateLook();
                     }
                 });
@@ -292,7 +307,7 @@ public class VolumeNumberService extends AccessibilityService {
         panel = null;
         if (number != null) {
             handler.removeCallbacks(hide);
-            handler.postDelayed(hide, 1500); // a moment to see the icons change
+            handler.postDelayed(hide, flashing.any() ? PillView.FLASH_MS : 1500); // a moment to see the icons change
         }
     }
 
@@ -617,7 +632,7 @@ public class VolumeNumberService extends AccessibilityService {
         number.setIconTint(Tint.loadIcon(iconLook));
         number.setIconCut(Tint.iconCut(iconLook));
         number.setLook(icon, FormatStyle.load(this).apply(format, FormatStyle.labelsStereo(this)),
-                modes.and(Modes.allowed(this)));
+                modes.and(Modes.allowed(this).or(flashing)));
     }
 
     /** Asks the soundbar for its format and modes now and then while the pill is open. */

@@ -1115,8 +1115,29 @@ class PillView extends View {
     private void drawModes(Canvas canvas, float x) {
         boolean both = modes.night && modes.speech;
         float apart = both ? (MODE_SIZE + 3) / 2 * dp : 0; // 3dp between them
-        if (modes.night) picture(canvas, R.drawable.night, x - apart, modesY, MODE_SIZE);
-        if (modes.speech) picture(canvas, R.drawable.speech, x + apart, modesY, MODE_SIZE);
+        int ink = ink();
+        if (modes.night) picture(canvas, R.drawable.night, x - apart, modesY, MODE_SIZE, fading(flash.night, ink));
+        if (modes.speech) picture(canvas, R.drawable.speech, x + apart, modesY, MODE_SIZE, fading(flash.speech, ink));
+    }
+
+    private Modes flash = Modes.NONE; // shown only for a moment, as it was just turned on
+    private long flashGoesAt;
+    static final long FLASH_MS = 2500, FADE_MS = 700;
+
+    /** Shows these for a moment and then fades them, as they were just turned on but aren't kept on the pill. */
+    void setFlash(Modes just) {
+        flash = just;
+        flashGoesAt = SystemClock.uptimeMillis() + FLASH_MS;
+        invalidate();
+    }
+
+    private int fading(boolean flashed, int color) {
+        if (!flashed) return color;
+        long left = flashGoesAt - SystemClock.uptimeMillis();
+        if (left <= 0) return color & 0x00FFFFFF;
+        postInvalidateOnAnimation();
+        if (left >= FADE_MS) return color;
+        return (color & 0x00FFFFFF) | (Math.round(((color >>> 24) & 0xFF) * left / (float) FADE_MS) << 24);
     }
 
     private void drawFill(Canvas canvas, int w, int h) {
@@ -1848,7 +1869,7 @@ class PillView extends View {
         canvas.translate(Math.round(x) - wide / 2f / FINE, Math.round(y * dp) - Math.round(s.shape.getHeight() / 2f / FINE));
         canvas.scale(1f / FINE, 1f / FINE);
         if (shaded() && !(circled() && y == iconY())) { // a soft shadow, like the text's
-            stamping.setColor(0xB0000000);
+            stamping.setColor(Math.round(0xB0 * ((color >>> 24) & 0xFF) / 255f) << 24); // fades with it
             canvas.drawBitmap(s.shadow, s.left, s.top + FINE * 0.5f * dp, stamping);
         }
         stamping.setColor(color);
