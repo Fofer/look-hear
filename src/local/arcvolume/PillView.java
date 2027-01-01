@@ -784,11 +784,12 @@ class PillView extends View {
         if (last < 0 && came >= 0) last = Math.round(came * max);
         int before = last;
         came = -1;
-        if (rolls && slice < 0 && !muted && !this.muted && last >= 0 && last != volume) {
+        if ((rolls || flips) && slice < 0 && !muted && !this.muted && last >= 0 && last != volume) {
             rolledFrom = String.valueOf(last);
             rollsUp = volume > last;
             rolledAt = SystemClock.uptimeMillis();
         } else if (muted || last != volume) rolledFrom = null;
+        if (sparkles && slice < 0 && !muted && last >= 0 && volume >= 0 && last / 10 != volume / 10) sparkle();
         last = muted ? -1 : volume;
         this.muted = muted;
         if (!muted || (muteStyle == MuteStyle.CROSSED && volume >= 0)) text = String.valueOf(volume);
@@ -1248,7 +1249,110 @@ class PillView extends View {
 
     void setRolls(boolean on) {
         rolls = on;
-        if (!on) rolledFrom = null;
+        if (!on && !flips) rolledFrom = null;
+    }
+
+    // Flip the number: like a split-flap board, the top half of the old number folds down over the new one.
+    private static final float FLIP_MS = 340;
+    private boolean flips;
+
+    static boolean flips(Context c) { return Style.prefs(c).getBoolean("flip_number", false); }
+
+    static void saveFlips(Context c, boolean on) { Style.prefs(c).edit().putBoolean("flip_number", on).apply(); }
+
+    void setFlips(boolean on) {
+        flips = on;
+        if (!on && !rolls) rolledFrom = null;
+    }
+
+    // Sparkle on tens: a few small stars fly out from the number when the volume passes 10, 20, 30 and so on.
+    private static final float SPARKLE_MS = 650;
+    private boolean sparkles;
+    private long sparkledAt = -10000;
+    private final float[] sparks = new float[12]; // angle and speed, for each of six
+
+    static boolean sparkles(Context c) { return Style.prefs(c).getBoolean("sparkle_tens", false); }
+
+    static void saveSparkles(Context c, boolean on) { Style.prefs(c).edit().putBoolean("sparkle_tens", on).apply(); }
+
+    void setSparkles(boolean on) { sparkles = on; }
+
+    private void sparkle() {
+        sparkledAt = SystemClock.uptimeMillis();
+        for (int i = 0; i < 6; i++) {
+            sparks[2 * i] = (float) (i * Math.PI / 3 + random.nextFloat() * 0.8f);
+            sparks[2 * i + 1] = 0.7f + 0.6f * random.nextFloat();
+        }
+    }
+
+    private void drawSparkles(Canvas canvas, float x) {
+        float t = (SystemClock.uptimeMillis() - sparkledAt) / SPARKLE_MS;
+        if (t >= 1 || Float.isNaN(numberY)) return;
+        float y = numberY * dp, reach = numberSize() * 0.9f * dp;
+        int was = paint.getColor();
+        for (int i = 0; i < 6; i++) {
+            float a = sparks[2 * i], go = reach * sparks[2 * i + 1] * (1 - (1 - t) * (1 - t));
+            float sx = x + (float) Math.cos(a) * go * 0.7f, sy = y + (float) Math.sin(a) * go, r = (1 - t) * 3.2f * dp;
+            paint.setColor(Tint.mix(0xFFFFFFFF, textInk(), 0.3f));
+            paint.setAlpha(Math.round(255 * (1 - t)));
+            Path star = new Path(); // four points, like a glint
+            star.moveTo(sx, sy - 2 * r);
+            star.lineTo(sx + r * 0.35f, sy - r * 0.35f);
+            star.lineTo(sx + 2 * r, sy);
+            star.lineTo(sx + r * 0.35f, sy + r * 0.35f);
+            star.lineTo(sx, sy + 2 * r);
+            star.lineTo(sx - r * 0.35f, sy + r * 0.35f);
+            star.lineTo(sx - 2 * r, sy);
+            star.lineTo(sx - r * 0.35f, sy - r * 0.35f);
+            star.close();
+            canvas.drawPath(star, paint);
+        }
+        paint.setColor(was);
+        postInvalidateOnAnimation();
+    }
+
+    /** The old number's top half folds down over the new one, and the new one's bottom half follows, as on a split-flap board. */
+    private void drawFlip(Canvas canvas, float x) {
+        float t = (SystemClock.uptimeMillis() - rolledAt) / FLIP_MS;
+        if (t >= 1) {
+            rolledFrom = null;
+            writeNumber(canvas, x);
+            return;
+        }
+        float half = numberSize() * 0.55f * dp, y = numberY * dp, same = stays(x);
+        float start = bare() ? -10 * getWidth() : 0, end = bare() ? 10 * getWidth() : getWidth(), from = same > 0 ? same : start;
+        String now = text, old = rolledFrom;
+        if (same > 0) { // the digits that stay, as they are
+            canvas.save();
+            canvas.clipRect(start, y - 2 * half, same, y + 2 * half);
+            writeNumber(canvas, x);
+            canvas.restore();
+        }
+        // Behind the flap: the new number's top half, and the old one's bottom half.
+        canvas.save();
+        canvas.clipRect(from, y - 2 * half, end, y);
+        writeNumber(canvas, x);
+        canvas.restore();
+        canvas.save();
+        canvas.clipRect(from, y, end, y + 2 * half);
+        text = old;
+        writeNumber(canvas, x);
+        canvas.restore();
+        // The flap, squashed as it turns: the old top half going down, then the new bottom half coming down.
+        float turn = (float) Math.cos(Math.PI * t), squash = Math.max(0.02f, Math.abs(turn));
+        canvas.save();
+        if (turn >= 0) {
+            canvas.clipRect(from, y - 2 * half, end, y);
+            text = old;
+        } else {
+            canvas.clipRect(from, y, end, y + 2 * half);
+            text = now;
+        }
+        canvas.scale(1, squash, 0, y);
+        writeNumber(canvas, x);
+        canvas.restore();
+        text = now;
+        postInvalidateOnAnimation();
     }
 
     /** Comes before set(), for a pill that's only just opening. */
@@ -1256,6 +1360,11 @@ class PillView extends View {
 
     /** The number, or while it rolls like a car's odometer, the old one and the new one: up when it's louder. */
     private void drawNumber(Canvas canvas, float x) {
+        if (sparkles && slice < 0) drawSparkles(canvas, x);
+        if (flips && rolledFrom != null && !muted) {
+            drawFlip(canvas, x);
+            return;
+        }
         float t = rolledFrom == null || muted ? 1 : (SystemClock.uptimeMillis() - rolledAt) / ROLL_MS;
         if (t >= 1) {
             rolledFrom = null;

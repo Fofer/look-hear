@@ -57,7 +57,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     private Style style;
     private boolean warns;
     private LoudWarning warning;
-    private boolean glow, growNumber, rollNumber, ripple, slide;
+    private boolean glow, growNumber, rollNumber, ripple, slide, flipNumber, sparkle;
     private Icon extra = Icon.ORIGINAL; // the last one seen of those that share a line
     private PillView extraPicture;
     private TextView extraName;
@@ -1102,9 +1102,36 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
                 rollNumber = true;
                 act(); // it only rolls when it changes
             }
-            @Override void click() { rollNumber = !rollNumber; }
+            @Override void click() {
+                rollNumber = !rollNumber;
+                if (rollNumber) flipNumber = false; // one or the other
+            }
         });
+        flipRow = addSwitch(changes, "Flip the number", null, null, new Toggle() {
+            @Override boolean chosen() { return flipNumber; }
+            @Override void choose() {
+                flipNumber = true;
+                act();
+            }
+            @Override void click() {
+                flipNumber = !flipNumber;
+                if (flipNumber) rollNumber = false;
+            }
+            @Override String hint() { return chosen() ? "OK to turn it off" : "OK to flip it like a split-flap board"; }
+        });
+        flipRow.getLayoutParams().height = dp(LABEL_DP);
+        addSwitch(changes, "Sparkle on tens", null, null, new Toggle() {
+            @Override boolean chosen() { return sparkle; }
+            @Override void choose() {
+                sparkle = true;
+                act();
+            }
+            @Override void click() { sparkle = !sparkle; }
+            @Override String hint() { return chosen() ? "OK to turn it off" : "OK for a glint each time it passes 10, 20, 30"; }
+        }).getLayoutParams().height = dp(LABEL_DP);
     }
+
+    private View flipRow;
 
     private void addIcons(LinearLayout list) {
         icons = new Section(list, "Icon");
@@ -2072,6 +2099,8 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         resize = Resize.load(this);
         growNumber = PillView.numberGrows(this);
         rollNumber = PillView.rolls(this);
+        flipNumber = PillView.flips(this);
+        sparkle = PillView.sparkles(this);
         ripple = RippleView.enabled(this);
         slide = PillHost.slides(this);
         muteStyle = MuteStyle.load(this);
@@ -2311,6 +2340,8 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         resize.save(this);
         PillView.saveNumberGrows(this, growNumber);
         PillView.saveRolls(this, rollNumber);
+        PillView.saveFlips(this, flipNumber);
+        PillView.saveSparkles(this, sparkle);
         RippleView.saveEnabled(this, ripple);
         PillHost.saveSlides(this, slide);
         rotation.save(look);
@@ -2385,7 +2416,8 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
                 : rotation == Rotation.ORDER ? "In order" : "Shuffled");
         volumes.say(beside.bare() ? "Number only, " + beside.title.toLowerCase(java.util.Locale.ROOT) : style.title);
         int effects = (glow ? 1 : 0) + (move != Move.NONE ? 1 : 0) + (resize != Resize.NONE ? 1 : 0) + (growNumber && style.number ? 1 : 0)
-                + (rollNumber && style.number ? 1 : 0) + (ripple ? 1 : 0) + (slide ? 1 : 0);
+                + (rollNumber && style.number ? 1 : 0) + (ripple ? 1 : 0) + (slide ? 1 : 0)
+                + (flipNumber && style.number ? 1 : 0) + (sparkle && style.number ? 1 : 0);
         changes.say(effects == 0 ? "Nothing extra" : effects > 1 ? effects + " effects" : glow ? "Glow" : move == Move.RAISE ? "Raise"
                 : move == Move.PRESS ? "Press" : resize == Resize.GROW ? "Grow" : resize == Resize.SHRINK ? "Shrink" : ripple ? "Ripple" : slide ? "Slide in" : growNumber ? "Grow the number" : "Roll the number");
         icons.say(icon == Icon.NONE ? "Hidden" : icon.title);
@@ -2463,6 +2495,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         lookName.setText(picture ? ((LookPicture) highlighted).look.title + (turns.turns() && out.contains(pour) ? " \u2013 left out" : "")
                 : turns == Rotation.OFF ? "" : turns == Rotation.SINGLE ? turns.current(look).title : "Every 15 minutes");
         enable(rollRow, Style.load(this).number);
+        enable(flipRow, Style.load(this).number);
         enable(growRow, Style.load(this).number); // or there's nothing to grow
         shownStyle = VolumeNumberService.on(this) ? style : Style.FILL; // off, it's the TV's own pill, which has no number
         draw(host);
@@ -2494,6 +2527,8 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         to.pill.setMuteWordOnly(muteWordOnly);
         to.setBreathing(to == host && previewMuted && MuteBadge.breathes(this) && !quiet);
         to.setMore(rollNumber && !quiet, ripple && !quiet && !bare, quiet);
+        to.pill.setFlips(flipNumber && !quiet);
+        to.pill.setSparkles(sparkle && !quiet);
         boolean still = quiet || bare;
         to.pill.setWater(water);
         to.setEffects(glow && !still, glowTint, still ? Move.NONE : move, still ? Resize.NONE : resize, growNumber,

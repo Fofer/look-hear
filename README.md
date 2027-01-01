@@ -40,7 +40,7 @@ It's free. If you like it, you can [buy me a coffee](#support-the-project).
 - Can switch to Light by day and your own theme at night. Day is 7 am to 7 pm unless you change when it starts and ends.
 - Comes in two sizes.
 - Can warn you when it's loud, from a volume you choose between 30 and 80 under **More > Warn when loud**, going from gold to red as it gets louder.
-- Can glow, in ten colors, and grow or shrink when the volume changes. The number can grow on its own too, or roll like a counter, and ripples can spread from the pill.
+- Can glow, in ten colors, and grow or shrink when the volume changes. The number can grow on its own too, roll like a counter, flip like a split-flap board, or sparkle as it passes each ten, and ripples can spread from the pill.
 - Can slide in and out from the side. This covers the display of a streaming box that slides in too. See [Streaming boxes](#streaming-boxes).
 - Can pour in more color, sand, water (misty, clear, ocean or tropical: press OK again for the next), soda, coffee, beer, champagne, red wine or mercury when it gets louder, which drains to the bottom of the screen when it gets quieter. Or it can be a snow globe, a lava lamp, a melting candle, a fireplace, smoke, a storm, an aquarium, a plasma globe, a popcorn machine, fireworks, a rocket, a vine, a balloon, holiday lights, a tower of blocks, falling blocks, an inflatable tube man, a thermometer or an 8-bit race car, which crashes when you mute it.
 - Pours a little differently every time: steady, in gulps, splashy or a thin trickle, with splashes that land more to one side or the other. Beer, soda, bubbly and coffee make more or less foam each time, and the fizzy ones more or fewer bubbles.

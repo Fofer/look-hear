@@ -436,6 +436,8 @@ public class VolumeNumberService extends AccessibilityService {
         host.setDown(Spot.down(this));
         host.setDim(quiet);
         host.setMore(PillView.rolls(this) && !quiet, RippleView.enabled(this) && !quiet && !bare, quiet);
+        number.setFlips(PillView.flips(this) && !quiet);
+        number.setSparkles(PillView.sparkles(this) && !quiet);
         boolean still = quiet || bare;
         host.pill.setWater(Water.load(look));
         host.setEffects(GlowView.enabled(this) && !still, Tint.loadGlow(this), still ? Move.NONE : Move.load(this),
