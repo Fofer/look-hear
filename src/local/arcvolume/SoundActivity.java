@@ -204,9 +204,15 @@ public class SoundActivity extends Activity {
         }
         List<String[]> withTv = new ArrayList<>(), others = new ArrayList<>();
         for (String[] s : found) (s[2].isEmpty() ? others : withTv).add(s);
-        java.util.Collections.sort(withTv, new java.util.Comparator<String[]>() { // soundbars first, as they're most likely the TV's
-            @Override public int compare(String[] a, String[] b) { return Boolean.compare(!soundbar(a[1]), !soundbar(b[1])); }
-        });
+        java.util.Comparator<String[]> order = new java.util.Comparator<String[]>() {
+            @Override public int compare(String[] a, String[] b) {
+                int first = Boolean.compare(!soundbar(a[1]), !soundbar(b[1])); // soundbars first, as they're most likely the TV's
+                if (first == 0) first = room(a[1]).compareToIgnoreCase(room(b[1])); // then by room, as Sonos lists them differently each time
+                return first != 0 ? first : a[0].compareTo(b[0]);
+            }
+        };
+        java.util.Collections.sort(withTv, order);
+        java.util.Collections.sort(others, order);
         if (!withTv.isEmpty()) at = tiles(withTv, others.isEmpty() ? "Sonos" : "Sonos with a TV", using, at);
         if (!VolumeNumberService.always(this)) others.clear(); // off, it only shows on a soundbar, receiver or amp, so those are all
         if (others.isEmpty()) return;
@@ -293,9 +299,17 @@ public class SoundActivity extends Activity {
         return at;
     }
 
+    private static final java.util.regex.Pattern NAME = java.util.regex.Pattern.compile("^(?:Sonos )?(.+) \\((.+)\\)$");
+
+    /** "Kitchen" of "Sonos Amp (Kitchen)". */
+    private static String room(String name) {
+        java.util.regex.Matcher m = NAME.matcher(name);
+        return m.matches() ? m.group(2) : name;
+    }
+
     /** "Sonos Amp (Kitchen)" as "Kitchen (Amp)", the room first. */
     private static CharSequence tileName(String name) {
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(?:Sonos )?(.+) \\((.+)\\)$").matcher(name);
+        java.util.regex.Matcher m = NAME.matcher(name);
         String top = m.matches() ? m.group(2) : name;
         android.text.SpannableString t = new android.text.SpannableString(m.matches() ? top + " (" + m.group(1) + ")" : top);
         t.setSpan(new android.text.style.AbsoluteSizeSpan(13, true), 0, t.length(), 0);
