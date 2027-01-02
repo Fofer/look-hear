@@ -979,7 +979,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
                 @Override boolean starts() { return chosen() && r != Rotation.SINGLE; } // that one starts on its picture
                 @Override void choose() { pick(r); }
                 @Override void click() { pick(r); }
-            });
+            }).setBackground(litBack(0xFF3C4043, 9));
         }
         animations.choices.addView(modes, new LinearLayout.LayoutParams(-1, dp(36)));
 
@@ -1014,7 +1014,8 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             cell.addView(look.picture, new FrameLayout.LayoutParams(dp(PourPicture.WIDTH_DP), dp(PourPicture.HEIGHT_DP), Gravity.CENTER));
             cell.setContentDescription(look.look.title);
             look.cell = cell;
-            light(cell, CHOSEN, 9);
+            light(cell, SOFT, 9);
+            cell.setBackground(litBack(0, 9));
             looks.add(look);
             wire(animations, cell, null, look);
             line.addView(cell, new LinearLayout.LayoutParams(0, -1, 1));
@@ -1255,18 +1256,29 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
     private static final int ON = 0xFF33415A, ON_RING = 0xFF8AB4F8;
 
     /** A tile's look: white while highlighted, lit blue while on, and dark otherwise. */
-    private StateListDrawable tileBack() {
+    private StateListDrawable tileBack() { return litBack(0xFF2A2B2E, 12); }
+
+    /** The same for anything else that's chosen, over its own usual color. */
+    private StateListDrawable litBack(int usual, int round) {
         StateListDrawable bg = new StateListDrawable();
-        bg.addState(new int[] {android.R.attr.state_focused, android.R.attr.state_activated}, ring(TEXT, ON_RING));
-        bg.addState(new int[] {android.R.attr.state_focused}, box(TEXT, 12));
-        bg.addState(new int[] {android.R.attr.state_activated}, ring(ON, ON_RING));
-        bg.addState(new int[] {}, box(0xFF2A2B2E, 12));
+        bg.addState(new int[] {android.R.attr.state_focused, android.R.attr.state_activated}, ring(TEXT, round));
+        bg.addState(new int[] {android.R.attr.state_focused}, box(TEXT, round));
+        bg.addState(new int[] {android.R.attr.state_activated}, ring(ON, round));
+        bg.addState(new int[] {}, box(usual, round));
         return bg;
     }
 
-    private GradientDrawable ring(int fill, int edge) {
-        GradientDrawable d = box(fill, 12);
-        d.setStroke(dp(2), edge);
+    /** A row that's lit while it's the one chosen, in place of its check mark. */
+    private void litRow(LinearLayout row, Row choice) {
+        row.removeView(choice.mark);
+        choice.mark = null;
+        buttons.put(row, choice);
+        row.setBackground(litBack(0, 9));
+    }
+
+    private GradientDrawable ring(int fill, int round) {
+        GradientDrawable d = box(fill, round);
+        d.setStroke(dp(2), ON_RING);
         return d;
     }
 
@@ -1393,6 +1405,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
                 crossedPicture = picture;
                 crossedDots = addDots(row, MuteStyle.Crossed.values());
             }
+            litRow(row, mutes.mine.get(mutes.mine.size() - 1));
         }
         final LinearLayout wordOnly = addSwitch(mutes, "Color only the word", null, null, new Toggle() {
             @Override boolean chosen() { return muteWordOnly; }
@@ -1746,6 +1759,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
                 return id == null ? "Every input without its own look has this" : own ? "OK to go back to the usual look" : "Now choose its theme, animation, icon or font";
             }
         });
+        litRow(row, inputs.mine.get(inputs.mine.size() - 1));
         final TextView title = (TextView) row.getChildAt(1);
         values.add(new Runnable() {
             @Override public void run() {
@@ -2451,7 +2465,6 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         v.setPadding(dp(16), 0, dp(16), 0);
         StateListDrawable bg = new StateListDrawable();
         bg.addState(new int[] {android.R.attr.state_focused}, box(TEXT, 9));
-        bg.addState(new int[] {android.R.attr.state_selected}, box(CHOSEN, 9));
         bg.addState(new int[] {}, box(0xFF3C4043, 9));
         v.setBackground(bg);
         v.setFocusable(true);
@@ -2692,8 +2705,8 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         inputs.say(plugged.isEmpty() ? "Not available" : edited != null ? nameOf(edited) : "Same look for all");
         for (Inputs.Input i : plugged) if (edited == null && Look.any(this, i.id)) inputs.say("Different looks");
         for (Runnable v : values) v.run();
-        for (int i = 0; i < Rotation.values().length; i++) animations.views.get(i).setSelected(rotation.ordinal() == i);
-        for (LookPicture look : looks) look.cell.setSelected(look.chosen());
+        for (int i = 0; i < Rotation.values().length; i++) animations.views.get(i).setActivated(rotation.ordinal() == i);
+        for (LookPicture look : looks) look.cell.setActivated(look.chosen());
 
         boolean on = daily != null;
         boolean surprises = surprising != null;
