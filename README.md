@@ -73,7 +73,7 @@ Everything is on one page, with a tile for each setting. Press OK on one to open
 
 **When it changes** is a grid of effects. Each lights up while it's on. Off, they read **Press or raise the pill** and **Grow or shrink the pill**. Once on, they name the one chosen, and OK goes on to the other, then off.
 
-![When it changes: Slide in, Glow, Press the pill, Grow the pill, Ripple, Grow the number, Roll the number, Flip the number and Sparkle on tens](docs/changes.png)
+![When it changes: Slide in, Glow, Press the pill, Grow or shrink the pill, Ripple, Grow the number, Roll the number, Flip the number and Sparkle on tens](docs/changes.png)
 
 **More** has **Move the pill**, how long the pill stays, **Quiet at night** and **Saved looks**, with the installed version at the top right and a code for this page. **Pill size** is in **Theme**.
 
