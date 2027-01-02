@@ -3,7 +3,7 @@
      to show a page to a phone on that network while the user is choosing a picture with it, and to get an update from
      GitHub when the user asks for one. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.lookhear"
-    android:versionCode="180" android:versionName="2.94">
+    android:versionCode="181" android:versionName="2.95">
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.INTERNET" />

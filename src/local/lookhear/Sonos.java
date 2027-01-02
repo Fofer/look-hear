@@ -150,6 +150,14 @@ class Sonos extends SoundSystem {
                 "<InstanceID>0</InstanceID><Channel>Master</Channel>", VOLUME);
     }
 
+    private static final Pattern MUTED = Pattern.compile("<CurrentMute>([01])</CurrentMute>");
+
+    /** 1 if it's muted, 0 if not, or -1 if it can't be read. */
+    int muted(String address) {
+        return ask(address, "/MediaRenderer/RenderingControl/Control", RENDERING, "GetMute",
+                "<InstanceID>0</InstanceID><Channel>Master</Channel>", MUTED);
+    }
+
     private static boolean hasInput(int code) { return code != 0 && code != NO_INPUT; }
 
     /** Addresses of the Sonos players on the home network. */

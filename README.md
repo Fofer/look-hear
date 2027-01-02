@@ -318,7 +318,7 @@ Works on your TV, or doesn't? Either helps. Open **Look Hear**, choose **Send TV
 - The app uses an accessibility service because that's the only way an ordinary app can draw above the volume pill. It reacts when the volume pill opens. On TVs that don't say which input is showing, it also notices when the TV opens an input or its home screen, and looks for the input's name there.
 - It reads the names of the TV's inputs, and which devices are awake, to give each input its own look. That stays on the TV.
 - While the code for **Emoji or picture** is on the screen, the TV runs a small web page that only your home network can reach. Its address has a secret in it that changes, and it stops when the code goes away. The picture goes straight from your phone to the TV and stays there.
-- It looks for sound systems on your home network and only reads from them. A Samsung soundbar is asked for the access token it requires, and a JBL is asked to send its format changes to the TV. A Sonos is asked to send its volume changes to the TV, which listens for them only from that Sonos. Nothing about them is sent to the internet.
+- It looks for sound systems on your home network and only reads from them. A Samsung soundbar is asked for the access token it requires, and a JBL is asked to send its format changes to the TV. A Sonos is asked to send its volume changes to the TV, which listens for them only from that Sonos, and is asked for its volume about twice a second while the TV is on, in case it missed one. Nothing about them is sent to the internet.
 - It goes online only when you choose **Check for updates**. It asks GitHub for the newest version, and downloads it if you say so. It never checks by itself.
 
 ## Adding another sound system

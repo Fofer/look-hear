@@ -75,7 +75,7 @@ public class VolumeNumberService extends AccessibilityService {
     private final Runnable poll = new Runnable() {
         @Override public void run() {
             if (number == null) return;
-            refresh();
+            pollTv();
             checkFormat();
             handler.postDelayed(this, POLL_MS);
         }
@@ -334,8 +334,17 @@ public class VolumeNumberService extends AccessibilityService {
         if (!on(this) || (sonosWatch == null && denonWatch == null)) return;
         // While the TV's volume is changing, the Sonos's announcements lag a step or two behind, and showing them would
         // make the number jump back and forth. So the last one waits until the presses stop, and shows only if it differs.
-        long since = SystemClock.uptimeMillis() - tvChangedAt;
-        if (since < SETTLE_MS) {
+        // But some TVs, such as a Sony, hear of it from the speaker, and after this does. Then the speaker's is the one to
+        // show, at once, and the TV's are old news for a moment.
+        long now = SystemClock.uptimeMillis(), since = now - tvChangedAt;
+        Long said = tvSaid.get(muted ? -1 : volume);
+        boolean news = since < SETTLE_MS ? said == null || now - said > SAID_MS
+                : muted != audio.isStreamMute(AudioManager.STREAM_MUSIC) || !muted && volume != audio.getStreamVolume(AudioManager.STREAM_MUSIC);
+        if (news && (since >= SETTLE_MS || max == audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC))) {
+            speakerLedAt = now;
+            tvNews = false;
+            handler.removeCallbacks(settled);
+        } else if (since < SETTLE_MS) {
             waitingVolume = volume;
             waitingMuted = muted;
             waitingMax = max;
@@ -375,6 +384,7 @@ public class VolumeNumberService extends AccessibilityService {
             if (Intent.ACTION_SCREEN_ON.equals(intent.getAction())) {
                 if (Daily.on(context)) prepareSoon(); // the day may have changed while the TV slept
                 if (number == null) showBadge();
+                if (sonosWatch != null) watchSonos(); // it may have stopped telling this TV while it slept
                 return;
             }
             if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
@@ -382,10 +392,15 @@ public class VolumeNumberService extends AccessibilityService {
                 return;
             }
             if (intent.getIntExtra(EXTRA_STREAM, -1) != AudioManager.STREAM_MUSIC) return;
-            tvChangedAt = SystemClock.uptimeMillis();
             if (VOLUME_CHANGED.equals(intent.getAction())) {
                 VolumeLog.announced(intent.getIntExtra(EXTRA_BEFORE, -1), intent.getIntExtra(EXTRA_VALUE, -1), intent.getIntExtra(EXTRA_FLAGS, -1));
             }
+            if (speakerLeads()) { // the speaker already said so, and the TV is catching up
+                tvNews = true;
+                return;
+            }
+            tvChangedAt = SystemClock.uptimeMillis();
+            tvSaid.put(audio.isStreamMute(AudioManager.STREAM_MUSIC) ? -1 : audio.getStreamVolume(AudioManager.STREAM_MUSIC), tvChangedAt);
             if (on(context) && (isArcActive() || always(context))) refresh(); else hideNumber();
         }
     };
@@ -472,9 +487,30 @@ public class VolumeNumberService extends AccessibilityService {
     }
 
     /** Shows the TV's current volume; restarts the timeout only if it changed. */
+    // Who knows of a change first differs by TV, and the other one's old number must never replace the new one.
+    private static final long LEAD_MS = 1500, SAID_MS = 3000;
+    private final java.util.Map<Integer, Long> tvSaid = new java.util.HashMap<>(); // when the TV last said each volume, with -1 for muted
+    private long speakerLedAt = -LEAD_MS; // when the speaker last said something the TV hadn't
+    private boolean tvNews; // the TV has said something since then
+    private int tvVolume = -1; // what the TV said when last asked
+    private boolean tvMuted;
+
+    private boolean speakerLeads() { return SystemClock.uptimeMillis() - speakerLedAt < LEAD_MS; }
+
+    /** While the pill is open, in case the TV changed without saying so. */
+    private void pollTv() {
+        if (speakerLeads()) return;
+        boolean changed = audio.getStreamVolume(AudioManager.STREAM_MUSIC) != tvVolume || audio.isStreamMute(AudioManager.STREAM_MUSIC) != tvMuted;
+        if (changed || tvNews) refresh();
+    }
+
     private void refresh() {
+        if (speakerLeads() && number != null) return;
+        tvNews = false;
         int volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
         boolean muted = audio.isStreamMute(AudioManager.STREAM_MUSIC);
+        tvVolume = volume;
+        tvMuted = muted;
         VolumeLog.read(volume, muted);
         show(volume, muted, Math.max(1, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)));
     }
