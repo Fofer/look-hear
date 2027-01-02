@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Network access is used only to ask the soundbar or receiver, on the home network, for its sound format and settings,
-     and to show a page to a phone on that network while the user is choosing a picture with it. -->
+     to show a page to a phone on that network while the user is choosing a picture with it, and to get an update from
+     GitHub when the user asks for one. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.arcvolume"
-    android:versionCode="179" android:versionName="2.93">
+    android:versionCode="180" android:versionName="2.94">
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" /> <!-- its own updates; Android still asks each time -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <!-- To know the inputs' names, and which app shows them. -->
@@ -60,6 +62,7 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+        <receiver android:name=".Update$Answer" android:exported="false" />
         <service android:name=".WakeJob" android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>

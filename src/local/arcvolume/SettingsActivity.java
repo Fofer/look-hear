@@ -1633,6 +1633,13 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
             @Override String hint() { return "OK to save this look, or use one you saved"; }
             @Override String value() { int n = Backup.count(SettingsActivity.this); return n == 0 ? "None" : n + " of " + Backup.SLOTS; }
         });
+        addValue(more, "Check for an update", null, null, new Row() {
+            @Override boolean chosen() { return false; }
+            @Override void choose() { }
+            @Override void click() { popUp = new UpdateBox(); }
+            @Override String hint() { return "OK to look on GitHub for a newer version"; }
+            @Override String value() { return "\u203A"; } // the version is right above
+        });
         TextView version = label("Look Hear v" + version(), 14, DIM); // which one is installed, for a report
         version.setPadding(0, dp(6), dp(10), 0);
         more.lane.addView(version, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.RIGHT));
@@ -2112,6 +2119,149 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         }
     }
 
+    /** Looks for a newer version on GitHub, and with OK downloads it and has Android install it. */
+    private final class UpdateBox extends Box {
+        private final TextView title = label("Check for an update", 24, TEXT), says = label("", 16, TEXT);
+        private final TextView go = answer("", true), no = answer("Close", false);
+        private Update found;
+        private Runnable next;
+        private boolean closed, allowing;
+
+        UpdateBox() {
+            box.addView(title);
+            says.setLineSpacing(0, 1.2f);
+            says.setPadding(0, dp(10), 0, dp(20));
+            says.setMinLines(3); // so the buttons stay where they are
+            box.addView(says);
+            LinearLayout buttons = new LinearLayout(SettingsActivity.this);
+            LinearLayout.LayoutParams first = new LinearLayout.LayoutParams(-2, dp(40));
+            first.rightMargin = dp(10);
+            buttons.addView(go, first);
+            buttons.addView(no, new LinearLayout.LayoutParams(-2, dp(40)));
+            box.addView(buttons);
+            go.setVisibility(View.GONE);
+            open(460, no);
+            look();
+        }
+
+        /** Says how it's going, with a button for what can be done about it, if anything. */
+        private void say(String what, String button, Runnable then) {
+            says.setText(what);
+            next = then;
+            go.setVisibility(then == null ? View.GONE : View.VISIBLE);
+            if (then != null) go.setText(button);
+            no.setText(then == null ? "Close" : "Not now");
+            (then == null ? no : go).requestFocus();
+        }
+
+        private void later(final Runnable r) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() { if (!closed && !isDestroyed()) r.run(); }
+            });
+        }
+
+        private void look() {
+            say("Looking on GitHub\u2026", null, null);
+            new Thread("update-look") {
+                @Override public void run() {
+                    Update u = null;
+                    try {
+                        u = Update.newest();
+                    } catch (java.io.IOException | RuntimeException e) {
+                        android.util.Log.w("ArcVolume", "no answer about updates: " + e);
+                    }
+                    final Update got = u;
+                    later(new Runnable() {
+                        @Override public void run() {
+                            found = got;
+                            if (got == null) say("GitHub didn't answer. Check that the TV is online, then try again.", "Try again", new Runnable() {
+                                @Override public void run() { look(); }
+                            });
+                            else if (!got.newerThan(version())) say("You have the newest version, " + version() + ".", null, null);
+                            else {
+                                title.setText("Look Hear " + got.version + " is out");
+                                say("You have " + version() + ". Your settings are kept.", "Update", new Runnable() {
+                                    @Override public void run() { get(); }
+                                });
+                            }
+                        }
+                    });
+                }
+            }.start();
+        }
+
+        private void get() {
+            if (!getPackageManager().canRequestPackageInstalls()) { // Android has each app allowed once
+                say("The TV needs your OK first, just this once. Turn on Look Hear on the next screen, then press Back.", "Open it", new Runnable() {
+                    @Override public void run() {
+                        try {
+                            startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                    android.net.Uri.parse("package:" + getPackageName())));
+                            allowing = true;
+                        } catch (RuntimeException e) {
+                            say("This TV doesn't have that screen. Look for Install unknown apps in its settings, and turn on Look Hear there.", null, null);
+                        }
+                    }
+                });
+                return;
+            }
+            final Update u = found;
+            say("Downloading\u2026", null, null);
+            new Thread("update-get") {
+                @Override public void run() {
+                    try {
+                        java.io.File apk = u.download(SettingsActivity.this, new Update.Progress() {
+                            @Override public void percent(final int done) {
+                                later(new Runnable() {
+                                    @Override public void run() { says.setText("Downloading\u2026 " + done + "%"); }
+                                });
+                            }
+                        });
+                        if (closed) return;
+                        later(new Runnable() {
+                            @Override public void run() { says.setText("The TV asks before it installs it. Look Hear closes while it's updated."); }
+                        });
+                        Update.install(getApplicationContext(), apk, new Update.Result() {
+                            @Override public void failed(String why) { if (why != null) again(why); }
+                        });
+                    } catch (java.io.IOException | RuntimeException e) {
+                        android.util.Log.w("ArcVolume", "couldn't update: " + e);
+                        again("The download didn't work. Nothing was changed.");
+                    }
+                }
+            }.start();
+        }
+
+        private void again(final String why) {
+            later(new Runnable() {
+                @Override public void run() {
+                    say(why, "Try again", new Runnable() {
+                        @Override public void run() { get(); }
+                    });
+                }
+            });
+        }
+
+        /** Back from the screen where it's allowed. */
+        void returned() {
+            if (!allowing) return;
+            allowing = false;
+            get();
+        }
+
+        @Override void close(boolean yes) {
+            if (yes) {
+                if (next != null) next.run();
+                return;
+            }
+            closed = true;
+            Update.forget();
+            popUp = null;
+            back.requestFocus();
+            page.removeView(this);
+        }
+    }
+
     /** Says what Surprise me daily does before turning it on. */
     private final class PopUp extends Box {
         PopUp() {
@@ -2285,6 +2435,7 @@ public class SettingsActivity extends Activity implements PhoneServer.Listener {
         } else {
             scan();
         }
+        if (popUp instanceof UpdateBox) ((UpdateBox) popUp).returned();
         system.setText("Sound system: looking\u2026");
         tries = 0;
         ask();
