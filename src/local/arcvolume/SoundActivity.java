@@ -21,6 +21,7 @@ import java.util.List;
  */
 public class SoundActivity extends Activity {
     private static final int TEXT = 0xFFE8EAED, DIM = 0xFF9AA0A6, DARK = 0xFF202124;
+    private static final int ON = 0xFF33415A, ON_RING = 0xFF8AB4F8; // lit blue while chosen, the same as the tiles in Settings
 
     private LinearLayout list;
     private final java.util.Map<String, android.graphics.Bitmap> pictures = new java.util.concurrent.ConcurrentHashMap<>();
@@ -60,12 +61,12 @@ public class SoundActivity extends Activity {
             }
         }, 16);
         any.requestFocus();
-        choice(Sonos.manual(this) == null ? "✓  Find it by itself" : "Find it by itself", new Runnable() {
+        choice("Find it by itself", new Runnable() {
             @Override public void run() {
                 Sonos.saveManual(SoundActivity.this, null);
                 finish();
             }
-        }, 8);
+        }, 8).setActivated(Sonos.manual(this) == null);
         choice("Type a Sonos's address", new Runnable() {
             @Override public void run() {
                 startActivity(new Intent(SoundActivity.this, AddressActivity.class));
@@ -267,7 +268,8 @@ public class SoundActivity extends Activity {
                 }
             }, 0);
             list.removeView(v);
-            v.setText(tileName(s[1], mine));
+            v.setText(tileName(s[1]));
+            v.setActivated(mine);
             v.setGravity(Gravity.CENTER);
             v.setPadding(dp(6), dp(6), dp(6), dp(4));
             v.setMaxLines(2); // a long one wraps to a second line, and never runs off the tile
@@ -292,9 +294,9 @@ public class SoundActivity extends Activity {
     }
 
     /** "Sonos Amp (Kitchen)" as "Kitchen (Amp)", the room first. */
-    private static CharSequence tileName(String name, boolean mine) {
+    private static CharSequence tileName(String name) {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(?:Sonos )?(.+) \\((.+)\\)$").matcher(name);
-        String top = (mine ? "✓ " : "") + (m.matches() ? m.group(2) : name);
+        String top = m.matches() ? m.group(2) : name;
         android.text.SpannableString t = new android.text.SpannableString(m.matches() ? top + " (" + m.group(1) + ")" : top);
         t.setSpan(new android.text.style.AbsoluteSizeSpan(13, true), 0, t.length(), 0);
         if (m.matches()) t.setSpan(new android.text.style.ForegroundColorSpan(DIM), top.length(), t.length(), 0);
@@ -321,7 +323,9 @@ public class SoundActivity extends Activity {
         v.setGravity(Gravity.CENTER_VERTICAL);
         v.setPadding(dp(16), 0, dp(16), 0);
         StateListDrawable back = new StateListDrawable();
+        back.addState(new int[] {android.R.attr.state_focused, android.R.attr.state_activated}, ring(TEXT));
         back.addState(new int[] {android.R.attr.state_focused}, box(TEXT));
+        back.addState(new int[] {android.R.attr.state_activated}, ring(ON));
         back.addState(new int[] {}, box(0xFF3C4043));
         v.setBackground(back);
         v.setTextColor(new ColorStateList(new int[][] {{android.R.attr.state_focused}, {}}, new int[] {DARK, TEXT}));
@@ -344,6 +348,12 @@ public class SoundActivity extends Activity {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
         d.setCornerRadius(dp(9));
+        return d;
+    }
+
+    private GradientDrawable ring(int fill) {
+        GradientDrawable d = box(fill);
+        d.setStroke(dp(2), ON_RING);
         return d;
     }
 
