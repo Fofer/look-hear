@@ -75,6 +75,14 @@ Everything is on one page, with a tile for each setting. Press OK on one to open
 
 ![When it changes: Slide in, Glow, Press the pill, Grow or shrink the pill, Ripple, Grow the number, Roll the number, Flip the number and Sparkle on tens](docs/changes.png)
 
+**When it's muted** has the four ways to show it at the top, with the one in use lit blue, then the switches that go with them.
+
+![When it's muted: Crossed out, lit blue, then Zero, Emoji or picture and The word, with switches for Color only the word, Keep a sign on screen, Say how long and Breathe](docs/muted.png)
+
+**Animation** can be off, just one, or all of them in order or shuffled. With **Just one**, the animation in use is lit blue.
+
+![Animation: Off, Just one, In order and Shuffled, above pictures of the 28 animations, with Aquarium lit blue](docs/animation-settings.png)
+
 **More** has **Move the pill**, how long the pill stays, **Quiet at night** and **Saved looks**, with the installed version at the top right and a code for this page. **Pill size** is in **Theme**.
 
 To move the pill, use the arrow keys, and hold one to go faster. Press OK to keep the new place, or Back to leave it where it was. Changing the volume while you're there shows the TV's own pill, so you can line them up. How far you've moved it shows there, in **More** and in **Send TV report**.
@@ -87,7 +95,7 @@ To move the pill, use the arrow keys, and hold one to go faster. Press OK to kee
 
 **Light by day** (in **Theme**) and **Quiet at night** (in **More**) each open a box that says what they do and lets you set when they start and end.
 
-![Light by day, turned on, starting at 7 am and ending at 7 pm](https://files.catbox.moe/vk15ub.png)
+![Light by day, turned on, starting at 7 am and ending at 7 pm](docs/hours.png)
 
 ### Emoji and pictures
 
