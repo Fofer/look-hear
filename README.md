@@ -87,7 +87,7 @@ Everything is on one page, with a tile for each setting. Press OK on one to open
 
 To move the pill, use the arrow keys, and hold one to go faster. Press OK to keep the new place, or Back to leave it where it was. Changing the volume while you're there shows the TV's own pill, so you can line them up. How far you've moved it shows there, in **More** and in **Send TV report**.
 
-![The More settings: Move the pill, Stay on screen, Quiet at night and Saved looks, with the version and a code for the GitHub page](docs/more.png)
+![The More settings: Move the pill, Stay on screen, Quiet at night and Saved looks, then the version with a Check for updates button, and a code for the GitHub page](docs/more.png)
 
 **Saved looks** keeps up to five looks on the TV, such as one for each HDMI input. Each shows its pill, its animation and what's in it, and can be used again, saved over, cleared or copied to another TV with your phone.
 
@@ -288,12 +288,14 @@ Allow it to install unknown apps when the TV asks, then carry on from step 4.
 Android may refuse to turn on accessibility for apps installed this way, calling it a "restricted setting". If it does, install with `adb` instead, or connect with `adb` and run:
 
 ```bash
-adb shell appops set local.arcvolume ACCESS_RESTRICTED_SETTINGS allow
+adb shell appops set local.lookhear ACCESS_RESTRICTED_SETTINGS allow
 ```
 
 ### Updating and removing
 
-From 2.94 on, open **More** in Look Hear and choose **Check for updates**. If there's a newer version, press OK again to see what's new, and **Update now** to download it from this page. The TV asks before installing it. The first time, the TV also asks you to let Look Hear install apps. To update from an older version, install the new APK the same way as the first time. Either way, your settings are kept. To remove the app, uninstall it from the TV's **Apps** settings.
+From 2.94 on, open **More** in Look Hear and choose **Check for updates**. If there's a newer version, press OK again to see what's new, and **Update now** to download it from this page. The TV asks before installing it. The first time, the TV also asks you to let Look Hear install apps. Your settings are kept.
+
+Versions before 2.94 had a different name inside Android, so 2.94 installs next to them as a new app, with its own settings. Install it the same way as the first time, turn it on in Accessibility, and choose **Remove it** when Look Hear offers to remove the older one. Copy any look you want to keep first, with **Saved looks**. To remove the app, uninstall it from the TV's **Apps** settings.
 
 ### If something's wrong
 
@@ -321,7 +323,7 @@ Works on your TV, or doesn't? Either helps. Open **Look Hear**, choose **Send TV
 
 ## Adding another sound system
 
-Each brand is one class that reports a name, a sound format and any sound modes. Extend [`Neighbor`](src/local/arcvolume/Neighbor.java), which finds devices on the network for you, and add it to `Finder` in [`SoundSystem`](src/local/arcvolume/SoundSystem.java). [`Denon`](src/local/arcvolume/Denon.java) is a good example. The volume, layout and settings don't need to change.
+Each brand is one class that reports a name, a sound format and any sound modes. Extend [`Neighbor`](src/local/lookhear/Neighbor.java), which finds devices on the network for you, and add it to `Finder` in [`SoundSystem`](src/local/lookhear/SoundSystem.java). [`Denon`](src/local/lookhear/Denon.java) is a good example. The volume, layout and settings don't need to change.
 
 ## Build
 
