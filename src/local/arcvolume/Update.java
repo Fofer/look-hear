@@ -28,12 +28,13 @@ import org.json.JSONObject;
  * itself refuses an update that isn't signed with the same key as the one installed.
  */
 final class Update {
-    private static final String LATEST = "https://api.github.com/repos/Fofer/look-hear/releases/latest",
+    private static final String RELEASES = "https://api.github.com/repos/Fofer/look-hear/releases?per_page=20",
             FILES = "https://github.com/Fofer/look-hear/releases/download/", NAME = "look-hear.apk";
     private static final int MOST = 50_000_000; // far more than it is, so a wrong answer can't fill the TV
 
     final String version, address, checksum;
     final int size;
+    private final java.util.List<String[]> notes = new java.util.ArrayList<>(); // each recent version and what's new in it, newest first
 
     private Update(String version, String address, String checksum, int size) {
         this.version = version;
@@ -49,7 +50,7 @@ final class Update {
 
     /** The newest release. Not on the main thread. */
     static Update newest() throws IOException {
-        HttpURLConnection c = open(LATEST);
+        HttpURLConnection c = open(RELEASES);
         try (InputStream in = c.getInputStream()) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] b = new byte[8192];
@@ -57,14 +58,29 @@ final class Update {
                 out.write(b, 0, n);
                 if (out.size() > 1_000_000) throw new IOException("too long");
             }
-            JSONObject release = new JSONObject(out.toString("UTF-8"));
-            JSONArray files = release.getJSONArray("assets");
+            JSONArray all = new JSONArray(out.toString("UTF-8"));
+            java.util.List<String[]> notes = new java.util.ArrayList<>();
+            JSONObject newest = null;
+            for (int i = 0; i < all.length(); i++) {
+                JSONObject release = all.getJSONObject(i);
+                String version = number(release);
+                if (release.optBoolean("draft") || release.optBoolean("prerelease") || !version.matches("\\d+(\\.\\d+)?")) continue;
+                notes.add(new String[] {version, release.isNull("body") ? "" : release.optString("body")});
+                if (newest == null || newer(version, number(newest))) newest = release;
+            }
+            if (newest == null) throw new IOException("no release");
+            java.util.Collections.sort(notes, new java.util.Comparator<String[]>() {
+                @Override public int compare(String[] x, String[] y) { return new BigDecimal(y[0]).compareTo(new BigDecimal(x[0])); }
+            });
+            JSONArray files = newest.getJSONArray("assets");
             for (int i = 0; i < files.length(); i++) {
                 JSONObject f = files.getJSONObject(i);
                 String address = f.getString("browser_download_url"), sum = f.optString("digest");
                 if (!f.getString("name").equals(NAME)) continue;
                 if (!address.startsWith(FILES) || !sum.matches("sha256:[0-9a-f]{64}")) throw new IOException("not as expected");
-                return new Update(release.getString("tag_name").replaceFirst("^v", ""), address, sum.substring(7), f.getInt("size"));
+                Update u = new Update(number(newest), address, sum.substring(7), f.getInt("size"));
+                u.notes.addAll(notes);
+                return u;
             }
             throw new IOException("no file");
         } catch (JSONException e) {
@@ -74,13 +90,60 @@ final class Update {
         }
     }
 
+    private static String number(JSONObject release) { return release.optString("tag_name").replaceFirst("^v", ""); }
+
+    boolean newerThan(String installed) { return newer(version, installed); }
+
     /** Versions count up like decimals: 2.8, 2.9, 2.91, 3.0. */
-    boolean newerThan(String installed) {
+    private static boolean newer(String one, String other) {
         try {
-            return new BigDecimal(version).compareTo(new BigDecimal(installed)) > 0;
+            return new BigDecimal(one).compareTo(new BigDecimal(other)) > 0;
         } catch (NumberFormatException e) {
             return false;
         }
+    }
+
+    /** What's new since the version installed, newest first, each under its number if there are several. */
+    CharSequence news(String installed) {
+        java.util.List<String[]> said = new java.util.ArrayList<>();
+        for (String[] n : notes) {
+            String text = plain(n[1]);
+            if (newer(n[0], installed) && !text.isEmpty()) said.add(new String[] {n[0], text});
+        }
+        android.text.SpannableStringBuilder all = new android.text.SpannableStringBuilder();
+        for (String[] n : said) {
+            if (all.length() > 0) all.append("\n\n");
+            if (said.size() > 1 || !n[0].equals(version)) bold(all, "Version " + n[0]).append("\n\n");
+            int at = 0;
+            java.util.regex.Matcher m = BOLD.matcher(n[1]);
+            while (m.find()) {
+                bold(all.append(n[1], at, m.start()), m.group(1));
+                at = m.end();
+            }
+            all.append(n[1], at, n[1].length());
+        }
+        return all;
+    }
+
+    private static final java.util.regex.Pattern BOLD = java.util.regex.Pattern.compile("\\*\\*(.+?)\\*\\*");
+
+    private static android.text.SpannableStringBuilder bold(android.text.SpannableStringBuilder to, String text) {
+        int from = to.length();
+        to.append(text);
+        to.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), from, to.length(), 0);
+        return to;
+    }
+
+    /** GitHub's notes without their markup, other than bold. */
+    private static String plain(String notes) {
+        return notes.replace("\r", "")
+                .replaceAll("(?m)^\\*\\*(Full Changelog|New in this version)\\*\\*.*$", "")
+                .replaceAll("!\\[[^\\]]*\\]\\([^)]*\\)", "") // pictures
+                .replaceAll("\\[([^\\]]+)\\]\\([^)]*\\)", "$1") // links, by their words
+                .replaceAll("(?m)^#+ +(.+)$", "**$1**")
+                .replaceAll("(?m)^[-*] +", "\u2022 ")
+                .replace("`", "")
+                .replaceAll("\\n{3,}", "\n\n").trim();
     }
 
     /** Downloads it and makes sure it's what GitHub said it is. Not on the main thread. */

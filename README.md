@@ -83,7 +83,7 @@ Everything is on one page, with a tile for each setting. Press OK on one to open
 
 ![Animation: Off, Just one, In order and Shuffled, above pictures of the 28 animations, with Aquarium lit blue](docs/animation-settings.png)
 
-**More** has **Move the pill**, how long the pill stays, **Quiet at night**, **Saved looks** and **Check for an update**, with the installed version at the top right and a code for this page. **Pill size** is in **Theme**.
+**More** has **Move the pill**, how long the pill stays, **Quiet at night** and **Saved looks**, then the installed version with **Check for updates** next to it, and a code for this page. **Pill size** is in **Theme**.
 
 To move the pill, use the arrow keys, and hold one to go faster. Press OK to keep the new place, or Back to leave it where it was. Changing the volume while you're there shows the TV's own pill, so you can line them up. How far you've moved it shows there, in **More** and in **Send TV report**.
 
@@ -293,7 +293,7 @@ adb shell appops set local.arcvolume ACCESS_RESTRICTED_SETTINGS allow
 
 ### Updating and removing
 
-From 2.94 on, open **More** in Look Hear and choose **Check for an update**. If there's a newer version, it downloads it from this page and the TV asks before installing it. The first time, the TV also asks you to let Look Hear install apps. To update from an older version, install the new APK the same way as the first time. Either way, your settings are kept. To remove the app, uninstall it from the TV's **Apps** settings.
+From 2.94 on, open **More** in Look Hear and choose **Check for updates**. If there's a newer version, press OK again to see what's new, and **Update now** to download it from this page. The TV asks before installing it. The first time, the TV also asks you to let Look Hear install apps. To update from an older version, install the new APK the same way as the first time. Either way, your settings are kept. To remove the app, uninstall it from the TV's **Apps** settings.
 
 ### If something's wrong
 
@@ -317,7 +317,7 @@ Works on your TV, or doesn't? Either helps. Open **Look Hear**, choose **Send TV
 - It reads the names of the TV's inputs, and which devices are awake, to give each input its own look. That stays on the TV.
 - While the code for **Emoji or picture** is on the screen, the TV runs a small web page that only your home network can reach. Its address has a secret in it that changes, and it stops when the code goes away. The picture goes straight from your phone to the TV and stays there.
 - It looks for sound systems on your home network and only reads from them. A Samsung soundbar is asked for the access token it requires, and a JBL is asked to send its format changes to the TV. A Sonos is asked to send its volume changes to the TV, which listens for them only from that Sonos. Nothing about them is sent to the internet.
-- It goes online only when you choose **Check for an update**. It asks GitHub for the newest version, and downloads it if you say so. It never checks by itself.
+- It goes online only when you choose **Check for updates**. It asks GitHub for the newest version, and downloads it if you say so. It never checks by itself.
 
 ## Adding another sound system
 
